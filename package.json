@@ -1,8 +1,22 @@
 {
   "name": "code-viewer",
-  "version": "0.0.1",
+  "version": "0.1.0",
+  "description": "Vue 3 code viewer component with a plugin system — virtual scrolling, syntax highlighting, code search, column/line highlights and themes.",
   "private": true,
   "type": "module",
+  "homepage": "https://belos-street.github.io/code-viewer-preview/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/belos-street/code-viewer-preview.git"
+  },
+  "keywords": [
+    "vue3",
+    "code-viewer",
+    "syntax-highlighting",
+    "virtual-scroll",
+    "code-search",
+    "plugin-system"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
