@@ -1,0 +1,128 @@
+# code-viewer 项目 Agent 指南
+
+> 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2 及 §10 契约补齐；待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
+
+## 概述
+
+本仓库正在从 v0.1 单包 Vue 组件演进为「框架无关 Core + 薄框架适配层」的 Monorepo 组件库：
+
+- `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、搜索与两份 CSS。
+- `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `CodeViewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。`React` 适配层排入 v1.1，契约见 `upgrade_plan.md` §9。
+- `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
+
+## 环境自检与 Bootstrap（首次接手或环境异常时按序执行）
+
+### 自检 1 · Node 与 pnpm 版本
+
+```bash
+node -v
+pnpm -v
+```
+
+- 要求 Node `^22.22.2 || ^24.15.0 || >=26.0.0`（当前本机为 Node 24.20），pnpm `12.3.4`（`package.json` 的 `packageManager` 已锁定）。
+- 若 pnpm 缺失或版本过低：优先使用 `corepack enable && corepack prepare pnpm@12.3.4 --activate`；失败则提示用户安装 Node 24 LTS + pnpm 12，勿全局改装其他包管理器锁文件（禁止生成 `package-lock.json` / `yarn.lock`）。
+
+### 自检 2 · 安装依赖（注意 pnpm 12 规则）
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+pnpm 12 在本仓库的三条硬规则（踩过坑，必须遵守）：
+
+1. 构建脚本审批写在 `pnpm-workspace.yaml` 的 `allowBuilds: { esbuild: true }`，`package.json` 里的 `pnpm` 字段已被 pnpm 12 废弃忽略。
+2. 依赖 `overrides` 必须写在 `pnpm-workspace.yaml`（例如本地 `pnpm pack` 冒烟工程里的 `overrides` 指向本地 core tgz），不要写进临时工程的 `package.json` 的 `pnpm` 字段（实测触发 registry 404）。
+3. 新装发布时间很近的包若被供应链冷却期拦截，按需在 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 精确放行具体包版本（参考现有 `eslint-plugin-vue@10.14.0`），不要全局关闭冷却保护。
+
+### 自检 3 · 快速冒烟
+
+```bash
+pnpm type-check
+pnpm test:unit --run
+```
+
+两项退出码均为 0 即环境可用。
+
+## 仓库命令速查
+
+| 目的 | 命令 | 注意 |
+|---|---|---|
+| 类型检查（根 + 两包） | `pnpm type-check` | 根 `vue-tsc --build` + 各包 `tsc` / `vue-tsc` |
+| Lint | `pnpm lint` | 脚本自带 `--fix` 会改文件；只读检查用 `pnpm exec eslint .` |
+| 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
+| 构建库产物 | `pnpm build:lib` | 先 Core 后 Vue；各自 `vite build` + `tsc/vue-tsc` emit d.ts |
+| 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库） |
+| 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
+| 本地生产预览 | `pnpm preview` | 默认端口 4173，访问路径同样带 `/code-viewer-preview/` |
+
+注意：删除源文件后若 `vue-tsc --build` 报 `TS6053` 找不到已删除文件，是 `node_modules/.tmp/*.tsbuildinfo` 增量缓存残留，删除该目录下 `.tsbuildinfo` 后重跑即可。
+
+## 架构铁律（违反即返工）
+
+1. **Core 纯净性**：`packages/core/src` 任何文件（含测试以外的运行时代码）不得 import `vue`、`react`、`pinia`，不得依赖 DOM API（`window` / `document`）。纯数据进、纯数据出；DOM `Range` 计算、事件坐标、`MouseEvent` 处理只放在框架适配层。
+2. **依赖方向单向**：`core` 不依赖任何其他包 → `vue` 依赖 `core`（`vue` 为 peerDependency）→ `src/` Playground 依赖包名导入（经根 Vite alias / tsconfig paths 映射到源码）。禁止 `vue` 反向 import 根 `src/`，禁止 `src/` 深层相对路径 import 包内部文件。
+3. **子路径导出四处同步**：新增包导出子路径时，必须同时改：包的 `vite.config.ts` `lib.entry`、包的 `package.json` `exports`（`types` 指向实际生成的 `.d.ts` 文件名，注意源码文件名与入口 key 可能不同）、根 `vite.config.ts` alias 与根 `tsconfig.app.json` paths（若 `packages/vue` 本地类型检查引用则还要改 `packages/vue/tsconfig.json` paths），并补 `exports.spec.ts` 断言。
+4. **样式显式引入**：JS/TS 运行时代码不 import CSS；使用者显式引入 `style.css` 和 `plugin/style.css`。主题配色走 CSS 变量（外壳 `--code-viewer-*` 与 token `--xxx-color`），切换 `theme` 只换 `data-theme` 不重新分词。
+5. **DOM class 与数据契约稳定**：保持既有 DOM class（`code-viewer`、`code-viewer-content`、`view-scroll-placeholder`、`view-lines`、`view-line`（带 `data-line-id`）、`view-line-content`、`line-number`、`line-content`、`line-box`、`column-highlight`）与 `LineViewModel` 字段不变；`.column-highlight` 设了 `pointer-events: none`，点击交互一律走 `.line-content` 冒泡或 `code-click`。
+6. **Sample 隔离**：`src/samples/**` 是演示用的真实源码文本（含故意缺陷代码），已通过 `tsconfig.app.json` exclude 与 eslint `globalIgnores` 排除，只准用 `import.meta.glob(..., { query: '?raw' })` 作为文本读取，禁止当成模块 import 执行或手写逐个 import。
+
+## Skill 列表（技能文件统一存放在 `.trae/skills/`，可直接读取对应 `SKILL.md`）
+
+| Skill 名称 | 文件路径 | 用途 |
+|---|---|---|
+| `code-viewer-architecture` | `.trae/skills/code-viewer-architecture/SKILL.md` | 分层边界、模块放置决策、子路径导出新增流程 |
+| `code-viewer-plugin-authoring` | `.trae/skills/code-viewer-plugin-authoring/SKILL.md` | 自定义插件、container 合并、缓存失效、WASM/分词注入、SAST/SCA 插件模式 |
+| `code-viewer-adapter-patterns` | `.trae/skills/code-viewer-adapter-patterns/SKILL.md` | Vue 薄壳组件、hooks、render-line、事件与 expose 规范及 React 适配层对齐契约 |
+| `code-viewer-release-gate` | `.trae/skills/code-viewer-release-gate/SKILL.md` | 出口检查脚本 `verify-gate.mjs`、Core 纯净性、`pnpm pack` 双 tgz 冒烟流程 |
+| `code-viewer-plan-workflow` | `.trae/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
+
+## 场景与 Skill 对应关系
+
+| 你要做什么 | 先读哪个 Skill |
+|---|---|
+| 决定某段逻辑放 `core` 还是 `vue` 还是 `src/`；新增包导出子路径；讨论 React 包目录结构 | `code-viewer-architecture` |
+| 写新插件、改高亮/tokenizer、接 WASM 分词、做缺陷标注卡片或 SAST/SCA 展示插件 | `code-viewer-plugin-authoring` |
+| 改 `code-viewer.vue`、写/改 hooks、改 `render-line.ts`、调整 `code-click` 或 defineExpose、实现 React 适配层 | `code-viewer-adapter-patterns` |
+| 提交前跑门禁、验证构建产物、验证包导出与 README 契约、做 tgz 安装冒烟 | `code-viewer-release-gate` |
+| 开始 P 阶段（如 P3 / P4）、写阶段方案给用户确认、执行阶段并回填实测记录、分阶段提交 | `code-viewer-plan-workflow` |
+
+## 编码与测试约定
+
+- **语言与风格**：代码注释、提交说明、面向用户文档用中文（标识符与 API 名保持英文）；UI 文案与文档不使用 emoji（除非用户明确要求）。代码风格遵循 ESLint 9/10 flat config（无需手动跑 Prettier 覆盖风格，运行 `pnpm lint` 即可）。
+- **可读性优先于技巧**：使用显式命名的中间变量，不写多层嵌套三元、复杂链式调用或一行塞多个副作用的表达式；模板 `:prop` 不写多层条件三元（拆成 computed 或独立子组件）。最小实现，不提前造假想需求的抽象层与配置项。
+- **类型与 `as` 纪律**：TS strict；`as` 只用于 DOM 事件目标、浏览器新 API 兼容或明确的边界收窄；优先 `type` 收窄函数、`Partial` / `Record` 与泛型约束。避免用 `any` 绕过公共类型设计（`PluginMeta` 等显式声明 `[key: string]: any` 的扩展点除外）。
+- **不过度防御**：内部契约保证的数据不做层层兜底；只在系统边界（用户输入、正则构造、文件上传、WASM 外部输入）做必要校验。异步插件处理必须考虑代次失效与 `destroy` 后不再写入。
+- **测试约定**：
+  - 位置：`packages/*/src/__tests__/*.spec.ts` 或 `src/**/__tests__/*.spec.ts`（与 vitest include、tsconfig.vitest、eslint vitest 规则一致）。
+  - 断言行为（调用次数、DOM 文本/class/属性、前缀和数值），不硬编码比较 VNode 内部结构，不设易受机器负载影响的毫秒级「快慢」阈值（性能只打印记录并断言上界如 DOM 行数有界）。
+  - 遵守 `@vitest/eslint-plugin` recommended：每个 `it` 内直接有 `expect`，不在 `if` / `try` / `.then` 条件分支里写 `expect`，不留 debug 日志。
+  - SFC `<script setup>` 内的展示代码字符串若含 `</script>` 字面量必须写成 `<\/script>`，否则 SFC 编译器会提前闭合脚本块。
+- **文件操作**：删除文件优先使用 DeleteFile 工具；不要用 shell 随意删用户未要求删的文件。
+
+## Git 与提交边界
+
+- **不 push**：默认只做本地 commit，绝不 `git push`（除非用户明确说推送）。不 amend 已有提交、不 force 操作、不改写历史。
+- **按逻辑分批提交**：阶段收尾全部出口检查通过后再提交；用 `git reset -q` 清空暂存区后，逐批 `git add -A -- <明确文件路径>` 再 `git commit`，禁止 `git add -A` 不带路径一把梭。
+- **不主动提交的内容**：
+  - `.trae-html-share-packages/`、本地临时打包 `.tgz`、根 `dist/`、各包 `dist/`（均已 ignore 或属本地产物）。
+  - `upgrade/` 计划文档默认不混入代码提交（仅当用户明确要求提交 plan 文档时单独提交）。
+  - 本机临时测试脚本、截图临时目录放在 `/tmp` 或工作区外并清理干净，不留在仓库里。
+- 若工作区已有用户未提交改动，先 `git status --short` 识别并避开，不要回滚或顺手提交别人的改动。
+
+## 阶段验收与浏览器实测规范
+
+1. 出口命令在根目录依次执行并保留真实输出：
+   ```bash
+   pnpm type-check
+   pnpm lint
+   pnpm test:unit --run
+   pnpm build:lib
+   pnpm build   # P2 及以后涉及站点改动时必须加跑
+   ```
+2. 也可直接运行确定性门禁脚本（含 Core 纯净性与 exports 文件检查）：
+   ```bash
+   node .trae/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
+   ```
+3. 涉及页面或交互改动时，用真实浏览器（Chrome DevTools MCP）验证后再删旧文件或宣告完成：桌面与 375px 移动视口无页面横向溢出（`document.documentElement.scrollWidth <= window.innerWidth`）、所有表单控件有 `<label>` 或 `aria-label`、交互结果有 DOM 证据、`list_console_messages` 无 error。注意每次只发一条浏览器工具调用（并行读写同一页会竞态），`evaluate_script` 里只写纯 JS 不写 TS `as` 断言，只用于读取检查。
+4. 完成后回填 `upgrade/v1.0/upgrade_plan.md` 对应章节的 checkbox 与实测记录（命令结果、测试数、耗时/基准、commit hash、浏览器证据）。
