@@ -57,9 +57,9 @@ description: 精选 Vue 3 与 React 19 薄适配层相关的响应式、watch、
 | 避免无收益的过度 `useMemo`（薄壳不做多余缓存层） | [usememo-unnecessary-optimization](references/react/usememo-unnecessary-optimization.md) |
 | 对象/数组引用稳定性对 memo 与受控同步的影响（`code` / `plugins` props 引用契约） | [usememo-object-stability](references/react/usememo-object-stability.md) |
 | `useCallback` 依赖数组完整性与最新闭包 | [usecallback-dependency-array](references/react/usecallback-dependency-array.md) |
-| `useRef` 访问与管理 DOM 节点（滚动容器与 `.line-box` 元素集合） | [useRef-dom-access](references/react/useRef-dom-access.md) |
-| `forwardRef` 透传 ref 与句柄（React 18 写法；React 19 项目可按契约同时兼容 ref 作为普通 prop） | [useRef-forward-ref](references/react/useRef-forward-ref.md) |
-| 用 ref 持久保存最新值/回调而不触发重渲染（最新 `renderBox` / `onCodeClick` 闭包） | [useRef-persistence](references/react/useRef-persistence.md) |
+| `useRef` 访问与管理 DOM 节点（滚动容器与 `.line-box` 元素集合） | [useRef-dom-access](references/react/use-ref-dom-access.md) |
+| `forwardRef` 透传 ref 与句柄（React 18 写法；React 19 项目可按契约同时兼容 ref 作为普通 prop） | [useRef-forward-ref](references/react/use-ref-forward-ref.md) |
+| 用 ref 持久保存最新值/回调而不触发重渲染（最新 `renderBox` / `onCodeClick` 闭包） | [useRef-persistence](references/react/use-ref-persistence.md) |
 | `React.memo` 与行组件渲染隔离（避免无关行随版本号变化整片重渲染） | [performance-memo](references/react/performance-memo.md) |
 | 大列表虚拟化实践清单（对照 Core 前缀和二分定位与 DOM 行数上界） | [performance-virtualization](references/react/performance-virtualization.md) |
 | DOM / window 事件监听绑定与清理（点击浮窗、外部 pointerdown 等场景） | [event-handlers-cleanup](references/react/event-handlers-cleanup.md) |
