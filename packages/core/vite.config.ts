@@ -3,7 +3,6 @@ import { resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, type Plugin } from 'vite'
-import dts from 'vite-plugin-dts'
 
 const packageRoot = fileURLToPath(new URL('.', import.meta.url))
 const outDir = resolve(packageRoot, 'dist')
@@ -31,15 +30,7 @@ function emitCssPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [
-    dts({
-      tsconfigPath: resolve(packageRoot, 'tsconfig.build.json'),
-      entryRoot: resolve(packageRoot, 'src'),
-      outDir,
-      exclude: ['src/**/__tests__/**']
-    }),
-    emitCssPlugin()
-  ],
+  plugins: [emitCssPlugin()],
   build: {
     outDir,
     emptyOutDir: true,

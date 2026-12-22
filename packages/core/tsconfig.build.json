@@ -5,7 +5,8 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "declarationMap": false,
-    "outDir": "dist",
+    "rootDir": "./src",
+    "outDir": "./dist",
     "types": ["vite/client"]
   },
   "include": ["src/**/*.ts"],

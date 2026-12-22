@@ -4,7 +4,6 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import dts from 'vite-plugin-dts'
 
 const packageRoot = fileURLToPath(new URL('.', import.meta.url))
 const outDir = resolve(packageRoot, 'dist')
@@ -22,16 +21,7 @@ function copyCoreCssPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [
-    vue(),
-    dts({
-      tsconfigPath: resolve(packageRoot, 'tsconfig.build.json'),
-      entryRoot: resolve(packageRoot, 'src'),
-      outDir,
-      exclude: ['src/**/__tests__/**']
-    }),
-    copyCoreCssPlugin()
-  ],
+  plugins: [vue(), copyCoreCssPlugin()],
   build: {
     outDir,
     emptyOutDir: true,

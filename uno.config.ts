@@ -1,16 +1,7 @@
-import { defineConfig, presetUno, presetTypography, presetWebFonts } from 'unocss'
+import { defineConfig, presetUno } from 'unocss'
 
 export default defineConfig({
-  presets: [
-    presetUno(),
-    presetTypography(),
-    presetWebFonts({
-      fonts: {
-        sans: 'Inter',
-        mono: ['Fira Code', 'monospace']
-      }
-    })
-  ],
+  presets: [presetUno()],
   shortcuts: {
     'demo-container': 'p-5 rounded-lg shadow-sm bg-white dark:bg-gray-800',
     'demo-title': 'text-xl font-bold mb-4 text-gray-800 dark:text-gray-200',
