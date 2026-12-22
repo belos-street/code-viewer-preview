@@ -12,7 +12,7 @@ export interface SearchOptions {
   caseSensitive?: boolean
   /** 是否全字匹配，默认为false */
   wholeWord?: boolean
-  /** 是否包含行号信息，默认为true */
+  /** 是否包含行号信息（保留字段，暂未实现，仅作类型兼容） */
   includeLineNumber?: boolean
   /** 最大结果数量，默认不限制 */
   maxResults?: number
@@ -31,10 +31,13 @@ export interface SearchResult {
 /**
  * 搜索代码行
  */
-export function searchCodeLines(codeLines: CodeLine[], options: SearchOptions): SearchResult[] {
+export function searchCodeLines(codeLines: readonly CodeLine[], options: SearchOptions): SearchResult[] {
   const { keyword, useRegex = false, caseSensitive = false, wholeWord = false, maxResults } = options
 
   if (!keyword.trim()) {
+    return []
+  }
+  if (maxResults !== undefined && maxResults <= 0) {
     return []
   }
 
@@ -42,15 +45,14 @@ export function searchCodeLines(codeLines: CodeLine[], options: SearchOptions): 
 
   let searchRegex: RegExp
   try {
+    const flags = caseSensitive ? 'g' : 'gi'
     if (useRegex) {
-      const flags = caseSensitive ? 'g' : 'gi'
       searchRegex = new RegExp(keyword, flags)
     } else {
       let pattern = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       if (wholeWord) {
         pattern = `\\b${pattern}\\b`
       }
-      const flags = caseSensitive ? 'g' : 'gi'
       searchRegex = new RegExp(pattern, flags)
     }
   } catch (error) {
@@ -61,14 +63,16 @@ export function searchCodeLines(codeLines: CodeLine[], options: SearchOptions): 
   for (const line of codeLines) {
     const content = line.content
     const matches: [number, number][] = []
+    searchRegex.lastIndex = 0
 
     let match: RegExpExecArray | null
     while ((match = searchRegex.exec(content)) !== null) {
-      matches.push([match.index, match.index + match[0].length])
-
-      if (!searchRegex.global) {
-        searchRegex.lastIndex = match.index + match[0].length
+      // 零宽匹配（如 ^、a*）不会推进 lastIndex，需手动后移一位并跳过空结果以防死循环
+      if (match[0].length === 0) {
+        searchRegex.lastIndex = match.index + 1
+        continue
       }
+      matches.push([match.index, match.index + match[0].length])
     }
 
     if (matches.length > 0) {
