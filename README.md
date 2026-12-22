@@ -1,377 +1,486 @@
-# Code Viewer
+# code-viewer
 
-一个支持插件扩展、高性能的代码查看器组件。基于 Vue 3 、Typescript 开发，支持语法高亮、虚拟滚动、行号显示、列高亮、主题切换等多种功能。
+一个「框架无关 Core + 薄框架适配层」的代码查看器。当前提供 Vue 3 组件包，Core 引擎与插件契约不依赖任何框架（React 适配层排入 v1.1，见文末契约对照）。
 
-## ✨ 特性
+内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。
 
-- 🎨 **语法高亮**：支持多种编程语言的语法高亮显示，包括 JavaScript、TypeScript、Python、Java、Go、C 和 C++
-- 🔍 **代码搜索**：支持关键字搜索，包括正则表达式、大小写敏感和全词匹配选项
-- 🖌️ **列高亮**：可以高亮显示代码中的特定列范围
-- 🎯 **行背景色**：支持为特定代码行设置背景色
-- 🔢 **行号显示**：可选择性显示或隐藏行号
-- 📦 **虚拟滚动**：高效处理大量代码行，保持流畅的滚动体验
-- 🌈 **主题切换**：提供多种内置主题，包括明暗两种模式
-- 🧩 **插件系统**：可扩展的插件架构，轻松添加新功能
-- 📏 **自定义行高**：支持调整行高以适应不同的显示需求
-- 🔗 **行内容盒子**：可以在代码行中嵌入自定义内容
+## 本地开发与预览
 
-## 🌐 在线演示
+本仓库是 pnpm Monorepo：
 
-你可以通过以下链接查看在线演示：
-
-[Code Viewer 在线演示](https://belos-street.github.io/code-viewer-preview/)
-
-## 📚 使用方法
-
-### 基本用法
-
-```vue
-<template>
-  <CodeViewer :code="codeLines" />
-</template>
-
-<script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'code-viewer'
-
-const codeLines: RawCodeLine[] = [
-  { id: 'line1', content: 'function hello() {' },
-  { id: 'line2', content: '  console.log("Hello, world!");' },
-  { id: 'line3', content: '}' }
-]
-</script>
+```text
+packages/core   @belos-street/code-viewer-core  纯 TS 引擎、类型、前缀和函数、分词器、内置插件、搜索与 CSS
+packages/vue    @belos-street/code-viewer      Vue 3 薄适配层组件 CodeViewer 与转发入口
+src/            Playground 站点（工作台、场景示例、文档与 API 页）
 ```
 
-### 使用插件
+常用命令（在仓库根目录执行）：
 
-```vue
-<template>
-  <CodeViewer 
-    :code="codeLines" 
-    :plugins="[SyntaxHighlightPlugin, LineNumberPlugin]" 
-    language="javascript" 
-  />
-</template>
-
-<script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'code-viewer'
-import { SyntaxHighlightPlugin, LineNumberPlugin } from 'code-viewer/plugin'
-
-const codeLines: RawCodeLine[] = [...] // 代码行数组
-</script>
+```bash
+pnpm install          # 安装依赖
+pnpm dev              # 启动本地 Playground：http://localhost:5173/code-viewer-preview/
+pnpm test:unit --run  # 运行 Vitest 单测
+pnpm type-check       # vue-tsc / tsc 类型检查
+pnpm lint             # ESLint 检查
+pnpm build:lib        # 构建 Core 与 Vue 两个 npm 包到各自 dist/
+pnpm build            # 构建 Playground 站点到根 dist/
 ```
 
-### 使用列高亮
+## 安装与样式引入
+
+发布到 npm 后的安装方式（Core 会作为依赖自动带入）：
+
+```bash
+pnpm add @belos-street/code-viewer
+```
+
+两份 CSS 需要显式引入（库不会自动注入 CSS）：
+
+- `@belos-street/code-viewer/style.css`：外壳变量、8 套主题背景/边框/文字色、虚拟滚动布局与滚动条。
+- `@belos-street/code-viewer/plugin/style.css`：语法高亮 token 配色变量、行号与列高亮样式（使用语法高亮、行号、列高亮插件时引入）。
+
+## 包入口与子路径
+
+Vue 包与 Core 包提供对应子路径，均可独立 tree-shake：
+
+| Vue 包子路径 | Core 包子路径 | 导出内容 |
+|---|---|---|
+| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、事件总线（Core 根入口不含内置插件与分词器） |
+| `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | 4 个内置插件与工厂：`SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin`、`LineNumberPlugin`、`ColumnHighlightPlugin`、`LineBgColorPlugin` |
+| `@belos-street/code-viewer/tokenizer` | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、各语言 `TokenizerFactory` 类与分词接口类型 |
+| `@belos-street/code-viewer/plugin` | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：同时导出上面的 `plugins` 与 `tokenizer` 内容 |
+
+内置插件保留在 Core 中并通过子路径分发，因为它们与 token CSS 类名契约严格同步且零额外依赖（gzip 约 3KB）；带 WASM 二进制或重型规则引擎的扩展插件建议由独立包或业务侧实现后传入组件。
+
+## 30 秒上手（Vue 3）
+
+`CodeViewer` 是受控组件：传 `:code`（不要写 `v-model:code`），外层容器必须给定明确高度（组件本身 `height: 100%`）。
 
 ```vue
-<template>
-  <CodeViewer :code="codeLines" :plugins="[ColumnHighlightPlugin]" />
-</template>
-
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CodeViewer } from 'code-viewer'
-import { ColumnHighlightPlugin } from 'code-viewer/plugin'
+import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
+import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import '@belos-street/code-viewer/style.css'
+import '@belos-street/code-viewer/plugin/style.css'
 
-const codeLines = ref([
-  {
-    id: '1',
-    content: 'function calculateSum(a, b) {',
-    meta: {}
-  },
-  {
-    id: '2',
-    content: '  return a + b;',
-    meta: {
-      columnHighlights: [
-        {
-          startColumn: 9, // 从第9列开始
-          endColumn: 14, // 到第14列结束
-          style: { backgroundColor: 'rgba(255, 255, 0, 0.3)' } // 黄色半透明背景
-        }
-      ]
-    }
-  },
-  {
-    id: '3',
-    content: '}',
-    meta: {}
-  }
+const code = ref([
+  { id: 'l1', content: 'const message = "Hello, code-viewer"' },
+  { id: 'l2', content: 'console.log(message)' }
 ])
+const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 </script>
-```
 
-### 搜索代码
-
-```vue
 <template>
-  <div>
-    <input v-model="keyword" @keyup.enter="search" />
-    <button @click="search">搜索</button>
-    
-    <CodeViewer ref="codeViewerRef" :code="codeLines" :plugins="[SyntaxHighlightPlugin]" />
-  </div>
-</template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { CodeViewer } from 'code-viewer'
-import { SyntaxHighlightPlugin } from 'code-viewer/plugin'
-import type { SearchOptions } from 'code-viewer'
-
-const codeViewerRef = ref(null)
-const keyword = ref('')
-
-const search = () => {
-  if (!codeViewerRef.value || !keyword.value) return
-  
-  const options: SearchOptions = {
-    keyword: keyword.value,
-    caseSensitive: false,
-    wholeWord: false
-  }
-  
-  const results = codeViewerRef.value.search(options)
-  
-  if (results.length > 0) {
-    // 跳转到第一个结果
-    codeViewerRef.value.scrollToLine(results[0].line.index)
-  }
-}
-</script>
-```
-
-### 切换主题
-
-```vue
-<template>
-  <div>
-    <select v-model="currentTheme">
-      <option v-for="theme in themes" :key="theme.value" :value="theme.value">
-        {{ theme.label }}
-      </option>
-    </select>
-    
-    <CodeViewer 
-      :code="codeLines" 
-      :plugins="[SyntaxHighlightPlugin]" 
-      :theme="currentTheme" 
+  <div style="height: 320px">
+    <CodeViewer
+      :code="code"
+      :plugins="plugins"
+      language="javascript"
+      :theme="CodeViewerTheme.VSCodeDark"
     />
   </div>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-import { CodeViewer, CodeViewerTheme } from 'code-viewer'
-import { SyntaxHighlightPlugin } from 'code-viewer/plugin'
-
-const themes = [
-  { label: 'VSCode', value: CodeViewerTheme.VSCode },
-  { label: 'VSCode 暗黑', value: CodeViewerTheme.VSCodeDark },
-  { label: 'Dracula', value: CodeViewerTheme.Dracula },
-  { label: 'GitHub', value: CodeViewerTheme.Github }
-]
-
-const currentTheme = ref(CodeViewerTheme.VSCode)
-const codeLines = [...] // 代码行数组
-</script>
 ```
 
-## 📋 可用插件
+## Props / Expose / 组件事件
 
-- **SyntaxHighlightPlugin**: 语法高亮插件
-- **LineNumberPlugin**: 行号显示插件
-- **ColumnHighlightPlugin**: 列高亮插件
-- **LineBgColorPlugin**: 行背景色插件
+### Props
 
-## 🔌 插件系统
+| 名称 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `code` | `RawCodeLine[]`（`{ id, content, meta? }`） | `[]` | 受控代码行数组；组件内部重建 1-based `index`。支持替换数组或就地编辑行内容 |
+| `plugins` | `Plugin[]` | `[]` | 启用的插件列表，动态增删即时生效，卸载无残留 |
+| `language` | `LanguageProps`（内置 7 种或自定义字符串） | `undefined`（generic） | 当前高亮语言，切换后失效行缓存重算 |
+| `theme` | `CodeViewerThemeValue`（`CodeViewerTheme` 8 套或自定义字符串） | `CodeViewerTheme.VSCode` | 写入根元素 `data-theme`；切换主题不失效分词行缓存（CSS 变量换色，不重新分词） |
+| `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 字号 / 默认行高：small 12/18、medium 14/21、large 16/24 |
 
-代码查看器提供了可扩展的插件系统，你可以创建自定义插件来扩展功能。
+### 实例 Expose（通过模板 ref 访问）
 
-### 插件接口说明
+| 名称 | 签名 | 说明 |
+|---|---|---|
+| `pluginManager` | `PluginManager` | 插件管理器；直接调用 `registerPlugin` / `uninstallPlugin` 会自动重算视图 |
+| `scrollToLine` | `(lineNumber: number) => void` | 滚动到指定 1-based 行号，支持可变高盒子与底部越界钳制；`prefers-reduced-motion` 下无平滑动画 |
+| `search` | `(options: SearchOptions) => SearchResult[]` | 同步搜索当前代码行；支持 `keyword` / `useRegex` / `caseSensitive` / `wholeWord` / `maxResults`（`maxResults <= 0` 返回 `[]`，零宽正则安全退出） |
+| `updateLinesMeta` | `(list: Array<{ id: string; meta: Partial<PluginMeta> }>) => Promise<void>` | 按行 id 动态定位（行集合重排也不会错位），对 `meta` 浅合并并只重算目标行；清除字段传 `undefined` 或空数组 |
+| `refresh` | `() => Promise<void>` | 强制清空全部行处理缓存并重算当前可见行 |
 
-插件需要实现 `Plugin` 接口，该接口定义如下：
+### 组件事件：`code-click`
 
-```typescript
+点击代码文本区域（`.line-content`）时触发，负载为纯数据 `CodeClickPayload`（点击行号或行下方盒子区域不触发）：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `lineId` | `string` | 行 id |
+| `lineNumber` | `number` | 1-based 行号 |
+| `column` | `number` | 0-based 点击位置的行内字符列偏移 |
+| `content` | `string` | 该行原始文本 |
+| `matchedRange` | `{ startColumn: number; endColumn: number }`（可选） | 若点击位置落在当前生效的列高亮区间内（含插件合并结果），返回该区间 |
+| `position` | `{ x: number; y: number }` | 视口 `clientX` / `clientY` 坐标，可直接用于 `position: fixed` 浮窗定位 |
+| `meta` | `Partial<PluginMeta>`（可选） | 该行 `meta` 原样透传，方便携带业务字段（如 `meta: { findingId: 'SEC-42' }`） |
+
+## 插件开发指南（Core 新契约，Vue / React 通用）
+
+### 接口定义
+
+```ts
 export type Plugin = {
-  name: string // 插件名称，唯一标识
-  install: (context: PluginContext) => Promise<void> | void // 安装插件
-  uninstall: (context: PluginContext) => Promise<void> | void // 卸载插件
+  name: string
+  install: (context: PluginContext) => Promise<void> | void
+  uninstall: (context: PluginContext) => Promise<void> | void
   processedLines: (context: PluginContext) => Promise<ProcessedResult> | ProcessedResult
-} & Record<string, any> // 插件可以有其他自定义方法和属性
-```
+} & Record<string, any>
 
-插件上下文 `PluginContext` 包含以下内容：
-
-```typescript
 export type PluginContext = {
-  codeLines: Ref<CodeLine[]> // 代码行数据的响应式引用
-  visibleLines: ComputedRef<CodeLine[]> // 可见的代码行数据的响应式引用
-  eventBus: Emitter<EventPayloads>
+  codeLines: readonly CodeLine[]      // 当前全量行只读快照（纯数组）
+  visibleLines: readonly CodeLine[]   // 本次需要处理的行（未命中行缓存的可见行，纯数组，直接遍历）
   language?: LanguageProps
-} & Record<string, any> // 允许插件上下文扩展
+  theme: CodeViewerThemeValue
+  size: CodeItemSize
+  eventBus: Emitter<EventPayloads>    // 仅支持 EventName 枚举中的 5 个内置事件键
+}
+
+export type Token = {
+  text: string
+  className?: string                  // 内置分词类名形如 'token keyword'，也可自定义类名
+  style?: CSSProperties               // 可选内联样式，直接作用到渲染的 span
+  data?: Record<string, string>       // 可选业务属性，映射为 DOM 上的 data-<key>（驼峰自动转 kebab-case）
+}
+
+export type ProcessedItem = {
+  container: 'view-line-content' | 'line-number' | 'line-content'
+  style?: CSSProperties
+  content?: string | Token[]
+  columnHighlights?: ColumnHighlight[]
+  pluginName: string                  // 自定义插件省略时 Core 会自动兜底填插件 name
+}
+
+export type ProcessedResult = Record<string, ProcessedItem[]> // key 为行 id
 ```
 
-### 开发自定义插件
+### 三种 container 的合并规则（按 `plugins` 数组顺序依次合并）
 
-创建一个自定义插件需要实现 `Plugin` 接口：
+| `container` | 合并行为 | 适用场景 |
+|---|---|---|
+| `'view-line-content'` | `style` 逐层浅合并到行外层容器样式（如 `backgroundColor`） | 行背景色、整行边框/透明度 |
+| `'line-number'` | 当 `content !== undefined` 时更新行号文本（`Token[]` 会拼接纯文本） | 自定义行号、隐藏默认行号替换标记 |
+| `'line-content'` | **仅当 `content !== undefined` 时**覆盖行内容（会覆盖语法高亮 Token！）；`columnHighlights` 非空数组时更新列高亮区间 | 语法高亮输出 `content: Token[]`；列高亮只传 `columnHighlights` 不传 `content`，即可叠加在语法高亮之上不覆盖它 |
 
-```typescript
-import type { Plugin, PluginContext, ProcessedResult } from 'code-viewer'
+### 缓存与生命周期规则
 
-export const MyCustomPlugin: Plugin = {
-  name: 'my-custom-plugin',
-  
-  // 安装插件时调用
-  install(context: PluginContext) {
-    // 初始化逻辑
-    console.log('Plugin installed')
-  },
-  
-  // 处理代码行
-  processedLines(context: PluginContext) {
-    const { visibleLines } = context
-    const processedResult: ProcessedResult = {}
-    
-    // 处理可见的代码行
-    for (const line of visibleLines.value) {
-      // 示例：为每个偶数行添加浅灰色背景
-      if (line.index % 2 === 0) {
-        processedResult[line.id] = [{ 
-          container: 'view-line-content', 
-          style: { backgroundColor: '#f5f5f5' } 
-        }]
+- Core 行处理器为每一行缓存合并后的视图模型。每次 `processVisibleLines` 只把「当前可见但未命中缓存」的行放进 `context.visibleLines` 传给插件；**不要假设 `visibleLines` 永远是全量可见行，更不要修改行对象内容**。
+- 会全量失效行缓存的动作：替换 `code`、切换 `language`、增删/替换 `plugins`、调用 `refresh()`、外部 `pluginManager.registerPlugin / uninstallPlugin`。
+- `updateLinesMeta` 只失效传入 id 对应的行（其他行视图模型保持不变）；`theme` 与 `size` 变化不失效分词/行内容缓存（主题靠 CSS 变量换色）。
+- 即使插件对所有行都返回空结果，Core 也会生成基础视图模型（`content = line.content`），因此卸载插件后旧行号、旧背景或旧 token 不会残留。
+- `processedLines` 支持返回 `Promise<ProcessedResult>`；Core 有代次保护，慢响应的旧异步批次不会覆盖新结果。请在 `uninstall` 中清理插件自有定时器、缓存或订阅。
+
+### 自定义插件完整示例（纯数据 Token[] + 列高亮）
+
+下面示例高亮所有包含 `TODO` 的行，并给标记词加下划线样式；注意行内容 `content` 输出为 `Token[]` 纯数据而非框架渲染节点，因此同一个插件未来可直接用于 React：
+
+```ts
+import type { Plugin, ProcessedResult, Token } from '@belos-street/code-viewer'
+
+export function createTodoHighlightPlugin(): Plugin {
+  return {
+    name: 'todo-highlight',
+    install() {
+      // 可选：预热分词引擎或建立索引（支持 async install）
+    },
+    uninstall() {
+      // 清理插件自己的缓存或资源
+    },
+    processedLines(context): ProcessedResult {
+      const result: ProcessedResult = {}
+      for (const line of context.visibleLines) {
+        const idx = line.content.indexOf('TODO')
+        if (idx === -1) continue
+        result[line.id] = [
+          {
+            container: 'view-line-content',
+            style: { backgroundColor: 'rgba(245, 158, 11, 0.10)' },
+            pluginName: 'todo-highlight'
+          },
+          {
+            container: 'line-content',
+            // 不传 content，只传 columnHighlights：保留语法高亮 Token，同时叠加列高亮
+            columnHighlights: [
+              { startColumn: idx, endColumn: idx + 4, style: { backgroundColor: 'rgba(245,158,11,0.38)' } }
+            ],
+            pluginName: 'todo-highlight'
+          }
+        ]
       }
+      return result
     }
-    
-    return processedResult
-  },
-  
-  // 卸载插件时调用
-  uninstall() {
-    // 清理逻辑
-    console.log('Plugin uninstalled')
   }
 }
 ```
 
-### 插件处理结果
+如果插件只需要高亮关键词本身并改变文字样式（会替换该行内容），可在自己的 `line-content` 项中输出 `content: Token[]`（分段拼接完整原文，保证所有 `token.text` 拼起来等于原行文本）：
 
-`processedLines` 方法返回的 `ProcessedResult` 类型定义如下：
-
-```typescript
-export type ProcessedItem = {
-  container: 'view-line-content' | 'line-number' | 'line-content'
-  style?: CSSProperties // CSS 样式对象，如 { backgroundColor: 'red' }
-  content?: string | VNode[] // 行内容，可以是字符串或VNode数组
-}
-
-export type ProcessedResult = Record<RawCodeLine['id'], ProcessedItem[]>
+```ts
+// 把 'call TODO now' 转成 Token[]，text 拼接仍为原文：
+const tokens: Token[] = [
+  { text: 'call ', className: 'token identifier' },
+  { text: 'TODO', className: 'token keyword', style: { textDecoration: 'underline' }, data: { action: 'open-todo' } },
+  { text: ' now', className: 'token identifier' }
+]
 ```
 
-其中：
+### 插件动态挂载与通信
 
-- `container` 指定要处理的容器类型
-- `style` 定义要应用的 CSS 样式
-- `content` 可以替换容器的内容
+- 声明式挂载：`<CodeViewer :plugins="[myPlugin]" />`（切换数组或增删插件自动装卸、即时刷新）。
+- 命令式挂载：`viewerRef.value?.pluginManager.registerPlugin(myPlugin)` / `uninstallPlugin('name')`，同样自动重算视图。
+- `eventBus` 是强类型 `mitt` 实例，只接受 `EventName` 中 5 个内置事件键（`SCROLL`、`THEME_CHANGED`、`LANGUAGE_CHANGED`、`PLUGIN_INSTALLED`、`PLUGIN_UNINSTALLED`），不能 `emit` 任意自定义字符串事件。插件与业务方之间的自定义通信，推荐使用**工厂函数闭包参数传入回调**（例如 `createMyPlugin({ onApplyFix: (id) => ... })`）或外部状态管理，简单且类型安全。
 
-### 高级用法
+## 主题与自定义主题
 
-#### 访问插件管理器
+内置 8 套主题枚举（`CodeViewerTheme`）：`VSCode`（`vscode`）、`Dracula`（`dracula`）、`Eva`（`eva`）、`Github`（`github`）及对应 `-dark` 后缀暗色（`VSCodeDark`、`DraculaDark`、`EvaDark`、`GithubDark`）。
+
+Core CSS 变量分两层，自定义主题只需写 CSS 即可，**切换主题不重新分词**：
+
+### 方式 A：覆盖内置主题的 CSS 变量（推荐）
+
+在指定外层容器 class 下覆盖，不影响页面其他 CodeViewer 实例：
+
+- 外壳变量（定义在 `[data-theme]` 元素即 `.code-viewer` 上）：`--code-viewer-bg-color`、`--code-viewer-border-color`、`--code-viewer-text-color`、`--code-viewer-scrollbar-thumb-color`、`--code-viewer-scrollbar-thumb-hover-color`。即使不安装 `SyntaxHighlightPlugin`，外壳配色也会生效。
+- Token 变量（定义在 `[data-theme] .token` 上）及对应类名：
+
+| Token CSS 变量 | 对应类名 | 含义 |
+|---|---|---|
+| `--keyword-color` | `.token.keyword` | 关键字 |
+| `--string-color` | `.token.string` | 字符串 |
+| `--comment-color` | `.token.comment` | 注释 |
+| `--number-color` | `.token.number` | 数字 |
+| `--class-name-color` | `.token.class-name` | 类名 |
+| `--function-color` | `.token.function` | 函数名 |
+| `--identifier-color` | `.token.identifier` | 标识符 |
+| `--punctuation-color` | `.token.punctuation` | 标点 |
+| `--operator-color` | `.token.operator` | 运算符 |
+| `--regex-color` / `--boolean-color` / `--variable-color` / `--property-color` | `.token.regex` / `.boolean` / `.variable` / `.property` | 其他内置高亮分类 |
+| `--tag-color` / `--attr-name-color` / `--attr-value-color` / `--namespace-color` | `.token.tag` / `.attr-name` / `.attr-value` / `.namespace` | 标签与属性类分类 |
+
+```css
+/* 例如在我的容器内定制 VS Code Dark 为 Tokyo Night 风格 */
+.my-skin .code-viewer[data-theme='vscode-dark'] {
+  --code-viewer-bg-color: #1a1b26;
+  --code-viewer-border-color: #2f354d;
+  --code-viewer-text-color: #c0caf5;
+}
+.my-skin .code-viewer[data-theme='vscode-dark'] .token {
+  --keyword-color: #bb9af7;
+  --string-color: #9ece6a;
+  --comment-color: #565f89;
+  --function-color: #7aa2f7;
+}
+```
+
+### 方式 B：新增独立的 `data-theme` 主题名
+
+`theme` 类型已放宽为 `CodeViewerTheme | (string & {})`，可以直接传任意自定义主题字符串：
+
+```vue
+<CodeViewer :code="code" theme="my-solarized-dark" :plugins="[SyntaxHighlightPlugin]" />
+```
+
+配套 CSS：
+
+```css
+[data-theme='my-solarized-dark'] {
+  --code-viewer-bg-color: #002b36;
+  --code-viewer-border-color: #073642;
+  --code-viewer-text-color: #839496;
+}
+[data-theme='my-solarized-dark'] .token {
+  --keyword-color: #859900;
+  --string-color: #2aa198;
+  --comment-color: #586e75;
+}
+```
+
+## 代码点击 `code-click` 与自定义浮窗
+
+直接监听 `@code-click` 即可拿到行、列、命中的高亮区间、行 `meta` 与视口坐标，无需自己计算 DOM 偏移（也不要直接给 `.column-highlight` 绑点击，因为它设了 `pointer-events: none`）：
 
 ```vue
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { CodeViewer } from 'code-viewer'
-import { MyCustomPlugin } from './my-custom-plugin'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { CodeViewer, EventName } from '@belos-street/code-viewer'
+import { LineNumberPlugin, ColumnHighlightPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import type { CodeClickPayload } from '@belos-street/code-viewer'
 
-const codeViewerRef = ref(null)
+const code = [
+  {
+    id: 'l1',
+    content: 'const token = "hardcoded-secret"',
+    meta: { findingId: 'SEC-1001', columnHighlights: [{ startColumn: 14, endColumn: 31, style: { backgroundColor: 'rgba(239,68,68,0.35)' } }] }
+  }
+]
+const plugins = [LineNumberPlugin, SyntaxHighlightPlugin, ColumnHighlightPlugin]
+const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)
+const floatBox = reactive({ visible: false, x: 0, y: 0, text: '', metaInfo: '' })
+let bus: NonNullable<InstanceType<typeof CodeViewer>['pluginManager']['options']['eventBus']> | undefined
+
+const onCodeClick = (payload: CodeClickPayload) => {
+  floatBox.text = payload.matchedRange
+    ? payload.content.slice(payload.matchedRange.startColumn, payload.matchedRange.endColumn)
+    : `第 ${payload.lineNumber} 行第 ${payload.column + 1} 列`
+  floatBox.metaInfo = payload.meta?.findingId ? `业务 ID：${String(payload.meta.findingId)}` : ''
+  floatBox.x = Math.min(payload.position.x + 12, window.innerWidth - 300)
+  floatBox.y = Math.min(payload.position.y + 12, window.innerHeight - 160)
+  floatBox.visible = true
+}
+const closeFloat = () => { floatBox.visible = false }
+const onKeydown = (e: KeyboardEvent) => { if (e.key === 'Escape') closeFloat() }
 
 onMounted(() => {
-  // 访问插件管理器
-  const pluginManager = codeViewerRef.value.pluginManager
-  
-  // 动态注册插件
-  pluginManager.registerPlugin(MyCustomPlugin)
-  
-  // 动态卸载插件
-  pluginManager.uninstallPlugin('my-custom-plugin')
+  bus = viewerRef.value?.pluginManager.options.eventBus
+  bus?.on(EventName.SCROLL, closeFloat)
+  window.addEventListener('keydown', onKeydown)
+})
+onBeforeUnmount(() => {
+  bus?.off(EventName.SCROLL, closeFloat)
+  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 
 <template>
-  <CodeViewer ref="codeViewerRef" :code="codeLines" />
+  <div style="height: 360px">
+    <CodeViewer ref="viewerRef" :code="code" :plugins="plugins" language="javascript" @code-click="onCodeClick" />
+  </div>
+  <Teleport to="body">
+    <div v-if="floatBox.visible" class="finding-popover" :style="{ position: 'fixed', left: floatBox.x + 'px', top: floatBox.y + 'px', zIndex: 9999 }" @click.stop>
+      <strong>{{ floatBox.text }}</strong>
+      <p v-if="floatBox.metaInfo">{{ floatBox.metaInfo }}</p>
+      <button type="button" @click="closeFloat">关闭</button>
+    </div>
+  </Teleport>
 </template>
 ```
 
-#### 插件间通信
+提示：上面示例已在 `onMounted` 订阅 `EventName.SCROLL` 让浮窗在代码滚动时自动关闭，并在组件卸载时移除监听；浮窗容器上的 `@click.stop` 防止点击浮窗内部按钮时被当成代码区点击。
 
-插件可以通过 `eventBus` 进行通信：
+## 自定义分词器与接入 WASM 高亮引擎
 
-```typescript
-// 在一个插件中发送事件
-install(context: PluginContext) {
-  const { eventBus } = context
-  eventBus.emit('custom-event', { data: 'some data' })
+### 1. `registerTokenizer`：注册同步自定义语言分词器
+
+注册后可继续使用内置 `SyntaxHighlightPlugin` 与 `tokenizeLine` 的行缓存；语言字符串传入 `language` 即可（类型已支持任意字符串）：
+
+```ts
+import { registerTokenizer } from '@belos-street/code-viewer/tokenizer'
+import type { TokenizerFactory } from '@belos-street/code-viewer/tokenizer'
+
+const rustLikeFactory: TokenizerFactory = {
+  create() {
+    return {
+      tokenize(content: string) {
+        return [{ text: content, className: 'token keyword' }]
+      }
+    }
+  }
 }
 
-// 在另一个插件中监听事件
-install(context: PluginContext) {
-  const { eventBus } = context
-  eventBus.on('custom-event', (data) => {
-    console.log('Received event:', data)
-  })
+registerTokenizer('rust', rustLikeFactory) // 之后 language="rust" 即走该工厂
+```
+
+### 2. `createSyntaxHighlightPlugin`：注入自定义或异步 WASM 分词函数
+
+适合接入你们另一个项目的 WASM 分词引擎（例如 `coder-mate-core` 或自研 Go/Rust FSM WASM）：
+
+- WASM 文件与运行时的异步初始化放在插件工厂外层做一次性的 Promise 缓存（或在 `install` 中预热），`tokenize` 内 `await readyPromise` 后返回 `Token[]` 即可；Core 的 `LineProcessor` 原生 `await` 异步插件结果并做代次防竞态。
+- 如果 WASM 分词依赖**前文语法状态**（多行注释/字符串跨行续接），请给 `cacheKey` 拼入当前文档版本号或内容版本 hash，避免缓存键只有「语言 + 单行文本」导致串状态。
+- `Token.className` 映射到内置类名（如 `token keyword`、`token string`、`token comment`、`token function`、`token class-name` 等）即可复用全部内置主题配色；特殊颜色也可直接用 `Token.style` 内联样式（但内联样式不随主题自动换色）。
+
+```ts
+import { createSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
+import type { Token } from '@belos-street/code-viewer'
+
+// 伪代码：替换成你们 WASM 包的真实初始化与导出函数
+declare function loadWasmTokenizer(): Promise<{ tokenizeLine: (code: string, lang: string) => Array<{ text: string; kind: string }> }>
+
+const wasmReady = loadWasmTokenizer() // 模块级单例 Promise，只初始化一次
+
+const KIND_CLASS_MAP: Record<string, string> = {
+  keyword: 'token keyword',
+  string: 'token string',
+  comment: 'token comment',
+  number: 'token number',
+  function: 'token function',
+  type: 'token class-name'
 }
+
+let docVersion = 0
+export const bumpDocVersion = () => { docVersion += 1 }
+
+export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
+  async tokenize(content, language): Promise<Token[]> {
+    const engine = await wasmReady
+    const rawTokens = engine.tokenizeLine(content, language ?? 'generic')
+    return rawTokens.map((item) => ({
+      text: item.text,
+      className: KIND_CLASS_MAP[item.kind] ?? 'token identifier'
+    }))
+  },
+  cacheKey: (content, language) => `wasm:${docVersion}:${language ?? 'generic'}:${content}`,
+  maxCacheSize: 2000
+})
+// 使用时传给 :plugins="[WasmHighlightPlugin, LineNumberPlugin]"（不要同时再放内置 SyntaxHighlightPlugin，二者同名互斥）
 ```
 
-### 最佳实践
+## `PluginMeta` 与搜索参考
 
-1. **插件命名**：使用有意义的名称，避免与现有插件冲突
-2. **性能优化**：在 `processedLines` 方法中只处理必要的代码行
-3. **资源清理**：在 `uninstall` 方法中清理所有资源，避免内存泄漏
-4. **错误处理**：妥善处理异常，避免影响整个代码查看器的功能
-5. **样式隔离**：使用特定的 CSS 类名或属性选择器，避免样式冲突
+常用 `meta` 字段（`RawCodeLine.meta` 为 `Partial<PluginMeta>`）：
 
-## 📂 项目结构
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `columnHighlights` | `ColumnHighlight[]` | 列高亮 `{ startColumn, endColumn, style }`（0-based 列，`endColumn` 开区间） |
+| `bgColor` | `string` | 行背景色（需启用 `LineBgColorPlugin`） |
+| `boxContent` | `unknown` | 行下方盒子内容（Core 透传；Vue 传 VNode / 组件，React 传 `ReactNode`） |
+| `boxHeight` | `number` | 盒子自身像素高度（有限非负数生效，**优先于**倍数），切字号时盒子像素高不变 |
+| `boxHeightMultiplier` | `number` | 盒子额外高度 = 默认行高 × 倍数（向后兼容） |
+| `disableSyntaxHighlight` | `boolean` | 跳过该行语法高亮 |
+| `hideLineNumber` | `boolean` | 隐藏该行行号 |
 
-### lib 目录结构
+搜索 `SearchOptions`：`keyword`（必填，空白返回 `[]`）、`useRegex`（默认 false，非法正则不抛异常返回 `[]`）、`caseSensitive`（默认 false）、`wholeWord`（默认 false）、`maxResults`（默认不限，`<= 0` 返回 `[]`）。返回 `SearchResult[]`：`{ line, matches: [number, number][] }`，`matches` 为非空匹配的 `[start, end)` 偏移数组，单行多匹配全部保留。
 
-项目的核心代码位于 `lib` 目录下，结构如下：
+## Vue 3（当前）与 React（v1.1 规划）契约对照
 
+Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；v1.1 React 包按既定契约对齐（当前尚未发布，仅供预览）：
+
+| 维度 | Vue 3（`@belos-street/code-viewer`，当前可用） | React（`@belos-street/code-viewer-react`，v1.1 规划） |
+|---|---|---|
+| 组件 Props | `code` / `plugins` / `language` / `theme` / `size` | 同名 Props，另可支持 `renderBox?: (line: CodeLine) => ReactNode` |
+| 引用与实例方法 | `ref` + `defineExpose`：`pluginManager` / `scrollToLine` / `search` / `updateLinesMeta` / `refresh` | `forwardRef` + `useImperativeHandle` 暴露同名 5 项 |
+| 点击代码事件 | `<CodeViewer @code-click="handler" />` | `<CodeViewer onCodeClick={handler} />`（同一 `CodeClickPayload`） |
+| 行下方自定义盒子 | `meta.boxContent` 传 Vue `VNode` / 组件 | `meta.boxContent` 传 `ReactNode` 或 `renderBox` 返回节点 |
+| 内部引擎订阅 | `engine.subscribe` / `engine.getVersion` + `shallowRef` | `useSyncExternalStore(engine.subscribe, engine.getVersion)`（Core 方法已绑定 `this` 可直接解绑传入） |
+| 插件与主题 CSS | `import '.../plugins'` 或 `.../plugin` + 两份 CSS | 相同插件对象与相同两份 CSS（子路径结构一致） |
+
+如果你要在其他框架写适配层，Core 纯 TS 引擎可直接使用：
+
+```ts
+import { createCodeViewerEngine } from '@belos-street/code-viewer-core'
+import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-core/plugins'
+
+const engine = createCodeViewerEngine({ code: [{ id: 'l1', content: 'const a = 1' }], language: 'javascript' })
+const unsubscribe = engine.subscribe(() => {
+  // 通知外部框架重渲染：调用 engine.getVersion() 取最新单调版本号
+})
+await engine.setPlugins([LineNumberPlugin, SyntaxHighlightPlugin])
+await engine.processVisibleLines(engine.getCodeLines())
+// 外部框架根据 engine.getLineViewModel(lineId) 渲染 LineViewModel（content 为 string 或 Token[]）
+// 卸载时：unsubscribe(); await engine.destroy()
 ```
-lib/
-├── core/                  # 核心组件和功能
-│   ├── code-viewer.vue    # 主要组件
-│   ├── event-bus.ts       # 事件总线
-│   ├── hooks/             # Vue Hooks
-│   │   ├── use-item-size.ts
-│   │   └── use-virtual-scroll.ts
-│   ├── plugin/            # 插件管理
-│   ├── search-code.ts     # 代码搜索功能
-│   └── types.ts           # 类型定义
-├── plugin/                # 内置插件
-│   ├── column-highlight/  # 列高亮插件
-│   ├── line-bg-color/     # 行背景色插件
-│   ├── line-number/       # 行号插件
-│   └── syntax-highlight/  # 语法高亮插件
-├── styles/                # 样式文件
-└── utils/                 # 工具函数
-```
 
-### 示例文件目录
+## v0.1 → v1.0 迁移要点（简要）
 
-项目包含多个示例文件，展示了不同的功能和用法：
+- 包名由本地别名改为 `@belos-street/code-viewer`（Vue）与 `@belos-street/code-viewer-core`（Core），不再依赖仓库内部别名；移除早期遗留目录结构。
+- 需显式引入两份 CSS（库 JS 不再自动注入样式）。
+- 插件上下文里的代码行与可见行由响应式 Ref 包装改为**纯数组快照**（直接遍历，去掉 `.value` 访问）。
+- 行内容输出改为 `string | Token[]` 纯数据，自定义行下方组件改用 `meta.boxContent` 配合像素高 `meta.boxHeight`；`CodeLine` 不再携带渲染节点字段。
+- 事件总线收敛为 5 个内置 `EventName` 事件；组件新增 `code-click` 组件事件与完整的 5 项实例暴露。
 
-- `src/example/simple-code-demo.vue` - 简单代码示例
-- `src/example/virtual-scroll-demo.vue` - 虚拟滚动示例
-- `src/example/line-bg-color-demo.vue` - 行背景色示例
-- `src/example/scroll-to-line-demo.vue` - 滚动到指定行示例
-- `src/example/search-code-demo.vue` - 搜索代码关键字示例
-- `src/example/syntax-highlight-demo.vue` - 语法高亮示例
-- `src/example/theme-switch-demo.vue` - 主题切换示例
-- `src/example/line-number-demo.vue` - 行号示例
-- `src/example/box-height-demo.vue` - 可变高度盒子示例
-- `src/example/column-highlight-demo.vue` - 列高亮示例
-
-## 📄 许可证
+## 许可证
 
 [MIT](LICENSE)
