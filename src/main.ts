@@ -1,3 +1,4 @@
+import './assets/tokens.css'
 import './assets/main.css'
 import 'virtual:uno.css'
 import '../packages/core/src/styles/index.css'

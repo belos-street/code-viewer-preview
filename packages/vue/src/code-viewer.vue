@@ -89,13 +89,28 @@ watch(visibleLines, (lines) => {
   void engine.processVisibleLines(lines)
 })
 
-watch(
-  () => props.code,
-  (code) => {
-    void engine.setCode(code)
-  },
-  { deep: true }
-)
+// 监听标量字段与引用快照（数组按元素浅比较），既支持就地编辑又避免深遍历 boxContent VNode
+const getCodeSnapshot = () => {
+  const snapshot: unknown[] = []
+  for (const line of props.code) {
+    snapshot.push(
+      line.id,
+      line.content,
+      line.meta?.boxHeight,
+      line.meta?.boxHeightMultiplier,
+      line.meta?.bgColor,
+      line.meta?.boxContent,
+      line.meta?.columnHighlights,
+      Boolean(line.meta?.hideLineNumber),
+      Boolean(line.meta?.disableSyntaxHighlight)
+    )
+  }
+  return snapshot
+}
+
+watch(getCodeSnapshot, () => {
+  void engine.setCode(props.code)
+})
 
 watch(
   () => props.language,
