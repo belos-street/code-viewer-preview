@@ -157,22 +157,86 @@ export const buildDefectCode = (source: string, options: BuildDefectCodeOptions 
   return { rawLines, lineMetas, resolved, unresolved }
 }
 
-export const defectUsageSnippet = `import { ref } from 'vue'
-import { CodeViewer } from '@belos-street/code-viewer'
-import {
-  ColumnHighlightPlugin,
-  LineBgColorPlugin,
-  LineNumberPlugin
-} from '@belos-street/code-viewer/plugin'
-// resolveAnnotations 纯函数按当前源码计算真实列区间与 lineMatch 所在行
-import { resolveAnnotations } from './fixtures/annotations'
+export const defectTypeDefinitionsSnippet = `// 1. 缺陷规则（由你的业务数据给出，无需写死列号）
+interface DefectSpec {
+  id: string                              // 稳定 id，用于筛选与去重
+  severity: 'error' | 'warning' | 'info' | 'quality'
+  lineMatch?: string | RegExp             // 按行内容匹配定位（优先，代码移动后自动跟随）
+  lineNumber?: number                     // 兜底 1-based 行号
+  target: string | RegExp                 // 在行文本中定位列区间的目标文本 / 正则
+  occurrence?: number                     // target 第几次出现（默认 1，如跳过变量名前缀）
+  title: string
+  description: string
+  suggestion: string
+  boxHeight?: number                      // 单个卡片像素高度（可选，默认 68px）
+}
 
-// meta.boxHeight 指定盒子像素高度（优先于 boxHeightMultiplier）
-// updateLinesMeta([{ id, meta }]) 对 meta 做浅合并并仅重算目标行
-const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)
-const updateBox = (id: string, boxContent: unknown) => {
-  viewerRef.value?.updateLinesMeta([{ id, meta: { boxContent, boxHeight: 108 } }])
+// 2. 定位器输出（把行列位置计算结果合并进 CodeLine.meta）
+interface ResolvedDefect extends DefectSpec {
+  lineNumber: number                      // 实际命中的行号（1-based）
+  startColumn: number                     // 0-based 起始列
+  endColumn: number                       // 开区间结束列 = start + 匹配长度
+  matchedText: string
+}
+
+// 3. CodeViewer 行 meta 中与缺陷盒子相关的字段（均属于 Partial<PluginMeta>）
+interface DefectLineMeta {
+  bgColor?: string                        // 整行背景色（配合 LineBgColorPlugin）
+  columnHighlights?: Array<{              // 列高亮（配合 ColumnHighlightPlugin）
+    startColumn: number
+    endColumn: number
+    style: Record<string, string | number | undefined>
+  }>
+  boxHeight?: number                      // 盒子区域像素高度（优先于 boxHeightMultiplier）
+  boxContent?: unknown                    // 盒子内容（Vue 传 VNode，由 h() 或组件生成）
 }`
+
+export const defectUsageSnippet = `<script setup lang="ts">
+import { computed, h } from 'vue'
+import { CodeViewer, type RawCodeLine, type PluginMeta } from '@belos-street/code-viewer'
+import {
+  LineNumberPlugin, SyntaxHighlightPlugin,
+  ColumnHighlightPlugin, LineBgColorPlugin
+} from '@belos-street/code-viewer/plugin'
+import '@belos-street/code-viewer/style.css'
+import '@belos-street/code-viewer/plugin/style.css'
+import DefectBox from './components/DefectBox.vue'
+
+// 你的业务标注数据（target 定位子串，occurrence 第几次出现）
+const specs = [
+  { id: 'token', lineMatch: 'TOKEN =', target: "'admin123'", severity: 'error',
+    title: '硬编码令牌', description: '密钥写死在代码里', suggestion: '改用环境变量注入' }
+]
+
+const source = "const TOKEN = 'admin123'\\nconsole.log(TOKEN)"
+const plugins = [
+  LineNumberPlugin, SyntaxHighlightPlugin, ColumnHighlightPlugin, LineBgColorPlugin
+]
+
+// 按当前源码实时计算 meta：编辑增删行后重新计算即可自动跟随
+const code = computed<RawCodeLine[]>(() =>
+  source.split('\\n').map((content, index) => {
+    const meta: Partial<PluginMeta> = {}
+    const spec = specs[0]
+    if (lineMatched(content, spec.lineMatch)) {
+      const startColumn = content.indexOf(spec.target)
+      const endColumn = startColumn + spec.target.length
+      meta.bgColor = 'rgba(220, 38, 38, 0.10)'
+      meta.columnHighlights = [{ startColumn, endColumn, style: { backgroundColor: 'rgba(239,68,68,0.3)' } }]
+      meta.boxHeight = 76
+      meta.boxContent = h(DefectBox, { defects: [{ ...spec, lineNumber: index + 1, startColumn, endColumn, matchedText: spec.target }] })
+    }
+    return { id: \`l\${index + 1}\`, content, meta }
+  })
+)
+function lineMatched(text: string, m: string) { return text.includes(m) }
+</script>
+
+<template>
+  <div style="height: 420px">
+    <CodeViewer :code="code" :plugins="plugins" language="javascript" theme="vscode-dark" />
+  </div>
+</template>`
 
 export const defectsScenario: CodeViewerScenario = {
   id: 'defects',

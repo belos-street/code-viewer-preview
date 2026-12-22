@@ -68,11 +68,11 @@ export const SITE_VIEWS: SiteView[] = ['playground', 'examples', 'docs', 'api']
 
 export const DEFAULT_SITE_URL_STATE: SiteUrlState = {
   view: 'playground',
-  preset: 'js-queue',
+  preset: 'js-buggy-auth',
   lang: 'javascript',
   theme: CodeViewerTheme.VSCode,
   size: 'medium',
-  plugins: ['line-number', 'syntax-highlight']
+  plugins: ['line-number', 'syntax-highlight', 'column-highlight', 'line-bg-color']
 }
 
 const THEME_DARK_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {

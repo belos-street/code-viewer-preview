@@ -21,9 +21,11 @@ const props = withDefaults(
     size?: CodeItemSize
     plugins?: Plugin[]
     height?: number
+    showUsage?: boolean
   }>(),
   {
-    height: 420
+    height: 420,
+    showUsage: true
   }
 )
 
@@ -95,7 +97,7 @@ defineExpose({
       <slot name="below" />
     </div>
 
-    <div class="usage-section">
+    <div v-if="showUsage" class="usage-section">
       <button type="button" class="usage-toggle" :aria-expanded="usageOpen" @click="usageOpen = !usageOpen">
         <span class="usage-arrow" :class="{ open: usageOpen }" aria-hidden="true">›</span>
         {{ usageOpen ? t('hideUsage') : t('viewUsage') }}

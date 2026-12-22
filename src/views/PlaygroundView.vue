@@ -14,6 +14,7 @@ import { ColumnHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-vie
 import CodeEditorPane from '../components/CodeEditorPane.vue'
 import ControlBar from '../components/ControlBar.vue'
 import SearchBar from '../components/SearchBar.vue'
+import DefectUsageGuide from '../components/DefectUsageGuide.vue'
 import { generateLargeCode } from '../fixtures/large-code'
 import { EventName } from '@belos-street/code-viewer-core'
 import {
@@ -469,6 +470,8 @@ onBeforeUnmount(() => {
       <span>{{ t('loadTimeLabel') }}：<strong data-metric="load-ms">{{ loadTimeMs }}</strong> ms</span>
       <span v-if="keyword" class="metric-search-hint">搜索命中 {{ searchResults.length }} 行（点结果跳转）</span>
     </div>
+
+    <DefectUsageGuide v-if="defectsEnabled && !stressLines" />
 
     <div v-if="searchResults.length > 0" class="playground-results cv-card">
       <div class="pg-results-title">搜索结果（点击跳转，当前第 {{ activeResultIndex + 1 }} 条）</div>

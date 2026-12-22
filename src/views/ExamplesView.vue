@@ -13,6 +13,7 @@ import {
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import ScenarioCard from '../components/ScenarioCard.vue'
 import SearchBar from '../components/SearchBar.vue'
+import DefectUsageGuide from '../components/DefectUsageGuide.vue'
 import {
   LANGUAGES,
   THEMES,
@@ -315,6 +316,7 @@ onBeforeUnmount(() => {
       "
       :plugins="scenario.id === 'basics' ? basicsPlugins : scenario.id === 'search' ? searchPlugins : scenario.plugins"
       :height="scenario.id === 'defects' ? 520 : scenario.id === 'large-file' ? 460 : 420"
+      :show-usage="scenario.id !== 'defects'"
     >
       <template #controls>
         <!-- 基础与主题控制 -->
@@ -444,7 +446,7 @@ onBeforeUnmount(() => {
           <p v-else class="results-empty">无匹配结果，换个关键字试试（例如 TaskQueue 或 queue）。</p>
         </div>
 
-        <!-- 缺陷未命中计数与命中说明 -->
+        <!-- 缺陷未命中计数与命中说明 + 数据结构与接入示例 -->
         <div v-else-if="scenario.id === 'defects'" class="defect-status-panel">
           <p
             v-if="defectBundle.unresolved.length > 0"
@@ -463,6 +465,7 @@ onBeforeUnmount(() => {
               {{ defectBundle.resolved[0].endColumn }})）
             </template>
           </p>
+          <DefectUsageGuide />
         </div>
 
         <!-- 大文件性能指标 -->
@@ -660,6 +663,12 @@ onBeforeUnmount(() => {
   color: var(--cv-warning);
   font-size: 12px;
   font-weight: 500;
+}
+
+.defect-status-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .resolved-info {

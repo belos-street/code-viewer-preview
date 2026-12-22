@@ -1,9 +1,9 @@
 import type { ColumnHighlight, PluginMeta } from '@belos-street/code-viewer-core'
 import type { DefectSeverity, DefectSpec, ResolvedDefect } from '../scenarios/types'
 
-export const DEFAULT_DEFECT_ITEM_HEIGHT = 108
-export const DEFECT_ITEM_GAP = 8
-export const DEFECT_BOX_PADDING_Y = 8
+export const DEFAULT_DEFECT_ITEM_HEIGHT = 68
+export const DEFECT_ITEM_GAP = 5
+export const DEFECT_BOX_PADDING_Y = 4
 
 export const SEVERITY_RANK: Record<DefectSeverity, number> = {
   error: 4,
