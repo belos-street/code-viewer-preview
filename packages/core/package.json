@@ -15,6 +15,14 @@
       "types": "./dist/plugin.d.ts",
       "import": "./dist/plugin.js"
     },
+    "./plugins": {
+      "types": "./dist/plugins-entry.d.ts",
+      "import": "./dist/plugins.js"
+    },
+    "./tokenizer": {
+      "types": "./dist/tokenizer-entry.d.ts",
+      "import": "./dist/tokenizer.js"
+    },
     "./style.css": "./dist/style.css",
     "./plugin/style.css": "./dist/plugin/style.css",
     "./package.json": "./package.json"

@@ -1,4 +1,4 @@
-import type { MaybeGetter, Plugin, PluginContext, PluginManagerOptions } from './types'
+import type { CodeViewerThemeValue, MaybeGetter, Plugin, PluginContext, PluginManagerOptions } from './types'
 import { CodeViewerTheme, type CodeItemSize, type LanguageProps } from './types'
 import { EventName } from './event-bus'
 
@@ -32,7 +32,7 @@ export class PluginManager {
       codeLines: resolveOption(this.options.codeLines, []),
       visibleLines: resolveOption(this.options.visibleLines, []),
       language,
-      theme: resolveOption(this.options.theme, CodeViewerTheme.VSCode),
+      theme: resolveOption<CodeViewerThemeValue>(this.options.theme, CodeViewerTheme.VSCode),
       size: resolveOption<CodeItemSize>(this.options.size, 'medium'),
       eventBus: this.options.eventBus
     }

@@ -1,7 +1,17 @@
 import type { Emitter } from 'mitt'
 import type { EventPayloads } from './event-bus'
 
-export type LanguageProps = 'javascript' | 'typescript' | 'python' | 'java' | 'go' | 'c' | 'cpp'
+export type BuiltInLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'go' | 'c' | 'cpp'
+
+/**
+ * 语言标识：内置 7 种语言提供自动补全，同时允许自定义注册语言或 WASM 语言 ID
+ */
+export type LanguageProps = BuiltInLanguage | (string & {})
+
+/**
+ * 主题标识：内置 8 套枚举，同时允许自定义字符串 data-theme
+ */
+export type CodeViewerThemeValue = CodeViewerTheme | (string & {})
 
 /**
  * 代码查看器主题枚举
@@ -31,6 +41,10 @@ export const CODE_SIZE_MAP: Record<CodeItemSize, { height: number; fontSize: num
 export type Token = {
   text: string
   className?: string
+  /** 可选内联样式，由框架适配层透传到 span 的 style */
+  style?: CSSProperties
+  /** 可选业务数据属性，由框架适配层映射为 data-<key> DOM 属性 */
+  data?: Record<string, string>
 }
 
 export type CSSProperties = Record<string, string | number | undefined>
@@ -83,7 +97,7 @@ export type PluginContext = {
   codeLines: readonly CodeLine[]
   visibleLines: readonly CodeLine[]
   language?: LanguageProps
-  theme: CodeViewerTheme
+  theme: CodeViewerThemeValue
   size: CodeItemSize
   eventBus: Emitter<EventPayloads>
 } & Record<string, any>
@@ -94,9 +108,28 @@ export type PluginManagerOptions = {
   codeLines: MaybeGetter<readonly CodeLine[]>
   visibleLines?: MaybeGetter<readonly CodeLine[]>
   language?: MaybeGetter<LanguageProps | undefined>
-  theme?: MaybeGetter<CodeViewerTheme>
+  theme?: MaybeGetter<CodeViewerThemeValue>
   size?: MaybeGetter<CodeItemSize>
   eventBus: Emitter<EventPayloads>
+}
+
+/**
+ * 点击代码文本区域时触发的事件负载（框架无关纯数据）
+ */
+export interface CodeClickPayload {
+  lineId: string
+  lineNumber: number
+  column: number
+  content: string
+  matchedRange?: {
+    startColumn: number
+    endColumn: number
+  }
+  position: {
+    x: number
+    y: number
+  }
+  meta?: Partial<PluginMeta>
 }
 
 export type ColumnHighlight = {

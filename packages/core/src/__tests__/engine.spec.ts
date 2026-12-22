@@ -119,6 +119,11 @@ describe('CodeViewerEngine', () => {
     expect(themeSpy).toHaveBeenCalledWith(CodeViewerTheme.DraculaDark)
     expect(engine.getTheme()).toBe(CodeViewerTheme.DraculaDark)
     expect(highlightSpy.mock.calls.length).toBe(callsBefore)
+
+    engine.setTheme('my-custom-skin')
+    expect(themeSpy).toHaveBeenLastCalledWith('my-custom-skin')
+    expect(engine.getTheme()).toBe('my-custom-skin')
+    expect(highlightSpy.mock.calls.length).toBe(callsBefore)
     await engine.destroy()
   })
 

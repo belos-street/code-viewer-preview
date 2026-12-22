@@ -1,5 +1,5 @@
 import type { Emitter } from 'mitt'
-import { CodeViewerTheme, type CodeItemSize, type CodeLine, type LanguageProps, type LineViewModel, type Plugin, type RawCodeLine } from './types'
+import { CodeViewerTheme, type CodeItemSize, type CodeLine, type CodeViewerThemeValue, type LanguageProps, type LineViewModel, type Plugin, type RawCodeLine } from './types'
 import { createEventBus, EventName, type EventPayloads } from './event-bus'
 import { PluginManager } from './plugin-manager'
 import { LineProcessor, type LineMetaUpdate } from './line-processor'
@@ -8,7 +8,7 @@ import { searchCodeLines, type SearchOptions, type SearchResult } from './search
 export type CodeViewerEngineOptions = {
   code?: readonly RawCodeLine[]
   language?: LanguageProps
-  theme?: CodeViewerTheme
+  theme?: CodeViewerThemeValue
   size?: CodeItemSize
   eventBus?: Emitter<EventPayloads>
 }
@@ -33,7 +33,7 @@ export class CodeViewerEngine {
 
   private codeLines: CodeLine[]
   private language?: LanguageProps
-  private theme: CodeViewerTheme
+  private theme: CodeViewerThemeValue
   private size: CodeItemSize
   private lastVisibleLines: readonly CodeLine[] = []
   private activePlugins: Plugin[] = []
@@ -89,7 +89,7 @@ export class CodeViewerEngine {
     return this.language
   }
 
-  getTheme = (): CodeViewerTheme => {
+  getTheme = (): CodeViewerThemeValue => {
     return this.theme
   }
 
@@ -134,7 +134,7 @@ export class CodeViewerEngine {
     await this.runProcess()
   }
 
-  setTheme(theme: CodeViewerTheme): void {
+  setTheme(theme: CodeViewerThemeValue): void {
     if (this.destroyed || this.theme === theme) return
     this.theme = theme
     this.eventBus.emit(EventName.THEME_CHANGED, theme)

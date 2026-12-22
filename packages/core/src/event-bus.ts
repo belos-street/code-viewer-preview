@@ -1,5 +1,5 @@
 import mitt, { type Emitter } from 'mitt'
-import type { CodeLine, CodeViewerTheme, LanguageProps, Plugin } from './types'
+import type { CodeLine, CodeViewerThemeValue, LanguageProps, Plugin } from './types'
 
 export enum EventName {
   SCROLL = 'scroll',
@@ -11,7 +11,7 @@ export enum EventName {
 
 export type EventPayloads = {
   [EventName.SCROLL]: { scrollTop: number; visibleLines: readonly CodeLine[] }
-  [EventName.THEME_CHANGED]: CodeViewerTheme
+  [EventName.THEME_CHANGED]: CodeViewerThemeValue
   [EventName.LANGUAGE_CHANGED]: LanguageProps | undefined
   [EventName.PLUGIN_INSTALLED]: Plugin
   [EventName.PLUGIN_UNINSTALLED]: Plugin

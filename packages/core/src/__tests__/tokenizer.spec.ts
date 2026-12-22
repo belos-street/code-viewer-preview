@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearTokenizeCache,
+  registerTokenizer,
   tokenizeLine,
   JavaScriptTokenizerFactory,
   PythonTokenizerFactory
@@ -117,5 +118,34 @@ describe('tokenizer Token[] 与缓存', () => {
 
     tokenizeLine('const line0 = 0', 'javascript')
     expect(tokenizeSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('registerTokenizer 注册新语言后 tokenizeLine 使用新引擎而非 generic 兜底', () => {
+    const rustTokenize = vi.fn((content: string) => [{ text: content, className: 'token custom-rust' }])
+    registerTokenizer('rust', {
+      create: () => ({ tokenize: rustTokenize })
+    })
+
+    const tokens = tokenizeLine('fn main() {}', 'rust')
+    expect(tokens).toEqual([{ text: 'fn main() {}', className: 'token custom-rust' }])
+    expect(rustTokenize).toHaveBeenCalledTimes(1)
+    expect(rustTokenize).toHaveBeenCalledWith('fn main() {}')
+  })
+
+  it('重复 registerTokenizer 替换同语言工厂时清空旧行缓存，clearTokenizeCache 保留已注册映射', () => {
+    const firstFn = vi.fn((content: string) => [{ text: `v1:${content}` }])
+    const secondFn = vi.fn((content: string) => [{ text: `v2:${content}` }])
+
+    registerTokenizer('mylang', { create: () => ({ tokenize: firstFn }) })
+    expect(tokenizeLine('abc', 'mylang')[0].text).toBe('v1:abc')
+
+    registerTokenizer('mylang', { create: () => ({ tokenize: secondFn }) })
+    expect(tokenizeLine('abc', 'mylang')[0].text).toBe('v2:abc')
+    expect(secondFn).toHaveBeenCalledTimes(1)
+
+    clearTokenizeCache()
+    tokenizeLine('abc', 'mylang')
+    expect(secondFn).toHaveBeenCalledTimes(2)
+    expect(firstFn).toHaveBeenCalledTimes(1)
   })
 })

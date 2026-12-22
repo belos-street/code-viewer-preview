@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import * as core from '../index'
 import * as plugins from '../plugin'
+import * as builtInPluginsEntry from '../plugins-entry'
+import * as tokenizerEntry from '../tokenizer-entry'
 import { LineNumberPlugin } from '../plugins/line-number'
 import { SyntaxHighlightPlugin } from '../plugins/syntax-highlight'
 import type { CodeLine } from '../types'
@@ -14,6 +16,14 @@ describe('core package entries', () => {
     expect(core.createEventBus).toBeTypeOf('function')
     expect('CodeViewer' in core).toBe(false)
     expect('SyntaxHighlightPlugin' in core).toBe(false)
+  })
+
+  it('exposes dedicated /plugins and /tokenizer subpath modules with expected APIs', () => {
+    expect(builtInPluginsEntry.SyntaxHighlightPlugin.name).toBe('syntax-highlight')
+    expect(builtInPluginsEntry.createSyntaxHighlightPlugin).toBeTypeOf('function')
+    expect(builtInPluginsEntry.LineNumberPlugin.name).toBe('line-number')
+    expect(tokenizerEntry.tokenizeLine).toBeTypeOf('function')
+    expect(tokenizerEntry.registerTokenizer).toBeTypeOf('function')
   })
 
   it('exports four built-in plugins that return framework-free data', async () => {
