@@ -1,84 +1,205 @@
 <script setup lang="ts">
-import { CodeViewer, CodeViewerTheme, type LanguageProps, type RawCodeLine } from '@belos-street/code-viewer'
+import { computed, ref } from 'vue'
+import { CodeViewer, CodeViewerTheme, type RawCodeLine } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
-import { basicUsageCodeSnippet } from '../scenarios/items/basics'
-import { customPluginSourceSnippet } from '../scenarios/items/custom-plugin'
-
-const scrollToDoc = (id: string) => {
-  const el = document.getElementById(id)
-  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
 
 const docPlugins = [LineNumberPlugin, SyntaxHighlightPlugin]
+const framework = ref<'vue' | 'react'>('vue')
 
 const toLines = (text: string): RawCodeLine[] =>
-  text.trim().split('\n').map((content, index) => ({ id: `doc-${index + 1}`, content }))
+  text
+    .trim()
+    .split('\n')
+    .map((content, index) => ({ id: `doc-${index + 1}`, content }))
 
-const codeHeight = (text: string): string => {
+const calcHeight = (text: string, max = 460): string => {
   const lineTotal = text.trim().split('\n').length
-  return `${Math.min(lineTotal * 21 + 28, 480)}px`
+  return `${Math.min(lineTotal * 21 + 28, max)}px`
 }
 
-type DocSection = {
-  id: string
-  title: string
-  paragraphs: string[]
-  bullets?: string[]
-  code?: string
-  language?: LanguageProps
-}
+const installRaw = `pnpm add @belos-street/code-viewer
 
-const sections: Array<Omit<DocSection, 'code'> & { codeLines?: RawCodeLine[]; codeRaw?: string; language?: LanguageProps; height?: string }> = [
-  {
-    id: 'install',
-    title: '1. 安装与样式引入',
-    paragraphs: [
-      '安装 Vue 3 适配包 @belos-street/code-viewer（会自动带上框架无关的 @belos-street/code-viewer-core），并显式引入核心样式与高亮插件样式两份 CSS。',
-      '两份 CSS 均在包 exports 中导出：style.css 负责外壳、滚动条与 8 套主题变量，plugin/style.css 负责 token 配色、行号与列高亮样式。'
-    ],
-    codeRaw: `pnpm add @belos-street/code-viewer`,
-    height: '58px'
-  },
-  {
-    id: 'css-import',
-    title: '2. 30 秒上手',
-    paragraphs: [
-      'CodeViewer 是受控组件：通过 :code 传入 { id, content, meta? } 数组，配合 :plugins 启用行号与语法高亮。外层容器需给定明确高度（CodeViewer 自身 height: 100%）。'
-    ],
-    codeLines: toLines(basicUsageCodeSnippet),
-    language: 'typescript',
-    height: codeHeight(basicUsageCodeSnippet)
-  },
-  {
-    id: 'css-files',
-    title: '3. CSS 引入代码（SFC 或入口文件）',
-    paragraphs: ['在 main.ts 或组件 <script setup> 顶部一次性引入即可：'],
-    codeLines: toLines(`import { createApp } from 'vue'\nimport App from './App.vue'\nimport '@belos-street/code-viewer/style.css'\nimport '@belos-street/code-viewer/plugin/style.css'\n\ncreateApp(App).mount('#app')`),
-    language: 'typescript',
-    height: '180px'
-  },
-  {
-    id: 'plugin-dev',
-    title: '4. 自定义插件：纯数据契约（v1.0 新契约）',
-    paragraphs: [
-      '插件只需实现 name、install、uninstall、processedLines 四个成员。context.visibleLines 是本次未命中缓存的可见行纯数组（不要再写 .value），context.codeLines 为全量行只读快照。',
-      'processedLines 返回以行 id 为键的 ProcessedItem[]：container 可选 view-line-content（合并行外层 style）、line-number（写行号文本）或 line-content（写 content: string | Token[] 与 columnHighlights）。只给 columnHighlights 时不传 content，就不会覆盖语法高亮 Token。'
-    ],
-    codeLines: toLines(customPluginSourceSnippet),
-    language: 'typescript',
-    height: codeHeight(customPluginSourceSnippet)
-  },
-  {
-    id: 'expose',
-    title: '5. 实例方法与动态装卸',
-    paragraphs: [
-      '通过模板 ref 获取组件实例后可调用 scrollToLine、search、updateLinesMeta、refresh，并直接访问 pluginManager 动态注册 / 卸载插件（外部调用也会自动重算视图）。'
-    ],
-    codeLines: toLines(`const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)\n\n// 跳转到第 100 行（含可变盒子高度，越界自动钳制）\nviewerRef.value?.scrollToLine(100)\n\n// 搜索并按 id 更新 meta（浅合并；传空数组清除列高亮）\nconst results = viewerRef.value?.search({ keyword: 'TODO', wholeWord: true }) ?? []\nviewerRef.value?.updateLinesMeta([{ id: 'l1', meta: { columnHighlights: [] } }])\n\n// 强制清缓存重算当前可见行\nawait viewerRef.value?.refresh()`),
-    language: 'typescript',
-    height: '230px'
-  }
+# 代码中或入口文件引入两份 CSS：
+# import '@belos-street/code-viewer/style.css'
+# import '@belos-street/code-viewer/plugin/style.css'`
+const installCode = toLines(installRaw)
+const reactInstallCode = toLines(`# React 包当前为 v1.1 规划契约，尚未发布（下方为预览导入形式）\npnpm add @belos-street/code-viewer-react\n\nimport '@belos-street/code-viewer-react/style.css'\nimport '@belos-street/code-viewer-react/plugin/style.css'`)
+
+const vueQuickStart = `<script setup lang="ts">
+import { ref } from 'vue'
+import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
+import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+
+const code = ref([
+  { id: 'l1', content: 'const greeting = "Hello, code-viewer"' },
+  { id: 'l2', content: 'console.log(greeting)' }
+])
+const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
+<\/script>
+
+<template>
+  <div style="height: 320px">
+    <CodeViewer :code="code" :plugins="plugins" language="javascript" :theme="CodeViewerTheme.VSCodeDark" />
+  </div>
+</template>`
+
+const reactQuickStart = `// React v1.1 规划契约预览（与 Vue 版共享 Core 与插件）
+import { useRef } from 'react'
+import { CodeViewer, CodeViewerTheme, type CodeViewerHandle } from '@belos-street/code-viewer-react'
+
+const code = [
+  { id: 'l1', content: 'const greeting = "Hello, code-viewer"' },
+  { id: 'l2', content: 'console.log(greeting)' }
 ]
+
+export function Demo() {
+  const viewerRef = useRef<CodeViewerHandle>(null)
+  return (
+    <div style={{ height: 320 }}>
+      <CodeViewer
+        ref={viewerRef}
+        code={code}
+        plugins={plugins}
+        language="javascript"
+        theme={CodeViewerTheme.VSCodeDark}
+      />
+    </div>
+  )
+}`
+
+const pluginGuideSnippet = `import type { Plugin, ProcessedResult } from '@belos-street/code-viewer'
+
+export function createTodoHighlightPlugin(): Plugin {
+  return {
+    name: 'todo-highlight',
+    install() {},                       // 支持 async install，适合预热资源
+    uninstall() {},                     // 清理插件自己的缓存 / 定时器
+    processedLines(context): ProcessedResult {
+      const result: ProcessedResult = {}
+      // context.visibleLines 是未命中行缓存的纯数组，直接遍历（不写 .value）
+      for (const line of context.visibleLines) {
+        const idx = line.content.indexOf('TODO')
+        if (idx === -1) continue
+        result[line.id] = [
+          {
+            container: 'view-line-content',
+            style: { backgroundColor: 'rgba(245,158,11,0.10)' },
+            pluginName: 'todo-highlight'
+          },
+          {
+            container: 'line-content',
+            // 不传 content，只传 columnHighlights：保留语法高亮并叠加列高亮
+            columnHighlights: [{ startColumn: idx, endColumn: idx + 4, style: { backgroundColor: 'rgba(245,158,11,0.38)' } }],
+            pluginName: 'todo-highlight'
+          }
+        ]
+      }
+      return result
+    }
+  }
+}`
+
+const dynamicPluginSnippet = `// 声明式：<CodeViewer :plugins="[myPlugin]" /> 数组变化自动装卸并刷新
+// 命令式：直接通过暴露的 pluginManager 装卸，视图同样自动重算（Vue / React 通用）
+const pm = viewerRef.value?.pluginManager // React 中为 viewerRef.current.pluginManager
+await pm?.registerPlugin(createTodoHighlightPlugin())
+await pm?.uninstallPlugin('todo-highlight')
+
+// 插件间自定义通信推荐用工厂闭包回调，类型安全且不污染事件总线：
+const plugin = createMyPlugin({
+  onApplyFix: (findingId: string) => console.log('apply fix for', findingId)
+})
+// context.eventBus 是强类型 mitt 实例，只接受 EventName 中的 5 个内置事件键`
+
+const customThemeSnippet = `/* 方式 A：覆盖内置主题 CSS 变量（外层 class 隔离，不影响其他查看器） */
+.my-skin .code-viewer[data-theme='vscode-dark'] {
+  --code-viewer-bg-color: #1a1b26;        /* 外壳背景变量 */
+  --code-viewer-border-color: #2f354d;    /* 边框变量 */
+  --code-viewer-text-color: #c0caf5;      /* 文字变量 */
+}
+.my-skin .code-viewer[data-theme='vscode-dark'] .token {
+  --keyword-color: #bb9af7;               /* token 变量 */
+  --string-color: #9ece6a;
+  --comment-color: #565f89;
+  --function-color: #7aa2f7;
+}
+
+/* 方式 B：自定义字符串 data-theme（theme 类型已支持任意字符串） */
+/* <CodeViewer theme="my-solarized" ... /> */
+[data-theme='my-solarized'] {
+  --code-viewer-bg-color: #fdf6e3;
+  --code-viewer-text-color: #657b83;
+}
+[data-theme='my-solarized'] .token {
+  --keyword-color: #859900;
+  --string-color: #2aa198;
+}`
+
+const clickFloatSnippet = `<script setup lang="ts">
+import { reactive } from 'vue'
+import { CodeViewer, type CodeClickPayload } from '@belos-street/code-viewer'
+
+const pop = reactive({ visible: false, x: 0, y: 0, label: '' })
+
+const onCodeClick = (payload: CodeClickPayload) => {
+  pop.label = payload.matchedRange
+    ? payload.content.slice(payload.matchedRange.startColumn, payload.matchedRange.endColumn)
+    : 'L' + payload.lineNumber + ':' + (payload.column + 1)
+  pop.x = payload.position.x + 12
+  pop.y = payload.position.y + 12
+  pop.visible = true
+}
+<\/script>
+
+<template>
+  <div style="height: 320px">
+    <CodeViewer :code="code" :plugins="plugins" @code-click="onCodeClick" />
+  </div>
+  <Teleport to="body">
+    <div v-if="pop.visible" :style="{ position: 'fixed', left: pop.x + 'px', top: pop.y + 'px', zIndex: 9999 }">
+      {{ pop.label }}
+      <button type="button" @click="pop.visible = false">关闭</button>
+    </div>
+  </Teleport>
+</template>`
+
+const reactClickSnippet = `// React 中对应同一个 CodeClickPayload，通过 onCodeClick prop 接收
+function FindingDemo() {
+  const [pop, setPop] = useState<{ x: number; y: number; label: string } | null>(null)
+  return (
+    <>
+      <div style={{ height: 320 }}>
+        <CodeViewer
+          code={code}
+          plugins={plugins}
+          onCodeClick={(p: CodeClickPayload) => setPop({ x: p.position.x + 12, y: p.position.y + 12, label: p.content })}
+        />
+      </div>
+      {pop && createPortal(<div style={{ position: 'fixed', left: pop.x, top: pop.y }}>{pop.label}</div>, document.body)}
+    </>
+  )
+}`
+
+const wasmSnippet = `import { createSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
+import { registerTokenizer as registerSyncTokenizer } from '@belos-street/code-viewer/tokenizer'
+
+// A. 同步自定义语言：注册进 tokenizer 缓存体系后直接用内置高亮插件 + language="mylang"
+registerSyncTokenizer('mylang', { create: () => ({ tokenize: (text) => [{ text, className: 'token keyword' }] }) })
+
+// B. 接入异步 WASM 分词引擎（替换 :plugins 里的内置 SyntaxHighlightPlugin）
+let docVersion = 0
+const wasmEngineReady = initYourWasmEngine() // 外部只初始化一次的 Promise
+
+export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
+  async tokenize(content, language) {
+    const engine = await wasmEngineReady
+    const raw = engine.tokenizeLine(content, language ?? 'generic')
+    // 映射到现有 CSS 类名，8 套主题自动生效；也可加 token.style 内联色值
+    return raw.map((t) => ({ text: t.text, className: 'token ' + t.kind }))
+  },
+  // 若引擎依赖跨行前文状态，把文档版本号放进 cacheKey 防串缓存
+  cacheKey: (content, language) => 'v' + docVersion + ':' + (language ?? 'generic') + ':' + content
+})`
 
 const themes = [
   { value: 'vscode', label: 'VS Code', mode: '浅色' },
@@ -92,69 +213,259 @@ const themes = [
 ]
 
 const migrationPoints = [
-  '导入路径：lib/core、lib/plugin → @belos-street/code-viewer 与 @belos-street/code-viewer/plugin。',
-  '样式引入：不再由 JS 自动注入 CSS，需显式 import 两份 CSS（style.css 与 plugin/style.css）。',
-  'PluginContext：codeLines / visibleLines 改为纯数组 readonly CodeLine[]（移除 Ref/ComputedRef 与 .value）。',
-  '插件返回：ProcessedItem.content 改为 string | Token[]（Token 为 { text, className? }），不再返回 VNode；自定义盒子通过 meta.boxContent 交给框架适配层渲染。',
-  '可变行高：新增 meta.boxHeight（盒子像素高度，优先于 boxHeightMultiplier），定位前缀和 O(1) 读取。',
-  'CodeLine 移除 vNode 字段；Engine 与 LineProcessor 沉到 Core，Vue 组件只订阅版本号做薄渲染。',
-  'EventBus 收敛为 5 个事件：SCROLL、THEME_CHANGED、LANGUAGE_CHANGED、PLUGIN_INSTALLED、PLUGIN_UNINSTALLED（其余未实现枚举已删除）。',
-  '定义 exposed 补齐：pluginManager、scrollToLine、search、updateLinesMeta、refresh（可直接访问 pluginManager）。'
+  '导入路径：统一使用 @belos-street/code-viewer（或 Core 包 @belos-street/code-viewer-core）及其子路径，不再使用仓库内部目录别名。',
+  '样式引入：显式 import style.css 与 plugin/style.css 两份 CSS。',
+  '插件上下文：行数组改为只读纯数组快照（去掉 Ref 包装与 .value 访问）。',
+  '插件返回：ProcessedItem.content 为 string | Token[] 纯数据，自定义盒子用 meta.boxContent 搭配像素高 meta.boxHeight。',
+  '行缓存与重算：Engine / LineProcessor 管理缓存失效与异步代次；切换 theme 靠 CSS 变量换色不重新分词。',
+  '组件事件与暴露：新增原生 code-click 事件；实例暴露 pluginManager、scrollToLine、search、updateLinesMeta、refresh 五项。'
 ]
+
+type DocBlock = {
+  id: string
+  title: string
+  paragraphs: string[]
+  bullets?: string[]
+  code?: RawCodeLine[]
+  reactCode?: RawCodeLine[]
+  height: string
+  reactHeight?: string
+  coreShared?: boolean
+}
+
+const blocks: DocBlock[] = [
+  {
+    id: 'install',
+    title: '1. 安装与样式引入',
+    paragraphs: [
+      'Vue 3 使用 @belos-street/code-viewer（自动带入 Core 依赖），并显式引入 style.css（外壳与 8 套主题变量、虚拟滚动样式）和 plugin/style.css（token 配色、行号、列高亮）。',
+      '子路径：/plugins 导出 4 个内置插件与 createSyntaxHighlightPlugin；/tokenizer 导出 tokenizeLine 与 registerTokenizer；/plugin 保留兼容同时导出两者。'
+    ],
+    code: installCode,
+    reactCode: reactInstallCode,
+    height: calcHeight(installRaw)
+  },
+  {
+    id: 'quickstart',
+    title: '2. 30 秒上手',
+    paragraphs: [
+      'CodeViewer 是受控组件：传 code 数组（{ id, content, meta? }）与 plugins，外层容器给定明确高度（组件自身 height: 100%）。'
+    ],
+    code: toLines(vueQuickStart),
+    reactCode: toLines(reactQuickStart),
+    height: calcHeight(vueQuickStart, 620),
+    reactHeight: calcHeight(reactQuickStart, 620)
+  },
+  {
+    id: 'plugin-dev',
+    title: '3. 自定义插件：纯数据契约与合并规则（Core 通用）',
+    paragraphs: [
+      '插件实现 name / install / uninstall / processedLines；processedLines 支持同步或 Promise 异步返回。context.visibleLines 只包含本次未命中缓存的可见行（纯数组，不要写 .value）。'
+    ],
+    bullets: [
+      "container: 'view-line-content' → style 浅合并到行外层样式（适合行背景色）。",
+      "container: 'line-number' → content !== undefined 时更新行号文本。",
+      "container: 'line-content' → 仅当 content !== undefined 时覆盖行内容（会覆盖语法高亮 Token！）；只传 columnHighlights 不传 content 即可在语法高亮上叠加列高亮。",
+      '合并按 plugins 数组顺序执行；卸载插件后该行自动重建基础视图模型，不会残留旧行号或背景。'
+    ],
+    code: toLines(pluginGuideSnippet),
+    height: calcHeight(pluginGuideSnippet),
+    coreShared: true
+  },
+  {
+    id: 'plugin-dynamic',
+    title: '4. 动态挂载插件与插件间通信（Core 通用）',
+    paragraphs: [
+      '直接通过 pluginManager.registerPlugin / uninstallPlugin 装卸插件时，Core Engine 会自动失效缓存并刷新当前视图。context.eventBus 只支持 5 个内置 EventName 事件键，自定义业务回调请用插件工厂参数闭包传入。'
+    ],
+    code: toLines(dynamicPluginSnippet),
+    height: calcHeight(dynamicPluginSnippet),
+    coreShared: true
+  },
+  {
+    id: 'custom-theme',
+    title: '5. 自定义主题（Core CSS 变量通用）',
+    paragraphs: [
+      '内置主题切换只改根元素 data-theme 并换 CSS 变量，不重新分词。两种方式：覆盖内置主题变量（零类型断言），或直接传自定义字符串 theme（theme 类型已支持 CodeViewerTheme | string）。',
+      'token 变量清单：--keyword-color / --string-color / --comment-color / --number-color / --class-name-color / --function-color / --identifier-color / --punctuation-color / --operator-color / --regex-color / --boolean-color / --variable-color / --property-color / --tag-color / --attr-name-color / --attr-value-color / --namespace-color。'
+    ],
+    code: toLines(customThemeSnippet),
+    height: calcHeight(customThemeSnippet),
+    coreShared: true
+  },
+  {
+    id: 'code-click',
+    title: '6. 点击代码列词：code-click 与自定义浮窗',
+    paragraphs: [
+      '点击代码文本（.line-content）触发 code-click，payload 为 CodeClickPayload：{ lineId, lineNumber, column, content, matchedRange?, position: { x, y }, meta? }。',
+      'position 为视口坐标可直接做 fixed 定位；meta 原样透传行 meta（可把 findingId 等业务数据放在 meta 里随点击带回）；命中列高亮区间时 matchedRange 给出精确区间。点击行号不触发。'
+    ],
+    code: toLines(clickFloatSnippet),
+    reactCode: toLines(reactClickSnippet),
+    height: calcHeight(clickFloatSnippet),
+    reactHeight: calcHeight(reactClickSnippet)
+  },
+  {
+    id: 'wasm-engine',
+    title: '7. 自定义分词与接入 WASM 高亮引擎（Core 通用）',
+    paragraphs: [
+      '同步自定义语言用 registerTokenizer 注册进分词缓存体系；接入外部项目的 WASM 分词器（可能异步初始化、跨行状态）用 createSyntaxHighlightPlugin({ tokenize, cacheKey }) 注入异步函数，替换掉 :plugins 中的内置 SyntaxHighlightPlugin（两者同名互斥）。'
+    ],
+    code: toLines(wasmSnippet),
+    height: calcHeight(wasmSnippet),
+    coreShared: true
+  }
+]
+
+const activeBlocks = computed(() =>
+  blocks.map((block) => ({
+    ...block,
+    activeCode: framework.value === 'react' && block.reactCode ? block.reactCode : block.code ?? [],
+    activeHeight: framework.value === 'react' && block.reactHeight ? block.reactHeight : block.height
+  }))
+)
+
+const scrollToDoc = (id: string) => {
+  const el = document.getElementById(id)
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })), { id: 'themes', title: '8. 内置主题（8 套）' }, { id: 'migration', title: '9. v0.1 → v1.0 迁移说明' }]
 </script>
 
 <template>
-  <div class="docs-layout">
-    <aside class="docs-toc cv-card" aria-label="文档目录">
-      <strong class="toc-heading">目录</strong>
-      <a v-for="item in sections" :key="item.id" :href="`#${item.id}`" class="toc-link" @click.prevent="scrollToDoc(item.id)">
-        {{ item.title }}
-      </a>
-      <a href="#themes" class="toc-link" @click.prevent="scrollToDoc('themes')">6. 内置主题（8 套）</a>
-      <a href="#migration" class="toc-link" @click.prevent="scrollToDoc('migration')">7. v0.1 → v1.0 迁移说明</a>
-    </aside>
+  <div class="docs-page">
+    <div class="docs-topbar cv-card">
+      <div>
+        <h1 class="docs-page-title">使用与扩展文档</h1>
+        <p class="docs-topbar-sub">标记「Core 通用」的章节（插件、主题、WASM 引擎）在 Vue 与 React 中完全通用；框架代码片段随右侧切换。</p>
+      </div>
+      <div class="framework-switch" role="group" aria-label="选择文档目标框架">
+        <button
+          type="button"
+          class="cv-btn"
+          :class="{ 'cv-btn-active': framework === 'vue' }"
+          :aria-pressed="framework === 'vue'"
+          data-doc-framework="vue"
+          @click="framework = 'vue'"
+        >
+          Vue 3（当前）
+        </button>
+        <button
+          type="button"
+          class="cv-btn"
+          :class="{ 'cv-btn-active': framework === 'react' }"
+          :aria-pressed="framework === 'react'"
+          data-doc-framework="react"
+          @click="framework = 'react'"
+        >
+          React（v1.1 预览）
+        </button>
+      </div>
+    </div>
 
-    <div class="docs-content">
-      <section v-for="section in sections" :key="section.id" :id="section.id" class="doc-section cv-card">
-        <h2 class="doc-heading">{{ section.title }}</h2>
-        <p v-for="(paragraph, index) in section.paragraphs" :key="index" class="doc-p">{{ paragraph }}</p>
-        <div v-if="section.codeLines || section.codeRaw" class="cv-code-frame doc-code-frame" :style="{ height: section.height }">
-          <CodeViewer
-            :code="section.codeLines ?? toLines(section.codeRaw ?? '')"
-            :language="section.language"
-            :theme="CodeViewerTheme.VSCodeDark"
-            :plugins="docPlugins"
-          />
-        </div>
-      </section>
+    <div v-if="framework === 'react'" class="react-preview-banner" role="note">
+      当前为 React v1.1 预览契约：组件包尚未发布，API 形态与 Props / 暴露方法 / 事件 payload 按既定契约展示，Core 插件与主题 CSS 可直接复用。
+    </div>
 
-      <section id="themes" class="doc-section cv-card">
-        <h2 class="doc-heading">6. 内置主题（8 套）</h2>
-        <p class="doc-p">
-          通过 <code>:theme="CodeViewerTheme.GithubDark"</code> 切换。外壳变量已收口到 Core style.css，即使不安装 SyntaxHighlightPlugin，切换 8 套主题外壳背景、边框与文字色仍然正确。
-        </p>
-        <div class="theme-grid">
-          <div v-for="item in themes" :key="item.value" class="theme-chip" :data-theme-value="item.value">
-            <code>{{ item.value }}</code>
-            <span>{{ item.label }} · {{ item.mode }}</span>
+    <div class="docs-layout">
+      <aside class="docs-toc cv-card" aria-label="文档目录">
+        <strong class="toc-heading">目录</strong>
+        <a v-for="item in tocItems" :key="item.id" :href="`#${item.id}`" class="toc-link" @click.prevent="scrollToDoc(item.id)">
+          {{ item.title }}
+        </a>
+      </aside>
+
+      <div class="docs-content">
+        <section v-for="section in activeBlocks" :id="section.id" :key="section.id" class="doc-section cv-card">
+          <div class="doc-heading-row">
+            <h2 class="doc-heading">{{ section.title }}</h2>
+            <span v-if="section.coreShared" class="core-tag">Core 通用</span>
           </div>
-        </div>
-      </section>
+          <p v-for="(paragraph, index) in section.paragraphs" :key="index" class="doc-p">{{ paragraph }}</p>
+          <ul v-if="section.bullets" class="doc-bullets">
+            <li v-for="bullet in section.bullets" :key="bullet">{{ bullet }}</li>
+          </ul>
+          <div class="cv-code-frame doc-code-frame" :style="{ height: section.activeHeight }">
+            <CodeViewer
+              :code="section.activeCode"
+              language="typescript"
+              :theme="CodeViewerTheme.VSCodeDark"
+              :plugins="docPlugins"
+            />
+          </div>
+        </section>
 
-      <section id="migration" class="doc-section cv-card">
-        <h2 class="doc-heading">7. v0.1.0 → v1.0 迁移说明</h2>
-        <ul class="migration-list">
-          <li v-for="point in migrationPoints" :key="point">{{ point }}</li>
-        </ul>
-      </section>
+        <section id="themes" class="doc-section cv-card">
+          <h2 class="doc-heading">8. 内置主题（8 套）</h2>
+          <p class="doc-p">
+            通过 theme 传入 CodeViewerTheme 枚举或字符串值。外壳变量已收口到 Core style.css，即使不安装 SyntaxHighlightPlugin，切换 8 套主题外壳背景、边框与文字色仍然正确。
+          </p>
+          <div class="theme-grid">
+            <div v-for="item in themes" :key="item.value" class="theme-chip">
+              <code>{{ item.value }}</code>
+              <span>{{ item.label }} · {{ item.mode }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="migration" class="doc-section cv-card">
+          <h2 class="doc-heading">9. v0.1 → v1.0 迁移说明</h2>
+          <ul class="migration-list">
+            <li v-for="point in migrationPoints" :key="point">{{ point }}</li>
+          </ul>
+        </section>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.docs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.docs-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.docs-page-title {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.docs-topbar-sub {
+  font-size: 12px;
+  color: var(--cv-text-secondary);
+  margin-top: 4px;
+}
+
+.framework-switch {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.react-preview-banner {
+  padding: 10px 14px;
+  border-radius: var(--cv-radius-sm);
+  border: 1px solid var(--cv-brand);
+  background: var(--cv-brand-soft);
+  color: var(--cv-text);
+  font-size: 12px;
+}
+
 .docs-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -196,12 +507,29 @@ const migrationPoints = [
 .doc-section {
   padding: 20px;
   scroll-margin-top: 76px;
+  min-width: 0;
+}
+
+.doc-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .doc-heading {
   font-size: 17px;
   font-weight: 700;
-  margin-bottom: 10px;
+}
+
+.core-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--cv-brand);
+  background: var(--cv-brand-soft);
 }
 
 .doc-p {
@@ -210,13 +538,15 @@ const migrationPoints = [
   margin-bottom: 8px;
 }
 
-.doc-p code {
-  font-family: var(--cv-font-mono);
+.doc-bullets,
+.migration-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   font-size: 12px;
-  background: var(--cv-surface-muted);
-  padding: 1px 5px;
-  border-radius: 4px;
-  color: var(--cv-text);
+  color: var(--cv-text-secondary);
 }
 
 .doc-code-frame {
@@ -249,16 +579,6 @@ const migrationPoints = [
 
 .theme-chip span {
   font-size: 12px;
-  color: var(--cv-text-secondary);
-}
-
-.migration-list {
-  margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
   color: var(--cv-text-secondary);
 }
 

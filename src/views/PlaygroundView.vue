@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   CodeViewer,
   searchCodeLines,
+  type CodeClickPayload,
   type CodeItemSize,
   type CodeLine,
   type CodeViewerTheme,
@@ -160,10 +161,78 @@ const scrollToResult = (index: number) => {
   }
 }
 
+const codeClickEnabled = ref(true)
+const codeClickPopup = reactive({
+  visible: false,
+  x: 0,
+  y: 0,
+  lineNumber: 0,
+  column: 0,
+  word: '',
+  rangeText: '',
+  content: '',
+  copied: false
+})
+
+const closeCodePopup = () => {
+  codeClickPopup.visible = false
+}
+
+const extractWordAt = (text: string, col: number): string => {
+  const isWordChar = (ch: string) => /[\w$-]/.test(ch)
+  let anchor = Math.min(Math.max(0, col), Math.max(0, text.length - 1))
+  if (!isWordChar(text[anchor] ?? '')) {
+    if (isWordChar(text[col - 1] ?? '')) anchor = col - 1
+    else return ''
+  }
+  let start = anchor
+  let end = anchor + 1
+  while (start > 0 && isWordChar(text[start - 1])) start--
+  while (end < text.length && isWordChar(text[end])) end++
+  return text.slice(start, end)
+}
+
+const handleCodeClick = (payload: CodeClickPayload) => {
+  if (!codeClickEnabled.value) return
+  codeClickPopup.word = extractWordAt(payload.content, payload.column)
+  codeClickPopup.rangeText = payload.matchedRange
+    ? `命中列高亮区间 [${payload.matchedRange.startColumn}, ${payload.matchedRange.endColumn})`
+    : `点击偏移 column=${payload.column}（未命中高亮区间）`
+  codeClickPopup.x = Math.min(Math.max(8, payload.position.x + 12), Math.max(8, window.innerWidth - 320))
+  codeClickPopup.y = Math.min(Math.max(8, payload.position.y + 14), Math.max(8, window.innerHeight - 170))
+  codeClickPopup.lineNumber = payload.lineNumber
+  codeClickPopup.column = payload.column
+  codeClickPopup.content = payload.content
+  codeClickPopup.copied = false
+  codeClickPopup.visible = true
+}
+
+const copyPopupLine = async () => {
+  try {
+    await navigator.clipboard.writeText(codeClickPopup.content)
+    codeClickPopup.copied = true
+  } catch {
+    codeClickPopup.copied = false
+  }
+}
+
+const handlePopupKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') closeCodePopup()
+}
+
+const handleOutsidePointerDown = (event: Event) => {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('.code-click-popup')) return
+  if (target.closest('.workbench-preview .line-content') && codeClickEnabled.value) return
+  closeCodePopup()
+}
+
 const clearSearchState = () => {
   keyword.value = ''
   searchResults.value = []
   activeResultIndex.value = -1
+  closeCodePopup()
 }
 
 const applyPreset = (presetId: string) => {
@@ -334,13 +403,21 @@ onMounted(() => {
   const bus = viewerRef.value?.pluginManager.options.eventBus
   if (bus) {
     bus.on(EventName.SCROLL, scheduleMetricsUpdate)
-    eventBusCleanup = () => bus.off(EventName.SCROLL, scheduleMetricsUpdate)
+    bus.on(EventName.SCROLL, closeCodePopup)
+    eventBusCleanup = () => {
+      bus.off(EventName.SCROLL, scheduleMetricsUpdate)
+      bus.off(EventName.SCROLL, closeCodePopup)
+    }
   }
+  window.addEventListener('keydown', handlePopupKeydown)
+  window.addEventListener('pointerdown', handleOutsidePointerDown)
 })
 
 onBeforeUnmount(() => {
   if (metricsTimer !== null) clearTimeout(metricsTimer)
   eventBusCleanup?.()
+  window.removeEventListener('keydown', handlePopupKeydown)
+  window.removeEventListener('pointerdown', handleOutsidePointerDown)
 })
 </script>
 
@@ -446,6 +523,10 @@ onBeforeUnmount(() => {
         <div class="pane-caption">
           <span>{{ t('previewLabel') }}</span>
           <div class="preview-tools">
+            <label class="inline-popup-toggle">
+              <input v-model="codeClickEnabled" type="checkbox" />
+              <span>点击浮窗</span>
+            </label>
             <button type="button" class="cv-btn mini-btn" @click="viewerRef?.scrollToLine(1)">顶部</button>
             <button type="button" class="cv-btn mini-btn" @click="viewerRef?.scrollToLine(Math.ceil(lineCount / 2))">中部</button>
             <button type="button" class="cv-btn mini-btn" @click="viewerRef?.scrollToLine(lineCount)">底部</button>
@@ -459,6 +540,7 @@ onBeforeUnmount(() => {
             :language="language"
             :theme="theme"
             :size="size"
+            @code-click="handleCodeClick"
           />
         </div>
       </div>
@@ -489,6 +571,27 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+    <Teleport to="body">
+      <div
+        v-if="codeClickPopup.visible"
+        class="code-click-popup"
+        :style="{ left: `${codeClickPopup.x}px`, top: `${codeClickPopup.y}px` }"
+        data-testid="code-click-popup"
+        @click.stop
+      >
+        <div class="ccp-head">
+          <strong>L{{ codeClickPopup.lineNumber }} : {{ codeClickPopup.column + 1 }}</strong>
+          <button type="button" class="ccp-close" aria-label="关闭浮窗" @click="closeCodePopup">×</button>
+        </div>
+        <div class="ccp-row">词：<code data-testid="ccp-word">{{ codeClickPopup.word || '(空白/标点)' }}</code></div>
+        <div class="ccp-range">{{ codeClickPopup.rangeText }}</div>
+        <div class="ccp-actions">
+          <button type="button" class="cv-btn ccp-btn" @click="copyPopupLine">
+            {{ codeClickPopup.copied ? '已复制该行' : '复制该行' }}
+          </button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -641,7 +744,81 @@ onBeforeUnmount(() => {
 
 .preview-tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
+}
+
+.inline-popup-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--cv-text);
+  cursor: pointer;
+  margin-right: 4px;
+  user-select: none;
+}
+
+.code-click-popup {
+  position: fixed;
+  z-index: 9999;
+  width: 290px;
+  padding: 10px 12px;
+  border: 1px solid var(--cv-border-strong);
+  border-radius: var(--cv-radius);
+  background: var(--cv-surface);
+  color: var(--cv-text);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.18);
+  font-size: 12px;
+}
+
+.ccp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.ccp-head strong {
+  font-family: var(--cv-font-mono);
+  color: var(--cv-brand);
+}
+
+.ccp-close {
+  border: 0;
+  background: transparent;
+  color: var(--cv-text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.ccp-row code {
+  font-family: var(--cv-font-mono);
+  background: var(--cv-surface-muted);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.ccp-range {
+  margin-top: 4px;
+  color: var(--cv-text-secondary);
+  font-size: 11px;
+}
+
+.ccp-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ccp-btn {
+  min-height: 26px;
+  font-size: 12px;
+  padding: 2px 8px;
 }
 
 .mini-btn {

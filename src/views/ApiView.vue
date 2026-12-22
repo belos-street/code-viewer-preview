@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+
 type TableSection = {
   id: string
   title: string
@@ -7,88 +9,124 @@ type TableSection = {
   rows: string[][]
 }
 
-const sections: TableSection[] = [
-  {
-    id: 'props',
-    title: 'Props（组件入参）',
-    headers: ['名称', '类型', '默认值', '说明'],
-    rows: [
-      ['code', 'RawCodeLine[]', '[]', '受控代码行数组 { id, content, meta? }，支持直接替换或深度修改'],
-      ['plugins', 'Plugin[]', '[]', '启用的插件列表，动态增删即时生效，卸载无残留'],
-      ['language', "'javascript' | 'typescript' | 'python' | 'java' | 'go' | 'c' | 'cpp'", 'undefined（generic）', '当前高亮语言，切换后自动失效行缓存重算'],
-      ['theme', 'CodeViewerTheme', 'CodeViewerTheme.VSCode', '8 套主题之一，映射到根元素 data-theme，切换不重新分词'],
-      ['size', "'small' | 'medium' | 'large'", "'medium'", '字号与默认行高（small 12/18、medium 14/21、large 16/24）']
-    ]
-  },
-  {
-    id: 'expose',
-    title: 'Expose（模板 ref 实例方法 / 属性）',
-    hint: '通过 const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null) 访问',
-    headers: ['名称', '签名 / 类型', '说明'],
-    rows: [
-      ['pluginManager', 'PluginManager', '插件管理器实例；外部调用 registerPlugin / uninstallPlugin 自动刷新视图'],
-      ['scrollToLine', '(lineNumber: number) => void', '滚动到指定 1-based 行号，支持可变盒子高度与底部越界钳制，prefers-reduced-motion 下自动改 instant'],
-      ['search', '(options: SearchOptions) => SearchResult[]', '同步搜索当前代码行，支持关键字 / 正则 / 大小写 / 全词 / maxResults'],
-      ['updateLinesMeta', '(list: { id: string; meta: Partial<PluginMeta> }[]) => Promise<void>', '按 id 定位更新 meta（浅合并），仅失效目标行缓存并立即更新盒子高度'],
-      ['refresh', '() => Promise<void>', '强制清空行处理缓存并重新处理当前可见行']
-    ]
-  },
-  {
-    id: 'events',
-    title: '事件总线（Core eventBus）',
-    hint: '事件通过 eventBus 发布订阅（插件内 context.eventBus；外部可从 pluginManager.options.eventBus 订阅）',
-    headers: ['EventName', '事件名值', '负载类型', '触发时机'],
-    rows: [
-      ['SCROLL', "'scroll'", '{ scrollTop: number; visibleLines: readonly CodeLine[] }', '用户滚动预览区（rAF 合并）时由 Vue 适配层发出'],
-      ['THEME_CHANGED', "'theme-changed'", 'CodeViewerTheme', 'engine.setTheme 切换主题'],
-      ['LANGUAGE_CHANGED', "'language-changed'", 'LanguageProps | undefined', 'engine.setLanguage 切换语言'],
-      ['PLUGIN_INSTALLED', "'plugin-installed'", 'Plugin', '插件 install 成功注册后'],
-      ['PLUGIN_UNINSTALLED', "'plugin-uninstalled'", 'Plugin', '插件 uninstall 成功卸载后']
-    ]
-  },
-  {
-    id: 'meta',
-    title: 'PluginMeta（行 meta 元数据）',
-    headers: ['字段', '类型', '说明'],
-    rows: [
-      ['boxHeight', 'number', '盒子区域自身像素高度（有限非负数生效），优先于 boxHeightMultiplier'],
-      ['boxHeightMultiplier', 'number', '盒子额外高度为默认行高的倍数（向后兼容）'],
-      ['boxContent', 'unknown', '盒子内容，Core 只透传；Vue 适配层渲染 VNode / 组件'],
-      ['columnHighlights', 'ColumnHighlight[]', '列高亮区间 { startColumn, endColumn, style }（0-based 字符列）'],
-      ['bgColor', 'string', '行背景色（需挂载 LineBgColorPlugin）'],
-      ['hideLineNumber', 'boolean', '为 true 时隐藏该行行号（LineNumberPlugin 跳过）'],
-      ['disableSyntaxHighlight', 'boolean', '为 true 时跳过该行语法高亮（SyntaxHighlightPlugin 跳过）'],
-      ['debugColumnHighlight', 'boolean', '兼容保留字段']
-    ]
-  },
-  {
-    id: 'search-options',
-    title: 'SearchOptions / SearchResult',
-    headers: ['字段', '类型', '默认值', '说明'],
-    rows: [
-      ['keyword', 'string', '必填', '搜索关键字；空白字符串直接返回 []'],
-      ['useRegex', 'boolean', 'false', '是否按正则表达式搜索；非法正则不抛异常返回 []'],
-      ['caseSensitive', 'boolean', 'false', '是否区分大小写'],
-      ['wholeWord', 'boolean', 'false', '非正则模式下是否全词匹配（\\b 边界）'],
-      ['maxResults', 'number', '不限', '最大命中行数；<= 0 直接返回 []'],
-      ['includeLineNumber', 'boolean', 'true', '类型兼容保留字段（暂未改变返回结构）'],
-      ['SearchResult', '{ line: CodeLine; matches: [number, number][] }', '—', 'matches 为该行所有非空匹配的 [start, end) 偏移区间']
-    ]
-  },
-  {
-    id: 'plugins',
-    title: '内置插件与包入口',
-    headers: ['导出位置', '插件 name', '作用'],
-    rows: [
-      ["@belos-street/code-viewer/plugin", 'LineNumberPlugin（line-number）', '按 CodeLine.index 输出 1-based 行号'],
-      ["@belos-street/code-viewer/plugin", 'SyntaxHighlightPlugin（syntax-highlight）', '按 language 输出 Token[]（内部实例复用 + 2000 行缓存）'],
-      ["@belos-street/code-viewer/plugin", 'ColumnHighlightPlugin（column-highlight）', '读取 meta.columnHighlights 输出列高亮区间'],
-      ["@belos-street/code-viewer/plugin", 'LineBgColorPlugin（line-bg-color）', '读取 meta.bgColor 合并 view-line-content 背景样式'],
-      ["@belos-street/code-viewer", 'CodeViewer / 全部 Core 类型与纯函数', '组件、createCodeViewerEngine、computeOffsets、searchCodeLines 等'],
-      ["@belos-street/code-viewer-core", 'Core 独立入口（不含内置插件，零框架依赖）', 'Headless Engine、PluginManager、前缀和纯函数、搜索、事件总线']
-    ]
-  }
-]
+const framework = ref<'vue' | 'react'>('vue')
+
+const sections = computed<TableSection[]>(() => {
+  const exposeHint =
+    framework.value === 'react'
+      ? 'React 为 v1.1 预览契约：通过 forwardRef + useImperativeHandle 暴露同名 5 项（React 中 useRef.current 访问）'
+      : 'Vue 3 通过模板 ref 访问：const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)'
+
+  return [
+    {
+      id: 'props',
+      title: 'Props（组件入参）',
+      headers: ['名称', '类型', '默认值', '说明'],
+      rows: [
+        ['code', 'RawCodeLine[]', '[]', '受控代码行数组 { id, content, meta? }，内部 index 按 1-based 重建'],
+        ['plugins', 'Plugin[]', '[]', '启用的插件列表，动态增删即时生效，卸载无残留'],
+        ['language', 'LanguageProps（内置 7 种 | string）', 'undefined（generic）', '当前语言标识；内置 7 种有类型补全，也可传已注册或 WASM 语言 ID'],
+        ['theme', 'CodeViewerThemeValue（枚举 | string）', 'CodeViewerTheme.VSCode', '写入根元素 data-theme；支持自定义字符串主题；切换不重新分词'],
+        ['size', "'small' | 'medium' | 'large'", "'medium'", '字号与默认行高：small 12/18、medium 14/21、large 16/24']
+      ]
+    },
+    {
+      id: 'expose',
+      title: 'Expose（实例方法 / 属性）',
+      hint: exposeHint,
+      headers: ['名称', '签名 / 类型', '说明'],
+      rows: [
+        ['pluginManager', 'PluginManager', '外部调用 registerPlugin / uninstallPlugin 后视图自动刷新'],
+        ['scrollToLine', '(lineNumber: number) => void', '滚动到 1-based 行号，支持可变盒子高度与底部钳制；prefers-reduced-motion 下无平滑滚动'],
+        ['search', '(options: SearchOptions) => SearchResult[]', '同步搜索；零宽正则安全退出，maxResults <= 0 返回空数组'],
+        ['updateLinesMeta', '(list: Array<{ id, meta }>) => Promise<void>', '按 id 动态定位、meta 浅合并、仅重算目标行'],
+        ['refresh', '() => Promise<void>', '强制清全部行缓存并重算当前可见行']
+      ]
+    },
+    {
+      id: 'click-event',
+      title: '代码点击事件：code-click（Vue）/ onCodeClick（React）',
+      hint:
+        framework.value === 'react'
+          ? 'React 预览 prop：onCodeClick?: (payload: CodeClickPayload) => void'
+          : 'Vue 监听：@code-click="onCodeClick"（点击 .line-content 触发；点行号或下方盒子不触发）',
+      headers: ['字段（CodeClickPayload）', '类型', '说明'],
+      rows: [
+        ['lineId', 'string', '行 id'],
+        ['lineNumber', 'number', '1-based 行号'],
+        ['column', 'number', '0-based 点击位置行内字符列偏移'],
+        ['content', 'string', '该行原始文本'],
+        ['matchedRange', '{ startColumn, endColumn }?（可选）', '命中当前列高亮区间（含插件合并结果）时返回该区间'],
+        ['position', '{ x: number; y: number }', '视口 clientX / clientY，可直接用于 fixed 浮窗定位'],
+        ['meta', 'Partial<PluginMeta>?（可选）', '行 meta 原样透传，可携带 findingId 等业务数据']
+      ]
+    },
+    {
+      id: 'bus-events',
+      title: '事件总线（Core eventBus，插件内 context.eventBus）',
+      hint: 'mitt 强类型 Emitter，仅接受以下 5 个 EventName 键；自定义业务通信用插件工厂闭包回调',
+      headers: ['EventName', '事件名值', '负载类型', '触发时机'],
+      rows: [
+        ['SCROLL', "'scroll'", '{ scrollTop, visibleLines }', '预览区滚动（rAF 合并）'],
+        ['THEME_CHANGED', "'theme-changed'", 'CodeViewerThemeValue', 'engine.setTheme'],
+        ['LANGUAGE_CHANGED', "'language-changed'", 'LanguageProps | undefined', 'engine.setLanguage'],
+        ['PLUGIN_INSTALLED', "'plugin-installed'", 'Plugin', '插件 install 成功'],
+        ['PLUGIN_UNINSTALLED', "'plugin-uninstalled'", 'Plugin', '插件 uninstall 成功']
+      ]
+    },
+    {
+      id: 'plugin-types',
+      title: 'Plugin / PluginContext / ProcessedItem / Token（Core 通用）',
+      headers: ['类型 / 字段', '类型定义或取值', '说明'],
+      rows: [
+        ['Plugin', '{ name, install, uninstall, processedLines }', 'processedLines 支持返回 ProcessedResult 或 Promise<ProcessedResult>'],
+        ['PluginContext.visibleLines', 'readonly CodeLine[]（纯数组）', '本次未命中行缓存的可见行；全量行为 codeLines'],
+        ["container: 'view-line-content'", 'style?: CSSProperties', '浅合并行外层样式（如 backgroundColor）'],
+        ["container: 'line-number'", 'content?: string | Token[]', 'content !== undefined 时更新行号文本'],
+        ["container: 'line-content'", 'content? / columnHighlights?', 'content !== undefined 才覆盖行内容；只传 columnHighlights 保留语法高亮'],
+        ['Token', '{ text, className?, style?, data? }', 'style 透传 span 内联样式；data 映射为 data-<key> DOM 属性（驼峰转 kebab-case）']
+      ]
+    },
+    {
+      id: 'highlight-api',
+      title: '高亮引擎注入与自定义分词 API',
+      headers: ['API / 子路径', '签名 / 导出', '说明'],
+      rows: [
+        ['createSyntaxHighlightPlugin', '(options?: { tokenize?, cacheKey?, maxCacheSize? }) => Plugin', '注入同步/异步分词函数（接 WASM）；不传则用内置 tokenizeLine；name 为 syntax-highlight'],
+        ['registerTokenizer', '(language: string, factory: TokenizerFactory) => void', '注册/替换语言分词工厂到 tokenizeLine 缓存体系'],
+        ['tokenizeLine', '(content: string, language?: LanguageProps) => Token[]', '同步分词（实例复用 + 2000 FIFO 行缓存）'],
+        ['@belos-street/code-viewer/plugins', '内置 4 插件 + 高亮工厂', 'Core 对应 /plugins；原 /plugin 子路径保持兼容']
+      ]
+    },
+    {
+      id: 'meta',
+      title: 'PluginMeta（行 meta 元数据）',
+      headers: ['字段', '类型', '说明'],
+      rows: [
+        ['boxHeight', 'number', '盒子自身像素高度（有限非负数生效），优先于 boxHeightMultiplier'],
+        ['boxHeightMultiplier', 'number', '额外高度 = 默认行高 × 倍数（向后兼容）'],
+        ['boxContent', 'unknown', '行下方盒子内容（Vue 传 VNode；React 传 ReactNode）'],
+        ['columnHighlights', 'ColumnHighlight[]', '{ startColumn, endColumn, style } 列区间'],
+        ['bgColor', 'string', '行背景色（需 LineBgColorPlugin）'],
+        ['disableSyntaxHighlight', 'boolean', '跳过该行语法高亮'],
+        ['hideLineNumber', 'boolean', '隐藏该行行号']
+      ]
+    },
+    {
+      id: 'search-options',
+      title: 'SearchOptions / SearchResult',
+      headers: ['字段', '类型', '默认值', '说明'],
+      rows: [
+        ['keyword', 'string', '必填', '空白关键字直接返回 []'],
+        ['useRegex', 'boolean', 'false', '非法正则不抛异常返回 []'],
+        ['caseSensitive', 'boolean', 'false', '是否区分大小写'],
+        ['wholeWord', 'boolean', 'false', '非正则模式全词匹配'],
+        ['maxResults', 'number', '不限', '<= 0 返回 []'],
+        ['SearchResult', '{ line: CodeLine; matches: [number, number][] }', '—', 'matches 为所有非空匹配的 [start, end) 区间']
+      ]
+    }
+  ]
+})
 
 const themes = [
   ['CodeViewerTheme.VSCode', "'vscode'"],
@@ -105,8 +143,32 @@ const themes = [
 <template>
   <div class="api-view">
     <section class="api-header cv-card">
-      <h1 class="api-title">API 参考</h1>
-      <p class="api-subtitle">Props、实例暴露方法、事件总线、PluginMeta、搜索参数与主题常量一览（v1.0 契约）。</p>
+      <div>
+        <h1 class="api-title">API 参考</h1>
+        <p class="api-subtitle">Props、实例方法、点击与总线事件、插件数据契约、分词注入与主题常量。Core 契约在 Vue / React 间共用。</p>
+      </div>
+      <div class="framework-switch" role="group" aria-label="选择 API 目标框架">
+        <button
+          type="button"
+          class="cv-btn"
+          :class="{ 'cv-btn-active': framework === 'vue' }"
+          :aria-pressed="framework === 'vue'"
+          data-api-framework="vue"
+          @click="framework = 'vue'"
+        >
+          Vue 3
+        </button>
+        <button
+          type="button"
+          class="cv-btn"
+          :class="{ 'cv-btn-active': framework === 'react' }"
+          :aria-pressed="framework === 'react'"
+          data-api-framework="react"
+          @click="framework = 'react'"
+        >
+          React（v1.1 预览）
+        </button>
+      </div>
     </section>
 
     <section v-for="section in sections" :id="section.id" :key="section.id" class="api-section cv-card">
@@ -129,7 +191,7 @@ const themes = [
     </section>
 
     <section class="api-section cv-card">
-      <h2 class="api-heading">CodeViewerTheme 枚举（8 套）</h2>
+      <h2 class="api-heading">CodeViewerTheme 枚举（8 套内置主题）</h2>
       <div class="api-table-scroll">
         <table class="api-table">
           <thead>
@@ -159,6 +221,20 @@ const themes = [
 .api-section {
   padding: 20px;
   min-width: 0;
+}
+
+.api-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.framework-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .api-title {
@@ -222,6 +298,5 @@ const themes = [
 .cell-code {
   font-family: var(--cv-font-mono);
   color: var(--cv-text) !important;
-  white-space: nowrap;
 }
 </style>
