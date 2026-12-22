@@ -1,171 +1,132 @@
-import { shallowRef, computed, onMounted, onUnmounted, type Ref } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import {
+  computeOffsets,
+  getLineHeight,
+  getLineOffset,
+  getScrollTopForLine,
+  getTotalHeight,
+  getVisibleRange,
+  type PluginMeta
+} from '@belos-street/code-viewer-core'
 
-type UseVirtualScrollOptions<T> = {
+export type UseVirtualScrollOptions<T> = {
   containerRef: Ref<HTMLElement | null>
-  itemHeight: number
-  items: T[]
+  itemHeight: MaybeRefOrGetter<number>
+  items: MaybeRefOrGetter<readonly T[]>
   buffer?: number
   onScroll?: (scrollTop: number, visibleLines: T[]) => void
-  getItemHeight?: (item: T, defaultHeight: number) => number // 新增：自定义高度计算函数
+  getItemHeight?: (item: T, defaultHeight: number) => number
 }
 
 /**
- * 长列表中只渲染可视部分的条目，以提高渲染效率和性能
- * 用于处理虚拟滚动的逻辑，包括计算可见项、滚动事件处理等
- *
- * @param options.containerRef 滚动容器的引用
- * @param options.itemHeight 单个项目的高度
- * @param options.items 列表项数组
- * @param options.buffer 缓冲区的大小，默认为5，用于在可视区域前后额外渲染的条目数
- *
+ * 虚拟滚动薄 hook：前缀和与区间计算复用 Core 纯函数，这里只管理 DOM 状态与事件副作用。
  */
-
 export function useVirtualScroll<T>(options: UseVirtualScrollOptions<T>) {
   const { containerRef, itemHeight, items, buffer = 10, onScroll, getItemHeight } = options
 
   const scrollTop = shallowRef(0)
   const containerHeight = shallowRef(0)
 
-  // 计算单个项目的高度
-  const calculateItemHeight = (item: T) => (getItemHeight ? getItemHeight(item, itemHeight) : itemHeight)
+  const offsets = computed(() => computeOffsets(toValue(items), toValue(itemHeight), getItemHeight))
+  const totalHeight = computed(() => getTotalHeight(offsets.value))
 
-  // 为每个可见行生成样式对象
+  const resolveItemHeight = (item: T): number => {
+    const defaultHeight = toValue(itemHeight)
+    if (getItemHeight) return getItemHeight(item, defaultHeight)
+    return getLineHeight(item as { meta?: Partial<PluginMeta> }, defaultHeight)
+  }
+
+  const getLinePosition = (index: number) => getLineOffset(offsets.value, index)
+
   const getLineStyle = (item: T, index: number) => {
-    const position = getLinePosition(index)
-    const height = calculateItemHeight(item)
+    const defaultHeight = toValue(itemHeight)
     return {
-      top: `${position}px`,
-      height: `${height}px`,
-      lineHeight: `${itemHeight}px`
+      top: `${getLinePosition(index)}px`,
+      height: `${resolveItemHeight(item)}px`,
+      lineHeight: `${defaultHeight}px`
     }
   }
 
-  // 为盒子内容生成样式对象
   const getBoxStyle = (item: T) => {
-    const height = calculateItemHeight(item) - itemHeight
+    const defaultHeight = toValue(itemHeight)
     return {
-      height: `${height}px`
+      height: `${resolveItemHeight(item) - defaultHeight}px`
     }
   }
 
-  // 计算总高度
-  const totalHeight = computed(() => {
-    let total = 0
-    for (let i = 0; i < items.length; i++) {
-      total += calculateItemHeight(items[i])
-    }
-    return total
-  })
-
-  // 计算行位置
-  const getLinePosition = (index: number) => {
-    let position = 0
-    for (let i = 0; i < index; i++) {
-      position += calculateItemHeight(items[i])
-    }
-    return position
-  }
-
-  // 计算起始索引（带缓冲区）
-  const startIndex = computed(() => {
-    // 二分查找找到第一个位置大于等于scrollTop的行
-    let low = 0
-    let high = items.length - 1
-
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2)
-      const pos = getLinePosition(mid)
-
-      if (pos < scrollTop.value - buffer * itemHeight) {
-        low = mid + 1
-      } else {
-        high = mid - 1
-      }
-    }
-
-    return Math.max(0, Math.min(low - buffer, items.length - 1))
-  })
-
-  // 计算结束索引（带缓冲区）
-  const endIndex = computed(() => {
-    // 从起始索引开始，找到第一个超出可视区域的行
-    let index = startIndex.value
-    let totalHeight = 0
-
-    while (index < items.length && totalHeight < containerHeight.value + buffer * 2 * itemHeight) {
-      totalHeight += calculateItemHeight(items[index])
-      index++
-    }
-
-    return Math.min(index + buffer, items.length)
-  })
-
-  /**
-   * 可见项数据切片
-   * 如果是别的平台，如脱离dom diff的框架，需要做DOM复用池（Recycle Pool），参考monaco-editor
-   */
   const visibleLines = computed(() => {
-    const start = Math.max(0, startIndex.value)
-    const end = Math.min(endIndex.value, items.length)
-    return items.slice(start, end)
+    const currentItems = toValue(items)
+    const [start, end] = getVisibleRange(offsets.value, scrollTop.value, containerHeight.value, buffer)
+    return currentItems.slice(start, end) as T[]
   })
 
-  /**
-   * 处理滚动事件
-   */
+  let containerEl: HTMLElement | null = null
   let scrollAnimationFrameId: number | null = null
+  let resizeObserver: ResizeObserver | null = null
+
+  const handleResize = () => {
+    if (!containerEl) return
+    containerHeight.value = containerEl.clientHeight
+  }
+
   const handleScroll = () => {
-    if (!containerRef.value) return
-    if (scrollAnimationFrameId !== null) {
-      cancelAnimationFrame(scrollAnimationFrameId)
-    }
+    if (!containerEl || scrollAnimationFrameId !== null) return
     scrollAnimationFrameId = requestAnimationFrame(() => {
-      scrollTop.value = containerRef.value!.scrollTop
-      if (onScroll) onScroll(scrollTop.value, visibleLines.value)
+      scrollAnimationFrameId = null
+      if (!containerEl) return
+      scrollTop.value = containerEl.scrollTop
+      onScroll?.(scrollTop.value, visibleLines.value)
     })
   }
 
-  // 使用 ResizeObserver 处理容器大小变化
-  let resizeObserver: ResizeObserver | null = null
-  const handleResize = () => {
-    if (!containerRef.value) return
-    containerHeight.value = containerRef.value.clientHeight
-  }
-
   onMounted(() => {
+    const el = containerRef.value
+    if (!el) return
+    containerEl = el
     handleResize()
-    if (containerRef.value) {
-      containerRef.value.addEventListener('scroll', handleScroll, { passive: true })
+    el.addEventListener('scroll', handleScroll, { passive: true })
+
+    if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(handleResize)
-      resizeObserver.observe(containerRef.value)
+      resizeObserver.observe(el)
+    } else if (typeof window !== 'undefined') {
+      window.addEventListener('resize', handleResize)
     }
   })
 
   onUnmounted(() => {
-    if (containerRef.value) {
-      containerRef.value.removeEventListener('scroll', handleScroll)
-      if (resizeObserver) {
-        resizeObserver.unobserve(containerRef.value)
-        resizeObserver.disconnect()
-      }
+    if (containerEl) {
+      containerEl.removeEventListener('scroll', handleScroll)
     }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', handleResize)
+    }
+    if (resizeObserver) {
+      resizeObserver.disconnect()
+      resizeObserver = null
+    }
+    if (scrollAnimationFrameId !== null) {
+      cancelAnimationFrame(scrollAnimationFrameId)
+      scrollAnimationFrameId = null
+    }
+    containerEl = null
   })
 
-  // 滚动到指定行
   const scrollToLine = (lineNumber: number) => {
-    if (!containerRef.value) return
+    const el = containerEl ?? containerRef.value
+    if (!el) return
 
-    // 确保行号在有效范围内
-    const targetLine = Math.max(1, Math.min(lineNumber, items.length))
+    const targetScrollTop = getScrollTopForLine(offsets.value, lineNumber, el.clientHeight)
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    // 计算目标滚动位置（考虑前面行的盒子高度）
-    const targetScrollTop = getLinePosition(targetLine - 1)
-
-    // 执行滚动
-    containerRef.value.scrollTo({
+    el.scrollTo({
       top: targetScrollTop,
-      behavior: 'smooth'
+      behavior: prefersReducedMotion ? 'auto' : 'smooth'
     })
+    scrollTop.value = targetScrollTop
   }
 
   return {

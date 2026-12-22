@@ -1,15 +1,11 @@
-import { computed } from "vue";
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { CODE_SIZE_MAP, type CodeItemSize } from '@belos-street/code-viewer-core'
 
-export type CodeItemSize = 'small' | 'medium' | 'large'
-export function useItemSize(size: CodeItemSize) {
+export type { CodeItemSize }
 
-  const CodeSizeMap: Record<CodeItemSize, { height: number; fontSize: number }> = {
-    small: { height: 18, fontSize: 12 },
-    medium: { height: 21, fontSize: 14 },
-    large: { height: 24, fontSize: 16 }
-  }
-  const lineHeight = computed(() => CodeSizeMap[size].height)
-  const lineFontSize = computed(() => CodeSizeMap[size].fontSize)
+export function useItemSize(size: MaybeRefOrGetter<CodeItemSize>) {
+  const lineHeight = computed(() => CODE_SIZE_MAP[toValue(size)]?.height ?? CODE_SIZE_MAP.medium.height)
+  const lineFontSize = computed(() => CODE_SIZE_MAP[toValue(size)]?.fontSize ?? CODE_SIZE_MAP.medium.fontSize)
 
   return {
     lineHeight,
