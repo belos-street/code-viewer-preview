@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_SITE_URL_STATE,
+  getPresetById,
+  getScenarioById,
+  parseSiteQuery,
+  presets,
+  scenarios,
+  serializeSiteQuery
+} from '../registry'
+import { LANGUAGES } from '../registry'
+import { defectSpecs } from '../items/defects'
+import { resolveAnnotations } from '../../fixtures/annotations'
+import { splitMatchSegments } from '../items/search'
+import { CodeViewerTheme } from '@belos-street/code-viewer-core'
+import type { LanguageProps } from '../types'
+
+const EXPECTED_EXT: Record<LanguageProps, string> = {
+  javascript: '.js',
+  typescript: '.ts',
+  python: '.py',
+  java: '.java',
+  go: '.go',
+  c: '.c',
+  cpp: '.cpp'
+}
+
+describe('场景注册表与 presets / URL query', () => {
+  it('7 种语言的 queue 预设齐全、语言与扩展名正确、source 非空且无占位注释、行数 25～45', () => {
+    for (const language of LANGUAGES) {
+      const preset = presets.find((item) => item.language === language && item.fileName !== 'buggy-auth.js')
+      expect(preset, `missing preset for ${language}`).toBeTruthy()
+      expect(preset!.fileName.endsWith(EXPECTED_EXT[language])).toBe(true)
+      expect(preset!.source.length).toBeGreaterThan(100)
+      expect(preset!.source).not.toContain('更多行')
+      expect(preset!.source.endsWith('\n')).toBe(false)
+      const lineCount = preset!.source.split('\n').length
+      expect(lineCount).toBeGreaterThanOrEqual(25)
+      expect(lineCount).toBeLessThanOrEqual(45)
+    }
+  })
+
+  it('buggy-auth.js 预设存在且为 40～60 行，预置 defectSpecs 全部命中目标列区间', () => {
+    const buggy = presets.find((item) => item.fileName === 'buggy-auth.js')
+    expect(buggy).toBeTruthy()
+    expect(buggy!.language).toBe('javascript')
+    const lineCount = buggy!.source.split('\n').length
+    expect(lineCount).toBeGreaterThanOrEqual(40)
+    expect(lineCount).toBeLessThanOrEqual(60)
+
+    // 直接调用纯定位函数校验所有预置 spec 在当前素材全部命中
+    const result = resolveAnnotations(buggy!.source, defectSpecs)
+    expect(result.unresolved).toEqual([])
+    expect(result.resolved).toHaveLength(defectSpecs.length)
+  })
+
+  it('scenarios 包含 5 个主题场景，getScenarioById / getPresetById 命中与未命中行为明确', () => {
+    expect(scenarios.map((item) => item.id)).toEqual(['basics', 'search', 'defects', 'large-file', 'custom-plugin'])
+    expect(getScenarioById('defects')?.title).toBeTruthy()
+    expect(getScenarioById('not-exist')).toBeUndefined()
+    expect(getScenarioById(undefined)).toBeUndefined()
+    expect(getPresetById('js-queue')?.language).toBe('javascript')
+    expect(getPresetById('missing')).toBeUndefined()
+  })
+
+  it('URL query 解析对合法参数正确恢复，往返序列化保持一致', () => {
+    const state = {
+      view: 'examples' as const,
+      preset: 'py-queue',
+      lang: 'python' as const,
+      theme: CodeViewerTheme.DraculaDark,
+      size: 'large' as const,
+      plugins: ['line-number', 'column-highlight'] as Array<'line-number' | 'column-highlight'>
+    }
+    const parsed = parseSiteQuery(serializeSiteQuery(state))
+    expect(parsed).toEqual(state)
+
+    const emptyPlugins = parseSiteQuery('?plugins=&view=playground')
+    expect(emptyPlugins.plugins).toEqual([])
+  })
+
+  it('未知语言 / 主题 / 尺寸 / 视图 / 插件 / 预设参数安全回退或过滤', () => {
+    const parsed = parseSiteQuery(
+      '?view=hacked&preset=missing-preset&lang=klingon&theme=neon&size=huge&plugins=line-number,evil-plugin,unknown'
+    )
+    expect(parsed).toEqual({
+      ...DEFAULT_SITE_URL_STATE,
+      plugins: ['line-number']
+    })
+    expect(parseSiteQuery('')).toEqual(DEFAULT_SITE_URL_STATE)
+  })
+
+  it('splitMatchSegments 输出纯数据分段且不丢字符（替代 v-html）', () => {
+    const text = 'foo bar foo'
+    const segments = splitMatchSegments(text, [
+      [0, 3],
+      [8, 11]
+    ])
+    expect(segments).toEqual([
+      { text: 'foo', highlight: true },
+      { text: ' bar ', highlight: false },
+      { text: 'foo', highlight: true }
+    ])
+    expect(segments.map((s) => s.text).join('')).toBe(text)
+  })
+})
