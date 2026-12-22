@@ -7,6 +7,7 @@ import ApiView from './views/ApiView.vue'
 import { createSiteI18n, provideSiteI18n, type SiteLocale } from './i18n'
 import { parseSiteQuery, serializeSiteQuery } from './scenarios/registry'
 import type { SiteUrlState, SiteView } from './scenarios/types'
+import { copyTextToClipboard } from './utils/clipboard'
 
 const DARK_STORAGE_KEY = 'cv-site-dark'
 const LOCALE_STORAGE_KEY = 'cv-site-locale'
@@ -111,14 +112,12 @@ const toggleLocale = () => {
 
 const copyShareUrl = async () => {
   const shareUrl = `${window.location.origin}${buildLocationUrl({ ...urlState.value, view: 'playground' })}`
-  try {
-    await navigator.clipboard.writeText(shareUrl)
-    shareCopied.value = true
+  const ok = await copyTextToClipboard(shareUrl)
+  shareCopied.value = ok
+  if (ok) {
     setTimeout(() => {
       shareCopied.value = false
     }, 1800)
-  } catch {
-    shareCopied.value = false
   }
 }
 

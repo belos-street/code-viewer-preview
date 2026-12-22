@@ -2,28 +2,18 @@
 import { computed, ref } from 'vue'
 import { CodeViewer, CodeViewerTheme, type RawCodeLine } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import { estimateCodeFrameHeight, toSnippetLines } from '../utils/code-lines'
 
 const docPlugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 const framework = ref<'vue' | 'react'>('vue')
-
-const toLines = (text: string): RawCodeLine[] =>
-  text
-    .trim()
-    .split('\n')
-    .map((content, index) => ({ id: `doc-${index + 1}`, content }))
-
-const calcHeight = (text: string, max = 460): string => {
-  const lineTotal = text.trim().split('\n').length
-  return `${Math.min(lineTotal * 21 + 28, max)}px`
-}
 
 const installRaw = `pnpm add @belos-street/code-viewer
 
 # 代码中或入口文件引入两份 CSS：
 # import '@belos-street/code-viewer/style.css'
 # import '@belos-street/code-viewer/plugin/style.css'`
-const installCode = toLines(installRaw)
-const reactInstallCode = toLines(`# React 包当前为 v1.1 规划契约，尚未发布（下方为预览导入形式）\npnpm add @belos-street/code-viewer-react\n\nimport '@belos-street/code-viewer-react/style.css'\nimport '@belos-street/code-viewer-react/plugin/style.css'`)
+const installCode = toSnippetLines(installRaw)
+const reactInstallCode = toSnippetLines(`# React 包当前为 v1.1 规划契约，尚未发布（下方为预览导入形式）\npnpm add @belos-street/code-viewer-react\n\nimport '@belos-street/code-viewer-react/style.css'\nimport '@belos-street/code-viewer-react/plugin/style.css'`)
 
 const vueQuickStart = `<script setup lang="ts">
 import { ref } from 'vue'
@@ -243,7 +233,7 @@ const blocks: DocBlock[] = [
     ],
     code: installCode,
     reactCode: reactInstallCode,
-    height: calcHeight(installRaw)
+    height: estimateCodeFrameHeight(installRaw)
   },
   {
     id: 'quickstart',
@@ -251,10 +241,10 @@ const blocks: DocBlock[] = [
     paragraphs: [
       'CodeViewer 是受控组件：传 code 数组（{ id, content, meta? }）与 plugins，外层容器给定明确高度（组件自身 height: 100%）。'
     ],
-    code: toLines(vueQuickStart),
-    reactCode: toLines(reactQuickStart),
-    height: calcHeight(vueQuickStart, 620),
-    reactHeight: calcHeight(reactQuickStart, 620)
+    code: toSnippetLines(vueQuickStart),
+    reactCode: toSnippetLines(reactQuickStart),
+    height: estimateCodeFrameHeight(vueQuickStart, 620),
+    reactHeight: estimateCodeFrameHeight(reactQuickStart, 620)
   },
   {
     id: 'plugin-dev',
@@ -268,8 +258,8 @@ const blocks: DocBlock[] = [
       "container: 'line-content' → 仅当 content !== undefined 时覆盖行内容（会覆盖语法高亮 Token！）；只传 columnHighlights 不传 content 即可在语法高亮上叠加列高亮。",
       '合并按 plugins 数组顺序执行；卸载插件后该行自动重建基础视图模型，不会残留旧行号或背景。'
     ],
-    code: toLines(pluginGuideSnippet),
-    height: calcHeight(pluginGuideSnippet),
+    code: toSnippetLines(pluginGuideSnippet),
+    height: estimateCodeFrameHeight(pluginGuideSnippet),
     coreShared: true
   },
   {
@@ -278,8 +268,8 @@ const blocks: DocBlock[] = [
     paragraphs: [
       '直接通过 pluginManager.registerPlugin / uninstallPlugin 装卸插件时，Core Engine 会自动失效缓存并刷新当前视图。context.eventBus 只支持 5 个内置 EventName 事件键，自定义业务回调请用插件工厂参数闭包传入。'
     ],
-    code: toLines(dynamicPluginSnippet),
-    height: calcHeight(dynamicPluginSnippet),
+    code: toSnippetLines(dynamicPluginSnippet),
+    height: estimateCodeFrameHeight(dynamicPluginSnippet),
     coreShared: true
   },
   {
@@ -289,8 +279,8 @@ const blocks: DocBlock[] = [
       '内置主题切换只改根元素 data-theme 并换 CSS 变量，不重新分词。两种方式：覆盖内置主题变量（零类型断言），或直接传自定义字符串 theme（theme 类型已支持 CodeViewerTheme | string）。',
       'token 变量清单：--keyword-color / --string-color / --comment-color / --number-color / --class-name-color / --function-color / --identifier-color / --punctuation-color / --operator-color / --regex-color / --boolean-color / --variable-color / --property-color / --tag-color / --attr-name-color / --attr-value-color / --namespace-color。'
     ],
-    code: toLines(customThemeSnippet),
-    height: calcHeight(customThemeSnippet),
+    code: toSnippetLines(customThemeSnippet),
+    height: estimateCodeFrameHeight(customThemeSnippet),
     coreShared: true
   },
   {
@@ -300,10 +290,10 @@ const blocks: DocBlock[] = [
       '点击代码文本（.line-content）触发 code-click，payload 为 CodeClickPayload：{ lineId, lineNumber, column, content, matchedRange?, position: { x, y }, meta? }。',
       'position 为视口坐标可直接做 fixed 定位；meta 原样透传行 meta（可把 findingId 等业务数据放在 meta 里随点击带回）；命中列高亮区间时 matchedRange 给出精确区间。点击行号不触发。'
     ],
-    code: toLines(clickFloatSnippet),
-    reactCode: toLines(reactClickSnippet),
-    height: calcHeight(clickFloatSnippet),
-    reactHeight: calcHeight(reactClickSnippet)
+    code: toSnippetLines(clickFloatSnippet),
+    reactCode: toSnippetLines(reactClickSnippet),
+    height: estimateCodeFrameHeight(clickFloatSnippet),
+    reactHeight: estimateCodeFrameHeight(reactClickSnippet)
   },
   {
     id: 'wasm-engine',
@@ -311,8 +301,8 @@ const blocks: DocBlock[] = [
     paragraphs: [
       '同步自定义语言用 registerTokenizer 注册进分词缓存体系；接入外部项目的 WASM 分词器（可能异步初始化、跨行状态）用 createSyntaxHighlightPlugin({ tokenize, cacheKey }) 注入异步函数，替换掉 :plugins 中的内置 SyntaxHighlightPlugin（两者同名互斥）。'
     ],
-    code: toLines(wasmSnippet),
-    height: calcHeight(wasmSnippet),
+    code: toSnippetLines(wasmSnippet),
+    height: estimateCodeFrameHeight(wasmSnippet),
     coreShared: true
   }
 ]

@@ -10,6 +10,8 @@ import {
 } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import type { CodeViewerScenario } from '../scenarios/types'
+import { estimateCodeFrameHeight, toSnippetLines } from '../utils/code-lines'
+import { copyTextToClipboard } from '../utils/clipboard'
 import { useSiteI18n } from '../i18n'
 
 const props = withDefaults(
@@ -36,11 +38,8 @@ const usageCopied = ref(false)
 const usageHighlightPlugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 
 const effectivePlugins = computed(() => props.plugins ?? props.scenario.plugins)
-const usageLines = computed(() => props.scenario.usageSnippet.split('\n').length)
-const usageHeight = computed(() => Math.min(usageLines.value * 21 + 24, 440))
-const usageCodeLines = computed<RawCodeLine[]>(() =>
-  props.scenario.usageSnippet.split('\n').map((content, index) => ({ id: `u${index + 1}`, content }))
-)
+const usageHeight = computed(() => estimateCodeFrameHeight(props.scenario.usageSnippet, 440))
+const usageCodeLines = computed<RawCodeLine[]>(() => toSnippetLines(props.scenario.usageSnippet, 'u'))
 
 const countRenderedLines = (): number => {
   const root = viewerRef.value?.$el as HTMLElement | undefined
@@ -48,14 +47,11 @@ const countRenderedLines = (): number => {
 }
 
 const copyUsage = async () => {
-  try {
-    await navigator.clipboard.writeText(props.scenario.usageSnippet)
-    usageCopied.value = true
+  usageCopied.value = await copyTextToClipboard(props.scenario.usageSnippet)
+  if (usageCopied.value) {
     setTimeout(() => {
       usageCopied.value = false
     }, 1600)
-  } catch {
-    usageCopied.value = false
   }
 }
 
@@ -109,7 +105,7 @@ defineExpose({
             {{ usageCopied ? t('copied') : t('copyCode') }}
           </button>
         </div>
-        <div class="cv-code-frame usage-frame" :style="{ height: `${usageHeight}px` }">
+        <div class="cv-code-frame usage-frame" :style="{ height: usageHeight }">
           <CodeViewer
             :code="usageCodeLines"
             language="typescript"

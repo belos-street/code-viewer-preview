@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import { defectTypeDefinitionsSnippet, defectUsageSnippet } from '../scenarios/items/defects'
+import { estimateCodeFrameHeight, toSnippetLines } from '../utils/code-lines'
+import { copyTextToClipboard } from '../utils/clipboard'
 
 const activeTab = ref<'demo' | 'types'>('demo')
 const copied = ref(false)
@@ -12,21 +14,15 @@ const activeSnippet = computed(() =>
   activeTab.value === 'demo' ? defectUsageSnippet : defectTypeDefinitionsSnippet
 )
 
-const snippetCodeLines = computed(() =>
-  activeSnippet.value.split('\n').map((content, index) => ({ id: `g${index + 1}`, content }))
-)
-
-const frameHeight = computed(() => `${Math.min(activeSnippet.value.split('\n').length * 21 + 28, 460)}px`)
+const snippetCodeLines = computed(() => toSnippetLines(activeSnippet.value, 'g'))
+const frameHeight = computed(() => estimateCodeFrameHeight(activeSnippet.value))
 
 const copyActive = async () => {
-  try {
-    await navigator.clipboard.writeText(activeSnippet.value)
-    copied.value = true
+  copied.value = await copyTextToClipboard(activeSnippet.value)
+  if (copied.value) {
     setTimeout(() => {
       copied.value = false
     }, 1600)
-  } catch {
-    copied.value = false
   }
 }
 </script>
@@ -118,11 +114,15 @@ const copyActive = async () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .guide-tabs {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  min-width: 0;
 }
 
 .guide-tab {
