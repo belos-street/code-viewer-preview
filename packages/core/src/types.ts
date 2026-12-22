@@ -1,0 +1,121 @@
+import type { Emitter } from 'mitt'
+import type { EventPayloads } from './event-bus'
+
+export type LanguageProps = 'javascript' | 'typescript' | 'python' | 'java' | 'go' | 'c' | 'cpp'
+
+/**
+ * 代码查看器主题枚举
+ */
+export enum CodeViewerTheme {
+  VSCode = 'vscode',
+  Dracula = 'dracula',
+  Eva = 'eva',
+  Github = 'github',
+  VSCodeDark = 'vscode-dark',
+  DraculaDark = 'dracula-dark',
+  EvaDark = 'eva-dark',
+  GithubDark = 'github-dark'
+}
+
+export type CodeItemSize = 'small' | 'medium' | 'large'
+
+export const CODE_SIZE_MAP: Record<CodeItemSize, { height: number; fontSize: number }> = {
+  small: { height: 18, fontSize: 12 },
+  medium: { height: 21, fontSize: 14 },
+  large: { height: 24, fontSize: 16 }
+}
+
+/**
+ * 语法分词 token（框架无关纯数据）
+ */
+export type Token = {
+  text: string
+  className?: string
+}
+
+export type CSSProperties = Record<string, string | number | undefined>
+
+/**
+ * 插件元数据接口
+ */
+export interface PluginMeta {
+  columnHighlights?: ColumnHighlight[]
+  bgColor?: string
+  debugColumnHighlight?: boolean
+  boxContent?: unknown
+  boxHeightMultiplier?: number
+  disableSyntaxHighlight?: boolean
+  hideLineNumber?: boolean
+  [key: string]: any
+}
+
+/**
+ * 用户传参的代码行数据结构
+ */
+export type RawCodeLine = {
+  id: string
+  content: string
+  meta?: Partial<PluginMeta>
+}
+
+/**
+ * 单行代码数据结构（不含框架渲染节点）
+ */
+export type CodeLine = RawCodeLine & {
+  index: number
+}
+
+/**
+ * 单行合并后的纯数据视图模型，由各框架适配层渲染成 VNode / JSX
+ */
+export type LineViewModel = {
+  id: string
+  index: number
+  content: string | Token[]
+  lineNumber?: string
+  style?: CSSProperties
+  columnHighlights?: ColumnHighlight[]
+}
+
+export type PluginContext = {
+  codeLines: readonly CodeLine[]
+  visibleLines: readonly CodeLine[]
+  language?: LanguageProps
+  theme: CodeViewerTheme
+  size: CodeItemSize
+  eventBus: Emitter<EventPayloads>
+} & Record<string, any>
+
+export type MaybeGetter<T> = T | (() => T)
+
+export type PluginManagerOptions = {
+  codeLines: MaybeGetter<readonly CodeLine[]>
+  visibleLines?: MaybeGetter<readonly CodeLine[]>
+  language?: MaybeGetter<LanguageProps | undefined>
+  theme?: MaybeGetter<CodeViewerTheme>
+  size?: MaybeGetter<CodeItemSize>
+  eventBus: Emitter<EventPayloads>
+}
+
+export type ColumnHighlight = {
+  startColumn: number
+  endColumn: number
+  style: CSSProperties
+}
+
+export type ProcessedItem = {
+  container: 'view-line-content' | 'line-number' | 'line-content'
+  style?: CSSProperties
+  content?: string | Token[]
+  columnHighlights?: ColumnHighlight[]
+  pluginName: Plugin['name']
+}
+
+export type ProcessedResult = Record<RawCodeLine['id'], ProcessedItem[]>
+
+export type Plugin = {
+  name: string
+  install: (context: PluginContext) => Promise<void> | void
+  uninstall: (context: PluginContext) => Promise<void> | void
+  processedLines: (context: PluginContext) => Promise<ProcessedResult> | ProcessedResult
+} & Record<string, any>

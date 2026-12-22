@@ -1,0 +1,74 @@
+/* 代码查看器外壳主题变量（框架无关，独立于语法高亮插件） */
+
+:root {
+  --code-viewer-scrollbar-bg: transparent;
+  --code-viewer-border-color: #e5e7eb;
+  --code-viewer-bg-color: #ffffff;
+  --code-viewer-text-color: #24292f;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='vscode'] {
+  --code-viewer-border-color: #e5e7eb;
+  --code-viewer-bg-color: #ffffff;
+  --code-viewer-text-color: #24292f;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='vscode-dark'] {
+  --code-viewer-border-color: #1e1e1e;
+  --code-viewer-bg-color: #1e1e1e;
+  --code-viewer-text-color: #d4d4d4;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='dracula'] {
+  --code-viewer-border-color: #f8f8f2;
+  --code-viewer-bg-color: #f8f8f2;
+  --code-viewer-text-color: #282a36;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='dracula-dark'] {
+  --code-viewer-border-color: #282a36;
+  --code-viewer-bg-color: #282a36;
+  --code-viewer-text-color: #f8f8f2;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='eva'] {
+  --code-viewer-border-color: #f2f2f2;
+  --code-viewer-bg-color: #f2f2f2;
+  --code-viewer-text-color: #393a34;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='eva-dark'] {
+  --code-viewer-border-color: #2d2d2d;
+  --code-viewer-bg-color: #2d2d2d;
+  --code-viewer-text-color: #e5e9f0;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='github'] {
+  --code-viewer-border-color: #e5e7eb;
+  --code-viewer-bg-color: #ffffff;
+  --code-viewer-text-color: #24292f;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='github-dark'] {
+  --code-viewer-border-color: #0d1117;
+  --code-viewer-bg-color: #0d1117;
+  --code-viewer-text-color: #c9d1d9;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
