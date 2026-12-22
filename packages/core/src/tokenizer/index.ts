@@ -1,5 +1,5 @@
 import type { LanguageProps, Token } from '../types'
-import type { TokenizerMap, TokenizeFunction } from './types'
+import type { TokenizerInterface, TokenizerMap, TokenizeFunction } from './types'
 
 import { GenericTokenizerFactory } from './generic'
 import { JavaScriptTokenizerFactory } from './javascript'
@@ -21,12 +21,49 @@ const tokenizerMap: TokenizerMap = {
   cpp: new CppTokenizerFactory()
 }
 
-export const tokenizeLine: TokenizeFunction = (content: string, language?: LanguageProps): Token[] => {
-  const lang = language?.toLowerCase() || 'generic'
-  const tokenizerFactory = tokenizerMap[lang] || tokenizerMap.generic
-  const tokenizer = tokenizerFactory.create()
+const MAX_TOKEN_CACHE_SIZE = 2000
 
-  return tokenizer.tokenize(content)
+// 分词器实例按语言复用（分词器内部无跨行可变状态）
+const tokenizerInstances = new Map<string, TokenizerInterface>()
+// 行级 Token[] 缓存，key 为 `${lang}\0${content}`，超出上限按插入顺序 FIFO 淘汰
+const lineTokenCache = new Map<string, Token[]>()
+
+const getTokenizerInstance = (lang: string): TokenizerInterface => {
+  const cached = tokenizerInstances.get(lang)
+  if (cached) return cached
+
+  const factory = tokenizerMap[lang] || tokenizerMap.generic
+  const instance = factory.create()
+  tokenizerInstances.set(lang, instance)
+  return instance
+}
+
+/**
+ * 清空分词器实例缓存与行级 Token[] 缓存（仅内部与测试隔离使用，不挂到包根入口）。
+ */
+export const clearTokenizeCache = (): void => {
+  tokenizerInstances.clear()
+  lineTokenCache.clear()
+}
+
+export const tokenizeLine: TokenizeFunction = (content: string, language?: LanguageProps): Token[] => {
+  const requestedLang = language?.toLowerCase() || 'generic'
+  const lang = tokenizerMap[requestedLang] ? requestedLang : 'generic'
+  const cacheKey = `${lang}\0${content}`
+
+  const cached = lineTokenCache.get(cacheKey)
+  if (cached) return cached
+
+  const tokens = getTokenizerInstance(lang).tokenize(content)
+
+  if (lineTokenCache.size >= MAX_TOKEN_CACHE_SIZE) {
+    const oldestKey = lineTokenCache.keys().next().value
+    if (oldestKey !== undefined) {
+      lineTokenCache.delete(oldestKey)
+    }
+  }
+  lineTokenCache.set(cacheKey, tokens)
+  return tokens
 }
 
 export { GenericTokenizerFactory } from './generic'

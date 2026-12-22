@@ -43,6 +43,8 @@ export interface PluginMeta {
   bgColor?: string
   debugColumnHighlight?: boolean
   boxContent?: unknown
+  /** 盒子区域自身的像素高度（非负有限数时生效，优先于 boxHeightMultiplier） */
+  boxHeight?: number
   boxHeightMultiplier?: number
   disableSyntaxHighlight?: boolean
   hideLineNumber?: boolean
