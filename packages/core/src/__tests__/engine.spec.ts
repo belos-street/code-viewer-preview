@@ -1,0 +1,252 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CodeViewerEngine, createCodeViewerEngine } from '../engine'
+import { EventName } from '../event-bus'
+import { CodeViewerTheme, type Plugin, type ProcessedResult, type RawCodeLine } from '../types'
+import { LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '../plugins'
+
+const makeRawLines = (): RawCodeLine[] => [
+  { id: 'l1', content: 'const alpha = 1' },
+  { id: 'l2', content: 'const beta = 2' },
+  { id: 'l3', content: 'const gamma = 3' }
+]
+
+const createCounterPlugin = (name: string): Plugin & { install: ReturnType<typeof vi.fn>; uninstall: ReturnType<typeof vi.fn> } => {
+  const baseProcessed = (context: { visibleLines: readonly { id: string }[] }): ProcessedResult => {
+    const result: ProcessedResult = {}
+    for (const line of context.visibleLines) {
+      result[line.id] = [{ container: 'line-number', content: name, pluginName: name }]
+    }
+    return result
+  }
+  return {
+    name,
+    install: vi.fn(),
+    uninstall: vi.fn(),
+    processedLines: vi.fn(baseProcessed)
+  } as Plugin & { install: ReturnType<typeof vi.fn>; uninstall: ReturnType<typeof vi.fn> }
+}
+
+describe('CodeViewerEngine', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('导出 createCodeViewerEngine 工厂并返回 CodeViewerEngine 实例', () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    expect(engine).toBeInstanceOf(CodeViewerEngine)
+    expect(engine.getCodeLines()).toHaveLength(3)
+    expect(engine.getCodeLines()[1]).toMatchObject({ id: 'l2', index: 2 })
+    return engine.destroy()
+  })
+
+  it('subscribe / getVersion 在状态变化时递增并通知，退订后不再通知（方法可解绑调用）', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines(), size: 'medium' })
+    const { subscribe, getVersion } = engine
+    expect(getVersion()).toBe(0)
+
+    const listener = vi.fn()
+    const unsubscribe = subscribe(listener)
+    engine.setSize('large')
+    expect(getVersion()).toBe(1)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+    engine.setSize('small')
+    expect(getVersion()).toBe(2)
+    expect(listener).toHaveBeenCalledTimes(1)
+    await engine.destroy()
+  })
+
+  it('setCode 失效缓存并按新数组重建 index 与视图模型，缺 id 时兜底并警告', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    await engine.setPlugins([LineNumberPlugin])
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.getLineViewModel('l2')?.lineNumber).toBe('2')
+
+    const next: RawCodeLine[] = [
+      { id: 'l3', content: 'reordered gamma' },
+      { id: 'l1', content: 'updated alpha' },
+      { content: 'missing id line' } as RawCodeLine
+    ]
+    await engine.setCode(next)
+
+    const codeLines = engine.getCodeLines()
+    expect(codeLines.map((line) => line.index)).toEqual([1, 2, 3])
+    expect(codeLines[2].id).toBe('line-3')
+    expect(console.warn).toHaveBeenCalled()
+
+    await engine.processVisibleLines(codeLines)
+    expect(engine.getLineViewModel('l3')?.lineNumber).toBe('1')
+    expect(engine.getLineViewModel('l3')?.content).toBe('reordered gamma')
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('2')
+    await engine.destroy()
+  })
+
+  it('setLanguage 失效行缓存并 emit LANGUAGE_CHANGED，重新调用插件', async () => {
+    const languageSpy = vi.fn()
+    const engine = createCodeViewerEngine({ code: makeRawLines(), language: 'javascript' })
+    engine.eventBus.on(EventName.LANGUAGE_CHANGED, languageSpy)
+    await engine.setPlugins([SyntaxHighlightPlugin])
+    await engine.processVisibleLines(engine.getCodeLines())
+
+    await engine.setLanguage('python')
+    expect(languageSpy).toHaveBeenCalledWith('python')
+    expect(engine.getLanguage()).toBe('python')
+    const vm = engine.getLineViewModel('l1')
+    expect(Array.isArray(vm?.content)).toBe(true)
+    await engine.destroy()
+  })
+
+  it('setTheme emit THEME_CHANGED 但不失效行缓存、不重新跑插件', async () => {
+    const highlightSpy = vi.fn((context: Parameters<NonNullable<Plugin['processedLines']>>[0]) =>
+      SyntaxHighlightPlugin.processedLines(context)
+    )
+    const trackedHighlight: Plugin = { ...SyntaxHighlightPlugin, processedLines: highlightSpy }
+    const engine = createCodeViewerEngine({ code: makeRawLines(), language: 'javascript' })
+    const themeSpy = vi.fn()
+    engine.eventBus.on(EventName.THEME_CHANGED, themeSpy)
+
+    await engine.setPlugins([trackedHighlight])
+    await engine.processVisibleLines(engine.getCodeLines())
+    const callsBefore = highlightSpy.mock.calls.length
+    expect(callsBefore).toBeGreaterThan(0)
+
+    engine.setTheme(CodeViewerTheme.DraculaDark)
+    expect(themeSpy).toHaveBeenCalledWith(CodeViewerTheme.DraculaDark)
+    expect(engine.getTheme()).toBe(CodeViewerTheme.DraculaDark)
+    expect(highlightSpy.mock.calls.length).toBe(callsBefore)
+    await engine.destroy()
+  })
+
+  it('setSize 更新尺寸但不触发重新分词', async () => {
+    const highlightSpy = vi.fn((context: Parameters<NonNullable<Plugin['processedLines']>>[0]) =>
+      SyntaxHighlightPlugin.processedLines(context)
+    )
+    const engine = createCodeViewerEngine({
+      code: makeRawLines(),
+      language: 'javascript',
+      size: 'medium'
+    })
+    await engine.setPlugins([{ ...SyntaxHighlightPlugin, processedLines: highlightSpy }])
+    await engine.processVisibleLines(engine.getCodeLines())
+    const callsBefore = highlightSpy.mock.calls.length
+
+    engine.setSize('large')
+    expect(engine.getSize()).toBe('large')
+    expect(engine.pluginManager.getContext().size).toBe('large')
+    expect(highlightSpy.mock.calls.length).toBe(callsBefore)
+    await engine.destroy()
+  })
+
+  it('setPlugins 按 name / 实例 diff，重复同内容数组不重复装卸也不重算', async () => {
+    const pluginA = createCounterPlugin('plugin-a')
+    const pluginB = createCounterPlugin('plugin-b')
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    await engine.processVisibleLines(engine.getCodeLines())
+
+    await engine.setPlugins([pluginA])
+    expect(pluginA.install).toHaveBeenCalledTimes(1)
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('plugin-a')
+
+    const processCallsAfterFirst = (pluginA.processedLines as ReturnType<typeof vi.fn>).mock.calls.length
+    await engine.setPlugins([pluginA])
+    expect(pluginA.install).toHaveBeenCalledTimes(1)
+    expect(pluginA.uninstall).not.toHaveBeenCalled()
+    expect((pluginA.processedLines as ReturnType<typeof vi.fn>).mock.calls.length).toBe(processCallsAfterFirst)
+
+    await engine.setPlugins([pluginA, pluginB])
+    expect(pluginA.install).toHaveBeenCalledTimes(1)
+    expect(pluginA.uninstall).not.toHaveBeenCalled()
+    expect(pluginB.install).toHaveBeenCalledTimes(1)
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('plugin-b')
+
+    await engine.setPlugins([pluginB])
+    expect(pluginA.uninstall).toHaveBeenCalledTimes(1)
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('plugin-b')
+
+    const pluginA2 = createCounterPlugin('plugin-a')
+    await engine.setPlugins([pluginA2, pluginB])
+    expect(pluginA2.install).toHaveBeenCalledTimes(1)
+    expect(pluginB.uninstall).not.toHaveBeenCalled()
+    expect(pluginB.install).toHaveBeenCalledTimes(1)
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('plugin-b')
+
+    await engine.setPlugins([pluginB, pluginA2])
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('plugin-a')
+    await engine.destroy()
+  })
+
+  it('外部直接调用 pluginManager.registerPlugin / uninstallPlugin 自动失效重算并 bump 版本', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBeUndefined()
+
+    const listener = vi.fn()
+    engine.subscribe(listener)
+    const beforeRegisterVersion = engine.getVersion()
+
+    await engine.pluginManager.registerPlugin(LineNumberPlugin)
+    expect(engine.getVersion()).toBeGreaterThan(beforeRegisterVersion)
+    await vi.waitFor(() => {
+      expect(engine.getLineViewModel('l1')?.lineNumber).toBe('1')
+    })
+
+    const beforeUninstallVersion = engine.getVersion()
+    await engine.pluginManager.uninstallPlugin('line-number')
+    expect(engine.getVersion()).toBeGreaterThan(beforeUninstallVersion)
+    await vi.waitFor(() => {
+      expect(engine.getLineViewModel('l1')?.lineNumber).toBeUndefined()
+      expect(engine.getLineViewModel('l1')?.content).toBe('const alpha = 1')
+    })
+    expect(listener).toHaveBeenCalled()
+    await engine.destroy()
+  })
+
+  it('refresh 强制清缓存重算；search 与 updateLinesMeta 代理正确', async () => {
+    const numberSpy = vi.fn(LineNumberPlugin.processedLines)
+    const engine = createCodeViewerEngine({
+      code: makeRawLines().map((line) => ({ ...line, content: line.id === 'l2' ? 'beta hit' : line.content }))
+    })
+    await engine.setPlugins([{ ...LineNumberPlugin, processedLines: numberSpy }, LineBgColorPlugin])
+    await engine.processVisibleLines(engine.getCodeLines())
+    const callsBefore = numberSpy.mock.calls.length
+
+    await engine.refresh()
+    expect(numberSpy.mock.calls.length).toBeGreaterThan(callsBefore)
+
+    const searchResult = engine.search({ keyword: 'beta' })
+    expect(searchResult).toHaveLength(1)
+    expect(searchResult[0].line.id).toBe('l2')
+
+    await engine.updateLinesMeta([{ id: 'l2', meta: { bgColor: '#112233' } }])
+    expect(engine.getLineViewModel('l2')?.style?.backgroundColor).toBe('#112233')
+    expect(engine.getLineViewModel('l1')?.style).toBeUndefined()
+    await engine.destroy()
+  })
+
+  it('destroy 卸载全部插件并停止后续通知与状态更新', async () => {
+    const plugin = createCounterPlugin('destroy-me')
+    const engine = createCodeViewerEngine({ code: makeRawLines(), size: 'medium' })
+    await engine.setPlugins([plugin])
+    const listener = vi.fn()
+    engine.subscribe(listener)
+    const versionBefore = engine.getVersion()
+
+    await engine.destroy()
+    expect(plugin.uninstall).toHaveBeenCalledTimes(1)
+    expect(engine.pluginManager.getPlugins()).toHaveLength(0)
+
+    engine.setSize('small')
+    await engine.setLanguage('go')
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.getSize()).toBe('medium')
+    expect(engine.getLanguage()).toBeUndefined()
+    expect(engine.getVersion()).toBe(versionBefore)
+    expect(listener).not.toHaveBeenCalled()
+    await engine.destroy()
+  })
+})
