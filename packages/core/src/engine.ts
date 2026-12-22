@@ -1,0 +1,253 @@
+import type { Emitter } from 'mitt'
+import { CodeViewerTheme, type CodeItemSize, type CodeLine, type LanguageProps, type LineViewModel, type Plugin, type RawCodeLine } from './types'
+import { createEventBus, EventName, type EventPayloads } from './event-bus'
+import { PluginManager } from './plugin-manager'
+import { LineProcessor, type LineMetaUpdate } from './line-processor'
+import { searchCodeLines, type SearchOptions, type SearchResult } from './search-code'
+
+export type CodeViewerEngineOptions = {
+  code?: readonly RawCodeLine[]
+  language?: LanguageProps
+  theme?: CodeViewerTheme
+  size?: CodeItemSize
+  eventBus?: Emitter<EventPayloads>
+}
+
+const buildCodeLines = (rawLines: readonly RawCodeLine[]): CodeLine[] => {
+  return rawLines.map((line, index) => {
+    const id = line.id || `line-${index + 1}`
+    if (!line.id) {
+      console.warn(`Code line at index ${index} has no id; fallback to "${id}".`)
+    }
+    return { ...line, id, index: index + 1 }
+  })
+}
+
+/**
+ * 框架无关的 Headless 引擎：统一管理代码行、插件、行视图模型缓存与版本号订阅。
+ */
+export class CodeViewerEngine {
+  public readonly eventBus: Emitter<EventPayloads>
+  public readonly pluginManager: PluginManager
+  public readonly lineProcessor: LineProcessor
+
+  private codeLines: CodeLine[]
+  private language?: LanguageProps
+  private theme: CodeViewerTheme
+  private size: CodeItemSize
+  private lastVisibleLines: readonly CodeLine[] = []
+  private activePlugins: Plugin[] = []
+
+  private version = 0
+  private listeners = new Set<() => void>()
+  private destroyed = false
+  private batchUpdatingPlugins = false
+
+  constructor(options: CodeViewerEngineOptions = {}) {
+    this.eventBus = options.eventBus ?? createEventBus()
+    this.codeLines = buildCodeLines(options.code ?? [])
+    this.language = options.language
+    this.theme = options.theme ?? CodeViewerTheme.VSCode
+    this.size = options.size ?? 'medium'
+
+    this.pluginManager = new PluginManager({
+      codeLines: () => this.codeLines,
+      visibleLines: () => this.lastVisibleLines,
+      language: () => this.language,
+      theme: () => this.theme,
+      size: () => this.size,
+      eventBus: this.eventBus
+    })
+
+    this.lineProcessor = new LineProcessor({
+      pluginManager: this.pluginManager,
+      getCodeLines: () => this.codeLines,
+      getPlugins: () => this.activePlugins
+    })
+
+    this.eventBus.on(EventName.PLUGIN_INSTALLED, this.handleExternalPluginChange)
+    this.eventBus.on(EventName.PLUGIN_UNINSTALLED, this.handleExternalPluginChange)
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    if (this.destroyed) return () => {}
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  getVersion = (): number => {
+    return this.version
+  }
+
+  getCodeLines = (): readonly CodeLine[] => {
+    return this.codeLines
+  }
+
+  getLanguage = (): LanguageProps | undefined => {
+    return this.language
+  }
+
+  getTheme = (): CodeViewerTheme => {
+    return this.theme
+  }
+
+  getSize = (): CodeItemSize => {
+    return this.size
+  }
+
+  getLineViewModel(id: string): LineViewModel | undefined {
+    return this.lineProcessor.getViewModel(id)
+  }
+
+  processVisibleLines(visibleLines: readonly CodeLine[]): Promise<void> {
+    this.lastVisibleLines = [...visibleLines]
+    return this.runProcess()
+  }
+
+  async setCode(rawLines: readonly RawCodeLine[]): Promise<void> {
+    if (this.destroyed) return
+    this.codeLines = buildCodeLines(rawLines)
+
+    // 将记录的可见行映射到新行对象，保证基于新内容立即重算
+    const lineById = new Map<string, CodeLine>()
+    for (const line of this.codeLines) lineById.set(line.id, line)
+    const remappedVisible: CodeLine[] = []
+    for (const line of this.lastVisibleLines) {
+      const nextLine = lineById.get(line.id)
+      if (nextLine) remappedVisible.push(nextLine)
+    }
+    this.lastVisibleLines = remappedVisible
+
+    this.lineProcessor.invalidateAll()
+    this.notify()
+    await this.runProcess()
+  }
+
+  async setLanguage(language: LanguageProps | undefined): Promise<void> {
+    if (this.destroyed || this.language === language) return
+    this.language = language
+    this.lineProcessor.invalidateAll()
+    this.eventBus.emit(EventName.LANGUAGE_CHANGED, language)
+    this.notify()
+    await this.runProcess()
+  }
+
+  setTheme(theme: CodeViewerTheme): void {
+    if (this.destroyed || this.theme === theme) return
+    this.theme = theme
+    this.eventBus.emit(EventName.THEME_CHANGED, theme)
+    this.notify()
+  }
+
+  setSize(size: CodeItemSize): void {
+    if (this.destroyed || this.size === size) return
+    this.size = size
+    this.notify()
+  }
+
+  async setPlugins(plugins: readonly Plugin[]): Promise<void> {
+    if (this.destroyed) return
+
+    const nextPluginMap = new Map<string, Plugin>()
+    for (const plugin of plugins) nextPluginMap.set(plugin.name, plugin)
+
+    let changed = false
+    const previousActive = this.activePlugins
+    this.batchUpdatingPlugins = true
+    try {
+      for (const currentName of Array.from(this.pluginManager.plugins.keys())) {
+        if (!nextPluginMap.has(currentName)) {
+          await this.pluginManager.uninstallPlugin(currentName)
+          changed = true
+        }
+      }
+      for (const nextPlugin of nextPluginMap.values()) {
+        const currentPlugin = this.pluginManager.plugins.get(nextPlugin.name)
+        if (currentPlugin === nextPlugin) continue
+        if (currentPlugin) {
+          await this.pluginManager.uninstallPlugin(currentPlugin.name)
+        }
+        await this.pluginManager.registerPlugin(nextPlugin)
+        changed = true
+      }
+    } finally {
+      this.batchUpdatingPlugins = false
+      this.activePlugins = []
+      for (const name of nextPluginMap.keys()) {
+        const installed = this.pluginManager.plugins.get(name)
+        if (installed) this.activePlugins.push(installed)
+      }
+    }
+
+    const orderChanged =
+      previousActive.length !== this.activePlugins.length ||
+      previousActive.some((plugin, index) => plugin !== this.activePlugins[index])
+    if (!changed && !orderChanged) return
+
+    this.lineProcessor.invalidateAll()
+    this.notify()
+    await this.runProcess()
+  }
+
+  updateLinesMeta(lineMetas: readonly LineMetaUpdate[]): Promise<void> {
+    if (this.destroyed) return Promise.resolve()
+    this.lineProcessor.updateLinesMeta(lineMetas)
+    this.notify()
+    return this.runProcess()
+  }
+
+  async refresh(): Promise<void> {
+    if (this.destroyed) return
+    this.lineProcessor.invalidateAll()
+    this.notify()
+    await this.runProcess()
+  }
+
+  search(options: SearchOptions): SearchResult[] {
+    return searchCodeLines(this.codeLines, options)
+  }
+
+  async destroy(): Promise<void> {
+    if (this.destroyed) return
+    this.destroyed = true
+    this.listeners.clear()
+    this.eventBus.off(EventName.PLUGIN_INSTALLED, this.handleExternalPluginChange)
+    this.eventBus.off(EventName.PLUGIN_UNINSTALLED, this.handleExternalPluginChange)
+    this.lineProcessor.destroy()
+    await this.pluginManager.destroy()
+  }
+
+  private handleExternalPluginChange = (): void => {
+    if (this.destroyed || this.batchUpdatingPlugins) return
+    this.activePlugins = this.pluginManager.getPlugins()
+    this.lineProcessor.invalidateAll()
+    this.notify()
+    void this.runProcess()
+  }
+
+  private async runProcess(): Promise<void> {
+    if (this.destroyed) return
+    try {
+      const changed = await this.lineProcessor.process(this.lastVisibleLines)
+      if (changed && !this.destroyed) {
+        this.notify()
+      }
+    } catch (error) {
+      console.error('Error processing lines:', error)
+    }
+  }
+
+  private notify(): void {
+    if (this.destroyed) return
+    this.version += 1
+    for (const listener of Array.from(this.listeners)) {
+      listener()
+    }
+  }
+}
+
+export const createCodeViewerEngine = (options: CodeViewerEngineOptions = {}): CodeViewerEngine => {
+  return new CodeViewerEngine(options)
+}
