@@ -67,15 +67,17 @@ pnpm test:unit --run
 5. **DOM class 与数据契约稳定**：保持既有 DOM class（`code-viewer`、`code-viewer-content`、`view-scroll-placeholder`、`view-lines`、`view-line`（带 `data-line-id`）、`view-line-content`、`line-number`、`line-content`、`line-box`、`column-highlight`）与 `LineViewModel` 字段不变；`.column-highlight` 设了 `pointer-events: none`，点击交互一律走 `.line-content` 冒泡或 `code-click`。
 6. **Sample 隔离**：`src/samples/**` 是演示用的真实源码文本（含故意缺陷代码），已通过 `tsconfig.app.json` exclude 与 eslint `globalIgnores` 排除，只准用 `import.meta.glob(..., { query: '?raw' })` 作为文本读取，禁止当成模块 import 执行或手写逐个 import。
 
-## Skill 列表（技能文件统一存放在 `.trae/skills/`，可直接读取对应 `SKILL.md`）
+## Skill 列表（技能文件统一存放在 `.agents/skills/`，入口为 `SKILL.md` 或 `skill.md`，按下方表格链接读取）
+
+目录采用跨工具通用的 `.agents/skills/`（与 grimoire 默认安装目录一致），通过根 `AGENTS.md` 统一路由加载。项目自有技能入口为 `SKILL.md`，通过 grimoire 安装的外部技能入口以表中链接的 `skill.md` 或 `SKILL.md` 为准；外部技能约定与本文件冲突时以本 `AGENTS.md` 为准。
 
 | Skill 名称 | 文件路径 | 用途 |
 |---|---|---|
-| `code-viewer-architecture` | `.trae/skills/code-viewer-architecture/SKILL.md` | 分层边界、模块放置决策、子路径导出新增流程 |
-| `code-viewer-plugin-authoring` | `.trae/skills/code-viewer-plugin-authoring/SKILL.md` | 自定义插件、container 合并、缓存失效、WASM/分词注入、SAST/SCA 插件模式 |
-| `code-viewer-adapter-patterns` | `.trae/skills/code-viewer-adapter-patterns/SKILL.md` | Vue 薄壳组件、hooks、render-line、事件与 expose 规范及 React 适配层对齐契约 |
-| `code-viewer-release-gate` | `.trae/skills/code-viewer-release-gate/SKILL.md` | 出口检查脚本 `verify-gate.mjs`、Core 纯净性、`pnpm pack` 双 tgz 冒烟流程 |
-| `code-viewer-plan-workflow` | `.trae/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
+| `code-viewer-architecture` | `.agents/skills/code-viewer-architecture/SKILL.md` | 分层边界、模块放置决策、子路径导出新增流程 |
+| `code-viewer-plugin-authoring` | `.agents/skills/code-viewer-plugin-authoring/SKILL.md` | 自定义插件、container 合并、缓存失效、WASM/分词注入、SAST/SCA 插件模式 |
+| `code-viewer-adapter-patterns` | `.agents/skills/code-viewer-adapter-patterns/SKILL.md` | Vue 薄壳组件、hooks、render-line、事件与 expose 规范及 React 适配层对齐契约 |
+| `code-viewer-release-gate` | `.agents/skills/code-viewer-release-gate/SKILL.md` | 出口检查脚本 `verify-gate.mjs`、Core 纯净性、`pnpm pack` 双 tgz 冒烟流程 |
+| `code-viewer-plan-workflow` | `.agents/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
 
 ## 场景与 Skill 对应关系
 
@@ -122,7 +124,7 @@ pnpm test:unit --run
    ```
 2. 也可直接运行确定性门禁脚本（含 Core 纯净性与 exports 文件检查）：
    ```bash
-   node .trae/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
+   node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
    ```
 3. 涉及页面或交互改动时，用真实浏览器（Chrome DevTools MCP）验证后再删旧文件或宣告完成：桌面与 375px 移动视口无页面横向溢出（`document.documentElement.scrollWidth <= window.innerWidth`）、所有表单控件有 `<label>` 或 `aria-label`、交互结果有 DOM 证据、`list_console_messages` 无 error。注意每次只发一条浏览器工具调用（并行读写同一页会竞态），`evaluate_script` 里只写纯 JS 不写 TS `as` 断言，只用于读取检查。
 4. 完成后回填 `upgrade/v1.0/upgrade_plan.md` 对应章节的 checkbox 与实测记录（命令结果、测试数、耗时/基准、commit hash、浏览器证据）。

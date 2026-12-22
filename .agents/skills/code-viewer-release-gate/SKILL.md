@@ -13,13 +13,13 @@ description: 执行项目出口门禁、Core 纯净性、包导出完整性与�
 
 ```bash
 # 完整门禁：type-check + 非写入 eslint + 单测 + build:lib + 静态纯净/导出/README 检查
-node .trae/skills/code-viewer-release-gate/scripts/verify-gate.mjs
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs
 
 # 涉及站点改动时加上站点构建 pnpm build
-node .trae/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
 
 # 只想快速检查 Core 纯净性、package.json exports 目标文件是否存在、README 过时契约（秒级，不跑构建）
-node .trae/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only
 ```
 
 脚本内 lint 用的是 `pnpm exec eslint .`（**不带 `--fix`**），用于验收时不会暗中改源码；日常开发想自动修格式仍可单独跑 `pnpm lint`。
