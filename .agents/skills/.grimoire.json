@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "skills": {
+    "belos-street": {
+      "source": "/Users/belos/code/personal/skill-kit/skills/belos-street",
+      "mode": "copy",
+      "entryFile": "skill.md",
+      "installedAt": "2026-12-22T18:14:15.005Z",
+      "hash": "8e246373b43c9119221c2a24b12feb030485c1c2aea8799322232047e4d64780"
+    },
+    "vue": {
+      "source": "/Users/belos/code/personal/skill-kit/skills/vue",
+      "mode": "copy",
+      "entryFile": "skill.md",
+      "installedAt": "2026-12-22T18:14:15.011Z",
+      "hash": "17b6f169c6ff7320b9300bee6db84b7d8dd0e3a86f8cd5dc7a62ce79e38c60b5"
+    }
+  }
+}

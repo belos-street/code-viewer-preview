@@ -78,6 +78,30 @@ pnpm test:unit --run
 | `code-viewer-adapter-patterns` | `.agents/skills/code-viewer-adapter-patterns/SKILL.md` | Vue 薄壳组件、hooks、render-line、事件与 expose 规范及 React 适配层对齐契约 |
 | `code-viewer-release-gate` | `.agents/skills/code-viewer-release-gate/SKILL.md` | 出口检查脚本 `verify-gate.mjs`、Core 纯净性、`pnpm pack` 双 tgz 冒烟流程 |
 | `code-viewer-plan-workflow` | `.agents/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
+| `belos-street`（grimoire 外部技能） | `.agents/skills/belos-street/skill.md` | 个人编码习惯总纲索引：TS 严格度与 `as` 纪律、LLM 编码边界、8 维 review、10 维项目评测（必须先读下方覆盖规则） |
+| `vue`（grimoire 外部技能） | `.agents/skills/vue/skill.md` | Vue 3.5 `<script setup>` 宏、响应式与内置组件（Teleport / Transition 等）参考，仅用于 `packages/vue` 与 `src/` |
+
+`belos-street` 与 `vue` 由 `@belos-street/grimoire`（源码在 `../skill-kit`）以 copy 模式安装，安装清单位于 `.agents/skills/.grimoire.json`（随仓库入库，换机器后本地副本仍完整可用）。用 grimoire CLI 查看或同步时，把 `PYTHONPATH` 指向 `skill-kit` 仓库根目录后执行 `python3 -m grimoire status --to .agents/skills` / `sync --to .agents/skills`（不加 `--force`，保护本地修改）。项目自有的 5 个 `code-viewer-*` 不在 grimoire 清单内，`status` 显示为 `untracked` 属正常，`sync` 不会改动它们。
+
+### 外部通用 skill 适用边界与本项目覆盖规则（优先级：根 `AGENTS.md` > 项目自有 `code-viewer-*` skill > 外部 skill）
+
+外部 skill 是跨项目通用参考，与本项目硬约束冲突时一律按以下规则执行，**禁止**按外部 skill 默认建议改造本仓库：
+
+1. **包管理器与运行时（覆盖 `belos-street` 的 `bun-project-conventions.md`）**：只用 Node（满足 `engines`）+ `pnpm 12.3.4`，命令写 `pnpm ...`；忽略文中的 `bun run`、`bun install`、Bun API 与「换用 Bun 工程」建议。
+2. **Lint 与格式化工具链（覆盖 `code-style.md`）**：沿用本仓库 ESLint 10 flat config + `@vue/eslint-config-prettier`（非写入验收命令为 `pnpm exec eslint .`）；不换装 `oxlint` / `oxfmt`，不按 80 列宽全仓重排格式。代码基础风格（单引号、无分号、无尾逗号、2 空格）与现有文件保持一致即可。
+3. **文件与目录命名（覆盖 `naming-conventions.md`、`code-organization.md`）**：
+   - `packages/core/src` 与 `packages/vue/src` 内文件与目录保持 kebab-case（`code-viewer.vue`、`render-line.ts`）。
+   - `src/` Playground 站点组件文件保持**既有 PascalCase**（如 `ScenarioCard.vue`、`CodeClickPopup.vue`、`ExamplesView.vue`），新写的站点组件沿用所在目录既有风格；**禁止**按 `belos-street` 的 `.vue` 一律 kebab-case 规则改名现有文件。
+   - 分层结构遵循上方「架构铁律」（Core / Vue 分包、`samples` / `scenarios` / `fixtures` / `views`），不套用 `code-organization.md` 面向 `pages` / `router` / `stores(Pinia)` 的后台业务应用目录模板。
+4. **状态与路由边界（补充 `vue` 等 skill 示例）**：本仓库不使用 Pinia（Core 禁止任何框架依赖，Vue 包也不依赖 Pinia）和 Vue Router（站点视图由 URL query 自管理）。外部 skill 示例里出现的 `defineStore` / `createRouter` 不要落地进本项目；`vue` skill 只能用于 `packages/vue` 与 `src/` 的 SFC，**禁止**把 `ref` / `computed` / `watch` 引入 `packages/core/src`。
+5. **Git 分支与推送（覆盖 `git-workflow.md`）**：只在当前本地分支（`main`）做本地原子提交，显式路径 `git add -A -- <明确文件>`，提交说明沿用 `<type>(<scope>): 中文描述`；**绝不**执行 `git push`、`git pull --rebase`、`git rebase` 或新建 `dev` / `feature/*` 分支。只吸收其「提交前 `git diff` 自查、精确暂存、密钥与 `.env` 不进库」原则。
+6. **错误处理、校验与依赖边界（覆盖 `error-handling.md`、`typescript-strictness.md` 的 zod 示例）**：
+   - Core / Vue 是发布组件库，**禁止**为校验或日志引入 `zod`、logger 库等任何新增运行时依赖；边界校验用纯函数与类型谓词（`typeof` / `in` / `Array.isArray`）即可。
+   - 库对调用方约定的**显式降级返回值**（如剪贴板不可用返回 `false`、DOM Range 失败回退行尾、`code-click` 兜底基础视图模型）属于正常契约分支，**不算「静默吞错」**，不要因此添加 `console.error` 污染使用方控制台。
+   - 「不静默吞错」约束用于新增 Node 脚本、门禁脚本与无法恢复的程序错误（脚本失败必须非零退出，Promise 不得裸奔产生 unhandled rejection）；插件异常处理遵循 `code-viewer-plugin-authoring` 既有契约。
+   - TS 严格度方向可直接采用：禁 `as unknown as X` 双重断言、`import type` 导入纯类型、`unknown` 优先于 `any`、单文件 `as` 过多时先改进类型收窄（AGENTS 既有的 DOM 事件目标等边界断言除外）。
+7. **测试与改动范围（参考 `testing-philosophy.md`、`llm-coding-guidelines.md`）**：采用 AAA、「测试行为而非实现」、最小实现与外科式改动（不顺手改无关代码/格式/既有死代码）；**不**为凑 70:20:10 比例硬写 E2E，测试位置与 `@vitest/eslint-plugin` 规则仍按本文件「编码与测试约定」执行。
+8. **软链接说明**：`belos-street/reference/llm-coding-guidelines.md` 末尾指向 `superpowers` 的 2 个 Related 链接是跨包可选阅读，本项目未安装 `superpowers`，忽略即可（本项目管理计划走 `code-viewer-plan-workflow` 与 `upgrade_plan.md`）。
 
 ## 场景与 Skill 对应关系
 
@@ -88,6 +112,8 @@ pnpm test:unit --run
 | 改 `code-viewer.vue`、写/改 hooks、改 `render-line.ts`、调整 `code-click` 或 defineExpose、实现 React 适配层 | `code-viewer-adapter-patterns` |
 | 提交前跑门禁、验证构建产物、验证包导出与 README 契约、做 tgz 安装冒烟 | `code-viewer-release-gate` |
 | 开始 P 阶段（如 P3 / P4）、写阶段方案给用户确认、执行阶段并回填实测记录、分阶段提交 | `code-viewer-plan-workflow` |
+| 写/改 `.vue` SFC 宏、`defineModel`、响应式细节或 `Teleport` 等内置组件（仅在 `packages/vue` 与 `src/`） | `code-viewer-adapter-patterns` + `vue`（补充宏与 API 细节，服从 Core 纯净铁律） |
+| 做仓库级 10 维水平评测、按 8 维做提交前代码 review、审查 TS 类型收窄与 `as` 纪律、检查重构是否超范围 | `belos-street`（按 `skill.md` 表格只读对应单篇，并严格遵守上方覆盖规则） |
 
 ## 编码与测试约定
 
