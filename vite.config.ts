@@ -9,12 +9,30 @@ import UnoCSS from 'unocss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   base: '/code-viewer-preview/',
-  plugins: [vue(), vueJsx(), vueDevTools(), UnoCSS()],
+  plugins: [vue(), vueJsx(), ...(!process.env.VITEST ? [vueDevTools()] : []), UnoCSS()],
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-      lib: fileURLToPath(new URL('./lib', import.meta.url))
-    }
+    alias: [
+      {
+        find: /^@belos-street\/code-viewer\/plugin$/,
+        replacement: fileURLToPath(new URL('./packages/vue/src/plugin.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer$/,
+        replacement: fileURLToPath(new URL('./packages/vue/src/index.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-core\/plugin$/,
+        replacement: fileURLToPath(new URL('./packages/core/src/plugin.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-core$/,
+        replacement: fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url))
+      },
+      {
+        find: '@',
+        replacement: fileURLToPath(new URL('./src', import.meta.url))
+      }
+    ]
   },
   server: {
     host: '0.0.0.0',

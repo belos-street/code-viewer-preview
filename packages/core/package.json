@@ -1,0 +1,39 @@
+{
+  "name": "@belos-street/code-viewer-core",
+  "version": "0.1.0",
+  "description": "Framework-agnostic core engine, virtual scrolling math, plugins and syntax tokenizers for code-viewer.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "import": "./dist/plugin.js"
+    },
+    "./style.css": "./dist/style.css",
+    "./plugin/style.css": "./dist/plugin/style.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vite build --config vite.config.ts",
+    "type-check": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "mitt": "^3.0.1"
+  }
+}

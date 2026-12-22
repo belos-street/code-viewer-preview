@@ -1,9 +1,9 @@
 {
-  "name": "code-viewer",
+  "name": "code-viewer-workspace",
   "version": "0.1.0",
-  "description": "Vue 3 code viewer component with a plugin system — virtual scrolling, syntax highlighting, code search, column/line highlights and themes.",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.3.4",
   "homepage": "https://belos-street.github.io/code-viewer-preview/",
   "repository": {
     "type": "git",
@@ -21,17 +21,13 @@
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
     "build:docs": "node scripts/build-docs.mjs",
+    "build:lib": "pnpm --filter @belos-street/code-viewer-core build && pnpm --filter @belos-street/code-viewer build",
     "preview": "vite preview",
     "test:unit": "vitest",
     "build-only": "vite build",
-    "type-check": "vue-tsc --build",
+    "type-check": "vue-tsc --build && pnpm -r --filter \"./packages/*\" type-check",
     "lint": "eslint . --fix",
     "format": "prettier --write src/"
-  },
-  "dependencies": {
-    "mitt": "^3.0.1",
-    "pinia": "^3.0.1",
-    "vue": "^3.5.13"
   },
   "devDependencies": {
     "@tsconfig/node22": "^22.0.1",
@@ -48,13 +44,17 @@
     "eslint-plugin-vue": "~10.0.0",
     "jiti": "^2.4.2",
     "jsdom": "^26.0.0",
+    "mitt": "^3.0.1",
     "npm-run-all2": "^7.0.2",
+    "pinia": "^3.0.1",
     "prettier": "3.5.3",
     "typescript": "~5.8.0",
     "unocss": "^66.1.4",
     "vite": "^6.2.4",
+    "vite-plugin-dts": "^4.5.4",
     "vite-plugin-vue-devtools": "^7.7.2",
     "vitest": "^3.1.1",
+    "vue": "^3.5.13",
     "vue-tsc": "^2.2.8"
   }
 }
