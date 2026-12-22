@@ -148,4 +148,55 @@ describe('tokenizer Token[] 与缓存', () => {
     expect(secondFn).toHaveBeenCalledTimes(2)
     expect(firstFn).toHaveBeenCalledTimes(1)
   })
+
+  it('generic 分词把完整英文标识符作为单个 token 而非逐字符碎片', () => {
+    const source = 'helloWorld $name = value'
+    const tokens = tokenizeLine(source, 'generic')
+    expect(tokens.map((t) => t.text).join('')).toBe(source)
+    expect(tokens.find((t) => t.text === 'helloWorld')).toBeDefined()
+    expect(tokens.find((t) => t.text === '$name')).toBeDefined()
+    expect(tokens.find((t) => t.text === 'value')).toBeDefined()
+    expect(tokens.filter((t) => t.text === 'h')).toHaveLength(0)
+  })
+
+  it('TypeScript 补充关键字高亮且不影响 JavaScript 同名标识符', () => {
+    const tsSource = 'export interface User { readonly id: number } type Alias = User'
+    const tsTokens = tokenizeLine(tsSource, 'typescript')
+    expect(tsTokens.map((t) => t.text).join('')).toBe(tsSource)
+    expect(tsTokens.find((t) => t.text === 'interface')?.className).toBe('token keyword')
+    expect(tsTokens.find((t) => t.text === 'readonly')?.className).toBe('token keyword')
+    expect(tsTokens.find((t) => t.text === 'type')?.className).toBe('token keyword')
+
+    const jsTokens = tokenizeLine('const interfaceName = 1', 'javascript')
+    expect(jsTokens.find((t) => t.text === 'const')?.className).toBe('token keyword')
+    const jsPlain = tokenizeLine('interface', 'javascript')
+    expect(jsPlain.find((t) => t.text === 'interface')?.className).toBe('token identifier')
+  })
+
+  it('C++ 补充关键字高亮并区分字符串与函数名', () => {
+    const cppSource = 'namespace demo { class Box { public: void run(); }; }'
+    const cppTokens = tokenizeLine(cppSource, 'cpp')
+    expect(cppTokens.map((t) => t.text).join('')).toBe(cppSource)
+    expect(cppTokens.find((t) => t.text === 'namespace')?.className).toBe('token keyword')
+    expect(cppTokens.find((t) => t.text === 'class')?.className).toBe('token keyword')
+    expect(cppTokens.find((t) => t.text === 'public')?.className).toBe('token keyword')
+    expect(cppTokens.find((t) => t.text === 'run')?.className).toBe('token function')
+
+    const cKeywordLeak = tokenizeLine('class', 'c')
+    expect(cKeywordLeak.find((t) => t.text === 'class')?.className).toBe('token identifier')
+  })
+
+  it('C 字符串作为整体 token string、关键字优先于函数判断、函数名按后随左括号识别', () => {
+    const cSource = '#include <stdio.h>\nconst char* label = "checkpoint"; // 注释\nint queue_push(int item) { return sizeof(item); }'
+    const tokens = tokenizeLine(cSource, 'c')
+    expect(tokens.map((t) => t.text).join('')).toBe(cSource)
+    expect(tokens.find((t) => t.text === '#include')?.className).toBe('token preprocessor')
+    expect(tokens.find((t) => t.text === '"checkpoint"')?.className).toBe('token string')
+    expect(tokens.filter((t) => t.text === 'checkpoint')).toHaveLength(0)
+    expect(tokens.find((t) => t.text === 'int')?.className).toBe('token keyword')
+    expect(tokens.find((t) => t.text === 'queue_push')?.className).toBe('token function')
+    expect(tokens.find((t) => t.text === 'label')?.className).toBe('token identifier')
+    expect(tokens.find((t) => t.text === '// 注释')?.className).toBe('token comment')
+    expect(tokens.find((t) => t.text === 'sizeof')?.className).toBe('token keyword')
+  })
 })

@@ -4,7 +4,7 @@ import type { TokenizerInterface, TokenizerFactory } from './types'
 export class GenericTokenizer implements TokenizerInterface {
   tokenize(content: string): Token[] {
     const tokens: Token[] = []
-    const regex = /([\\w$]+|[\(\)\[\]\{\}\;\:\,\.]|\s+|.)/g
+    const regex = /([\w$]+|[\(\)\[\]\{\}\;\:\,\.]|\s+|.)/g
     let match
 
     while ((match = regex.exec(content)) !== null) {

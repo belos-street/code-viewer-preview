@@ -1,10 +1,27 @@
-import type { Token } from '../types'
 import type { TokenizerInterface, TokenizerFactory } from './types'
 import { JavaScriptTokenizer } from './javascript'
 
+const TYPESCRIPT_EXTRA_KEYWORDS = [
+  'type',
+  'interface',
+  'enum',
+  'implements',
+  'namespace',
+  'abstract',
+  'declare',
+  'public',
+  'private',
+  'protected',
+  'readonly',
+  'keyof',
+  'infer',
+  'override',
+  'satisfies'
+]
+
 export class TypeScriptTokenizer extends JavaScriptTokenizer implements TokenizerInterface {
-  tokenize(content: string): Token[] {
-    return super.tokenize(content)
+  constructor() {
+    super(TYPESCRIPT_EXTRA_KEYWORDS)
   }
 }
 

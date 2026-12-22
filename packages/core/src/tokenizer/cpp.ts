@@ -1,10 +1,32 @@
-import type { Token } from '../types'
 import type { TokenizerInterface, TokenizerFactory } from './types'
 import { CTokenizer } from './c'
 
+const CPP_EXTRA_KEYWORDS = [
+  'class',
+  'namespace',
+  'template',
+  'typename',
+  'public',
+  'private',
+  'protected',
+  'virtual',
+  'new',
+  'delete',
+  'using',
+  'constexpr',
+  'nullptr',
+  'bool',
+  'friend',
+  'operator',
+  'this',
+  'try',
+  'catch',
+  'throw'
+]
+
 export class CppTokenizer extends CTokenizer implements TokenizerInterface {
-  tokenize(content: string): Token[] {
-    return super.tokenize(content)
+  constructor() {
+    super(CPP_EXTRA_KEYWORDS)
   }
 }
 

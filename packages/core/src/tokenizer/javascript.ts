@@ -49,6 +49,8 @@ export class JavaScriptTokenizer implements TokenizerInterface {
     'false'
   ]
 
+  constructor(private readonly extraKeywords: string[] = []) {}
+
   tokenize(content: string): Token[] {
     const tokens: Token[] = []
     const regex =
@@ -66,7 +68,7 @@ export class JavaScriptTokenizer implements TokenizerInterface {
         tokens.push({ text, className: 'token string' })
       } else if (/^\d+(?:\.\d+)?$/.test(text)) {
         tokens.push({ text, className: 'token number' })
-      } else if (this.keywords.includes(text)) {
+      } else if (this.keywords.includes(text) || this.extraKeywords.includes(text)) {
         tokens.push({ text, className: 'token keyword' })
       } else if (/^[\w$]+$/.test(text) && /^[A-Z]/.test(text)) {
         tokens.push({ text, className: 'token class-name' })

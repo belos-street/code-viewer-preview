@@ -13,10 +13,12 @@ export class CTokenizer implements TokenizerInterface {
     'include', 'define', 'undef', 'if', 'ifdef', 'ifndef', 'else', 'elif', 'endif', 'line', 'error', 'pragma'
   ]
 
+  constructor(private readonly extraKeywords: string[] = []) {}
+
   tokenize(content: string): Token[] {
     const tokens: Token[] = []
     const regex =
-      /(#[\w]+|\b[\w]+\b|\/\/.*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[\w\.]+|[\(\)\[\]\{\}\;\:\,\.\+\-\*\/\%\!\=\<\>\&\|\^\~\?]|\s+|.)/g
+      /(#[\w]+|\/\/.*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\d+(?:\.\d+)?|[\w]+|[\(\)\[\]\{\}\;\:\,\.]|[\+\-\*\/\%\!\=\<\>\&\|\^\~\?]|\s+|.)/g
     let match
 
     while ((match = regex.exec(content)) !== null) {
@@ -24,7 +26,7 @@ export class CTokenizer implements TokenizerInterface {
 
       if (/^\s+$/.test(text)) {
         tokens.push({ text })
-      } else if (/^#([\w]+)/.test(text)) {
+      } else if (/^#[\w]+$/.test(text)) {
         const directive = text.substring(1)
         if (this.preprocessor.includes(directive)) {
           tokens.push({ text, className: 'token preprocessor' })
@@ -37,12 +39,15 @@ export class CTokenizer implements TokenizerInterface {
         tokens.push({ text, className: 'token string' })
       } else if (/^\d+(?:\.\d+)?$/.test(text)) {
         tokens.push({ text, className: 'token number' })
-      } else if (this.keywords.includes(text)) {
+      } else if (this.keywords.includes(text) || this.extraKeywords.includes(text)) {
         tokens.push({ text, className: 'token keyword' })
-      } else if (/^[\w]+(?=\s*\()/.test(text)) {
-        tokens.push({ text, className: 'token function' })
-      } else if (/^[\w\.]+$/.test(text)) {
-        tokens.push({ text, className: 'token identifier' })
+      } else if (/^[\w]+$/.test(text)) {
+        const restContent = content.slice(regex.lastIndex)
+        if (/^\s*\(/.test(restContent)) {
+          tokens.push({ text, className: 'token function' })
+        } else {
+          tokens.push({ text, className: 'token identifier' })
+        }
       } else if (/^[\(\)\[\]\{\}\;\:\,\.]$/.test(text)) {
         tokens.push({ text, className: 'token punctuation' })
       } else if (/^[\+\-\*\/\%\!\=\<\>\&\|\^\~\?]$/.test(text)) {
