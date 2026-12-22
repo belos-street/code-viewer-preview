@@ -27,7 +27,7 @@ describe('generateLargeCode 确定性大文件生成器', () => {
 
     expect(withBox).toHaveLength(200 / boxEvery)
     expect(withBox.every((line, i) => line.index === (i + 1) * boxEvery)).toBe(true)
-    expect(withBox.every((line) => Number.isFinite(line.meta!.boxHeight) && line.meta!.boxHeight! > 0)).toBe(true)
+    expect(withBox.every((line) => typeof line.meta?.boxHeight === 'number' && line.meta.boxHeight > 0)).toBe(true)
     expect(withoutBox.every((line) => line.meta?.boxHeight === undefined)).toBe(true)
 
     const noBoxes = generateLargeCode({ count: 100, boxEvery: 0 })

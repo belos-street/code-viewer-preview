@@ -66,6 +66,7 @@
 .code-viewer .line-box {
   width: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .code-viewer .line-content {

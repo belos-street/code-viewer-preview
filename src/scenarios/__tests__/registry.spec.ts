@@ -9,7 +9,7 @@ import {
   serializeSiteQuery
 } from '../registry'
 import { LANGUAGES } from '../registry'
-import { defectSpecs } from '../items/defects'
+import { buildDefectCode, defectSpecs, getLineBoxDefects } from '../items/defects'
 import { resolveAnnotations } from '../../fixtures/annotations'
 import { splitMatchSegments } from '../items/search'
 import { CodeViewerTheme } from '@belos-street/code-viewer-core'
@@ -52,6 +52,29 @@ describe('场景注册表与 presets / URL query', () => {
     const result = resolveAnnotations(buggy!.source, defectSpecs)
     expect(result.unresolved).toEqual([])
     expect(result.resolved).toHaveLength(defectSpecs.length)
+  })
+
+  it('buildDefectCode 默认只产出声明式纯数据 boxData 与 auto 高度（无 boxContent 节点）', () => {
+    const source = "const TOKEN = 'admin123'\nconsole.log(TOKEN)"
+    const bundle = buildDefectCode(source, {
+      specs: [{
+        id: 'token-1',
+        severity: 'error',
+        lineMatch: 'TOKEN =',
+        target: "'admin123'",
+        title: '硬编码管理员令牌',
+        description: '密钥写死',
+        suggestion: '改环境变量'
+      }]
+    })
+    const l1 = bundle.rawLines[0]
+    expect(l1.meta?.boxContent).toBeUndefined()
+    expect(l1.meta?.boxHeight).toBe('auto')
+    expect(Array.isArray(l1.meta?.boxData)).toBe(true)
+    expect(getLineBoxDefects(l1.meta)).toHaveLength(1)
+    expect(getLineBoxDefects(l1.meta)[0].title).toBe('硬编码管理员令牌')
+    expect(getLineBoxDefects(bundle.rawLines[1].meta)).toEqual([])
+    expect(bundle.rawLines[1].meta?.boxData).toBeUndefined()
   })
 
   it('scenarios 包含 5 个主题场景，getScenarioById / getPresetById 命中与未命中行为明确', () => {

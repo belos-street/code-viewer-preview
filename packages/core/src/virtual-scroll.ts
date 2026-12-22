@@ -2,22 +2,74 @@ import type { PluginMeta } from './types'
 
 type LineWithMeta = { meta?: Partial<PluginMeta> }
 
+export const DEFAULT_AUTO_BOX_HEIGHT_ESTIMATE_LINES = 3
+
+const isValidBoxPixels = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0
+
 /**
- * 计算行总高度：defaultHeight + 盒子额外高度。
- * meta.boxHeight 为有限非负数时盒子额外高度直接取该像素值（优先于倍数），
- * 否则按 max(0, boxHeightMultiplier) * defaultHeight 计算。
+ * 判断盒子是否采用自动高度测量：显式 boxHeight === 'auto'，
+ * 或存在 boxData 且未给合法固定像素 boxHeight。
  */
-export function getLineHeight(line: LineWithMeta, defaultHeight: number): number {
+export function isAutoBoxHeight(meta?: Partial<PluginMeta>): boolean {
+  if (!meta) return false
+  if (meta.boxHeight === 'auto') return true
+  return meta.boxData !== undefined && !isValidBoxPixels(meta.boxHeight)
+}
+
+/**
+ * 判断一行是否渲染行盒子区域：
+ * 1. meta.boxContent 真值（兼容既有 VNode / ReactNode 用法）；
+ * 2. meta.boxData !== undefined（声明式纯数据载荷）；
+ * 3. 调用方提供盒子渲染器（插槽 / renderBox）且行显式指定了 boxHeight（数字或 'auto'）。
+ */
+export function shouldRenderLineBox(line: LineWithMeta, hasBoxRenderer = false): boolean {
   const meta = line.meta
-  const boxHeight = meta?.boxHeight
-  if (typeof boxHeight === 'number' && Number.isFinite(boxHeight) && boxHeight >= 0) {
-    return defaultHeight + boxHeight
+  if (!meta) return false
+  if (meta.boxContent) return true
+  if (meta.boxData !== undefined) return true
+  return hasBoxRenderer && meta.boxHeight !== undefined
+}
+
+/**
+ * 计算盒子额外高度（优先级从高到低）：
+ * 1. 显式固定像素 meta.boxHeight；
+ * 2. 自动高度模式下的实测高度 measuredBoxHeight；
+ * 3. 自动高度估算（meta.boxEstimatedHeight 或 defaultHeight × 3）；
+ * 4. boxHeightMultiplier 倍数（默认 0）。
+ */
+export function getBoxExtraHeight(
+  meta: Partial<PluginMeta> | undefined,
+  defaultHeight: number,
+  measuredBoxHeight?: number
+): number {
+  const fixedBoxHeight = meta?.boxHeight
+  if (isValidBoxPixels(fixedBoxHeight)) {
+    return fixedBoxHeight
+  }
+
+  if (isAutoBoxHeight(meta)) {
+    if (isValidBoxPixels(measuredBoxHeight)) {
+      return measuredBoxHeight
+    }
+    const estimatedHeight = meta?.boxEstimatedHeight
+    if (isValidBoxPixels(estimatedHeight)) {
+      return estimatedHeight
+    }
+    return defaultHeight * DEFAULT_AUTO_BOX_HEIGHT_ESTIMATE_LINES
   }
 
   const rawMultiplier = meta?.boxHeightMultiplier
   const safeMultiplier =
     typeof rawMultiplier === 'number' && Number.isFinite(rawMultiplier) ? Math.max(0, rawMultiplier) : 0
-  return defaultHeight + defaultHeight * safeMultiplier
+  return defaultHeight * safeMultiplier
+}
+
+/**
+ * 计算行总高度：defaultHeight + 盒子额外高度（规则见 getBoxExtraHeight）。
+ */
+export function getLineHeight(line: LineWithMeta, defaultHeight: number, measuredBoxHeight?: number): number {
+  return defaultHeight + getBoxExtraHeight(line.meta, defaultHeight, measuredBoxHeight)
 }
 
 /**

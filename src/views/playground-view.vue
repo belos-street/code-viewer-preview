@@ -17,6 +17,7 @@ import CodeEditorPane from '../components/code-editor-pane.vue'
 import ControlBar from '../components/control-bar.vue'
 import SearchBar from '../components/search-bar.vue'
 import DefectUsageGuide from '../components/defect-usage-guide.vue'
+import DefectBox from '../components/defect-box.vue'
 import CodeClickPopup from '../components/code-click-popup.vue'
 import { generateLargeCode } from '../fixtures/large-code'
 import {
@@ -26,7 +27,7 @@ import {
   resolveBuiltInPlugins,
   scenarios
 } from '../scenarios/registry'
-import { buildDefectCode } from '../scenarios/items/defects'
+import { buildDefectCode, getLineBoxDefects } from '../scenarios/items/defects'
 import { applySearchHighlights } from '../scenarios/items/search'
 import { withLargeCodeBoxes } from '../scenarios/items/large-file'
 import type { BuiltInPluginName, SiteUrlState } from '../scenarios/types'
@@ -482,7 +483,11 @@ onBeforeUnmount(() => {
             :theme="theme"
             :size="size"
             @code-click="handleCodeClick"
-          />
+          >
+            <template #line-box="{ meta }">
+              <DefectBox :defects="getLineBoxDefects(meta)" />
+            </template>
+          </CodeViewer>
         </div>
       </div>
     </div>

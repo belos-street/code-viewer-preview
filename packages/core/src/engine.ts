@@ -37,6 +37,7 @@ export class CodeViewerEngine {
   private size: CodeItemSize
   private lastVisibleLines: readonly CodeLine[] = []
   private activePlugins: Plugin[] = []
+  private measuredBoxHeights = new Map<string, number>()
 
   private version = 0
   private listeners = new Set<() => void>()
@@ -101,6 +102,23 @@ export class CodeViewerEngine {
     return this.lineProcessor.getViewModel(id)
   }
 
+  getMeasuredBoxHeight = (lineId: string): number | undefined => {
+    return this.measuredBoxHeights.get(lineId)
+  }
+
+  /**
+   * 记录适配层测得的行盒子像素高度（Vue / React 适配层共用同一入口）。
+   * 忽略负数与非有限数；对 0.5px 以内抖动做死区去重，仅在数值变化时递增版本并通知订阅者。
+   */
+  setMeasuredBoxHeight = (lineId: string, height: number): void => {
+    if (this.destroyed || !Number.isFinite(height) || height < 0) return
+    const rounded = Math.round(height * 10) / 10
+    const previous = this.measuredBoxHeights.get(lineId)
+    if (previous !== undefined && Math.abs(previous - rounded) < 0.5) return
+    this.measuredBoxHeights.set(lineId, rounded)
+    this.notify()
+  }
+
   processVisibleLines(visibleLines: readonly CodeLine[]): Promise<void> {
     this.lastVisibleLines = [...visibleLines]
     return this.runProcess()
@@ -119,6 +137,10 @@ export class CodeViewerEngine {
       if (nextLine) remappedVisible.push(nextLine)
     }
     this.lastVisibleLines = remappedVisible
+
+    for (const lineId of Array.from(this.measuredBoxHeights.keys())) {
+      if (!lineById.has(lineId)) this.measuredBoxHeights.delete(lineId)
+    }
 
     this.lineProcessor.invalidateAll()
     this.notify()
@@ -212,6 +234,7 @@ export class CodeViewerEngine {
   async destroy(): Promise<void> {
     if (this.destroyed) return
     this.destroyed = true
+    this.measuredBoxHeights.clear()
     this.listeners.clear()
     this.eventBus.off(EventName.PLUGIN_INSTALLED, this.handleExternalPluginChange)
     this.eventBus.off(EventName.PLUGIN_UNINSTALLED, this.handleExternalPluginChange)

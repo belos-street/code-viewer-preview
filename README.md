@@ -436,8 +436,10 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 |---|---|---|
 | `columnHighlights` | `ColumnHighlight[]` | 列高亮 `{ startColumn, endColumn, style }`（0-based 列，`endColumn` 开区间） |
 | `bgColor` | `string` | 行背景色（需启用 `LineBgColorPlugin`） |
-| `boxContent` | `unknown` | 行下方盒子内容（Core 透传；Vue 传 VNode / 组件，React 传 `ReactNode`） |
-| `boxHeight` | `number` | 盒子自身像素高度（有限非负数生效，**优先于**倍数），切字号时盒子像素高不变 |
+| `boxData` | `unknown` | **声明式行盒子纯数据**（如缺陷数组），透传给 Vue `#line-box` 插槽或 React `renderBox`，无需 `h()` / `createElement` |
+| `boxHeight` | `number \| 'auto'` | 固定像素高度优先；`'auto'` 或有 `boxData` 未给数字时由框架 `ResizeObserver` 自动测量真实高度并更新后续行位置 |
+| `boxEstimatedHeight` | `number` | 自动高度首帧估算像素值（默认 `defaultHeight × 3`），实测后自动替换 |
+| `boxContent` | `unknown` | 行下方盒子节点（Core 透传；Vue 传 `VNode` / 组件，React 传 `ReactNode`），存在时优先于插槽 / `renderBox` |
 | `boxHeightMultiplier` | `number` | 盒子额外高度 = 默认行高 × 倍数（向后兼容） |
 | `disableSyntaxHighlight` | `boolean` | 跳过该行语法高亮 |
 | `hideLineNumber` | `boolean` | 隐藏该行行号 |
@@ -446,14 +448,14 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 
 ## Vue 3（当前）与 React（v1.1 规划）契约对照
 
-Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；v1.1 React 包按既定契约对齐（当前尚未发布，仅供预览）：
+Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；v1.1 React 包已确认要开发（当前尚未发布，下列契约定稿对齐）：
 
 | 维度 | Vue 3（`@belos-street/code-viewer`，当前可用） | React（`@belos-street/code-viewer-react`，v1.1 规划） |
 |---|---|---|
-| 组件 Props | `code` / `plugins` / `language` / `theme` / `size` | 同名 Props，另可支持 `renderBox?: (line: CodeLine) => ReactNode` |
+| 组件 Props | `code` / `plugins` / `language` / `theme` / `size` | 同名 Props，另支持 `renderBox?: (props: LineBoxRenderProps) => ReactNode`（与 Vue `#line-box` 入参一致） |
 | 引用与实例方法 | `ref` + `defineExpose`：`pluginManager` / `scrollToLine` / `search` / `updateLinesMeta` / `refresh` | `forwardRef` + `useImperativeHandle` 暴露同名 5 项 |
 | 点击代码事件 | `<CodeViewer @code-click="handler" />` | `<CodeViewer onCodeClick={handler} />`（同一 `CodeClickPayload`） |
-| 行下方自定义盒子 | `meta.boxContent` 传 Vue `VNode` / 组件 | `meta.boxContent` 传 `ReactNode` 或 `renderBox` 返回节点 |
+| 行下方自定义盒子 | 声明式：`meta.boxData` + `<template #line-box="{ meta }">`（自动测高）；兼容：`meta.boxContent` VNode | 声明式：`meta.boxData` + `renderBox={({ meta }) => ...}`（入参同为 `LineBoxRenderProps`）；兼容：`meta.boxContent` ReactNode |
 | 内部引擎订阅 | `engine.subscribe` / `engine.getVersion` + `shallowRef` | `useSyncExternalStore(engine.subscribe, engine.getVersion)`（Core 方法已绑定 `this` 可直接解绑传入） |
 | 插件与主题 CSS | `import '.../plugins'` 或 `.../plugin` + 两份 CSS | 相同插件对象与相同两份 CSS（子路径结构一致） |
 
@@ -478,7 +480,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 - 包名由本地别名改为 `@belos-street/code-viewer`（Vue）与 `@belos-street/code-viewer-core`（Core），不再依赖仓库内部别名；移除早期遗留目录结构。
 - 需显式引入两份 CSS（库 JS 不再自动注入样式）。
 - 插件上下文里的代码行与可见行由响应式 Ref 包装改为**纯数组快照**（直接遍历，去掉 `.value` 访问）。
-- 行内容输出改为 `string | Token[]` 纯数据，自定义行下方组件改用 `meta.boxContent` 配合像素高 `meta.boxHeight`；`CodeLine` 不再携带渲染节点字段。
+- 行内容输出改为 `string | Token[]` 纯数据；自定义行下方组件推荐纯数据 `meta.boxData` 搭配声明式 `#line-box` / `renderBox` 自动测高，也兼容 `meta.boxContent` 配合固定像素 `boxHeight`；`CodeLine` 不再携带渲染节点字段。
 - 事件总线收敛为 5 个内置 `EventName` 事件；组件新增 `code-click` 组件事件与完整的 5 项实例暴露。
 
 ## 许可证

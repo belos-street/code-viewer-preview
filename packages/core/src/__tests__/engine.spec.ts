@@ -254,4 +254,41 @@ describe('CodeViewerEngine', () => {
     expect(listener).not.toHaveBeenCalled()
     await engine.destroy()
   })
+
+  it('声明式行盒子实测高度缓存：去重通知、清理已删除行与 destroy 后拒绝写入', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    const listener = vi.fn()
+    engine.subscribe(listener)
+
+    expect(engine.getMeasuredBoxHeight('l1')).toBeUndefined()
+
+    engine.setMeasuredBoxHeight('l1', 82.34)
+    expect(engine.getMeasuredBoxHeight('l1')).toBe(82.3)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    engine.setMeasuredBoxHeight('l1', 82.1)
+    expect(engine.getMeasuredBoxHeight('l1')).toBe(82.3)
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    engine.setMeasuredBoxHeight('l2', 120)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    engine.setMeasuredBoxHeight('l2', -5)
+    engine.setMeasuredBoxHeight('l2', Number.NaN)
+    engine.setMeasuredBoxHeight('l2', Number.POSITIVE_INFINITY)
+    expect(engine.getMeasuredBoxHeight('l2')).toBe(120)
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    await engine.setCode([
+      { id: 'l2', content: 'const beta = 3' },
+      { id: 'l3', content: 'const gamma = 4' }
+    ])
+    expect(engine.getMeasuredBoxHeight('l1')).toBeUndefined()
+    expect(engine.getMeasuredBoxHeight('l2')).toBe(120)
+
+    await engine.destroy()
+    expect(engine.getMeasuredBoxHeight('l2')).toBeUndefined()
+    engine.setMeasuredBoxHeight('l2', 99)
+    expect(engine.getMeasuredBoxHeight('l2')).toBeUndefined()
+  })
 })

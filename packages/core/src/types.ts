@@ -56,9 +56,14 @@ export interface PluginMeta {
   columnHighlights?: ColumnHighlight[]
   bgColor?: string
   debugColumnHighlight?: boolean
+  /** 行盒子内容节点（Vue 传 VNode、React 传 ReactNode），存在时优先于插槽 / renderBox 渲染 */
   boxContent?: unknown
-  /** 盒子区域自身的像素高度（非负有限数时生效，优先于 boxHeightMultiplier） */
-  boxHeight?: number
+  /** 声明式行盒子纯数据载荷（透传给 Vue #line-box 插槽或 React renderBox，无需用 h() 构造节点） */
+  boxData?: unknown
+  /** 盒子自身像素高度（有限非负数优先）；传 'auto' 或存在 boxData 而未指定数字时由适配层自动测量 */
+  boxHeight?: number | 'auto'
+  /** 自动高度模式下尚未实测时的估算盒子像素高度，默认 defaultHeight × 3 */
+  boxEstimatedHeight?: number
   boxHeightMultiplier?: number
   disableSyntaxHighlight?: boolean
   hideLineNumber?: boolean
@@ -91,6 +96,13 @@ export type LineViewModel = {
   lineNumber?: string
   style?: CSSProperties
   columnHighlights?: ColumnHighlight[]
+}
+
+/** 声明式行盒子渲染上下文：Vue #line-box 插槽 props 与 React renderBox 入参同构 */
+export type LineBoxRenderProps = {
+  line: CodeLine
+  meta: Partial<PluginMeta>
+  viewModel?: LineViewModel
 }
 
 export type PluginContext = {

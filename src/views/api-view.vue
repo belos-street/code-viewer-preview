@@ -14,7 +14,7 @@ const framework = ref<'vue' | 'react'>('vue')
 const sections = computed<TableSection[]>(() => {
   const exposeHint =
     framework.value === 'react'
-      ? 'React 为 v1.1 预览契约：通过 forwardRef + useImperativeHandle 暴露同名 5 项（React 中 useRef.current 访问）'
+      ? 'React 已确认开发（目标 v1.1）：通过 forwardRef + useImperativeHandle 暴露同名 5 项（React 中 useRef.current 访问）'
       : 'Vue 3 通过模板 ref 访问：const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)'
 
   return [
@@ -28,6 +28,23 @@ const sections = computed<TableSection[]>(() => {
         ['language', 'LanguageProps（内置 7 种 | string）', 'undefined（generic）', '当前语言标识；内置 7 种有类型补全，也可传已注册或 WASM 语言 ID'],
         ['theme', 'CodeViewerThemeValue（枚举 | string）', 'CodeViewerTheme.VSCode', '写入根元素 data-theme；支持自定义字符串主题；切换不重新分词'],
         ['size', "'small' | 'medium' | 'large'", "'medium'", '字号与默认行高：small 12/18、medium 14/21、large 16/24']
+      ]
+    },
+    {
+      id: 'line-box-render',
+      title: '行盒子渲染：#line-box 插槽（Vue）/ renderBox prop（React）',
+      hint:
+        framework.value === 'react'
+          ? 'React 已确认开发（目标 v1.1）：<CodeViewer renderBox={(ctx) => <YourCard data={ctx.meta.boxData} />} />（入参同为 LineBoxRenderProps）'
+          : 'Vue 声明式模板：<CodeViewer><template #line-box="{ line, meta, viewModel }">…</template></CodeViewer>（无需 h()）',
+      headers: ['接口 / 字段', '类型', '说明'],
+      rows: [
+        ['#line-box 插槽（Vue）', '(props: LineBoxRenderProps) => VNode', '行需要盒子且未提供 meta.boxContent 时渲染，直接写声明式模板'],
+        ['renderBox prop（React）', '(props: LineBoxRenderProps) => ReactNode', 'React 声明式 JSX 回调，与 Vue 插槽共享同一入参类型与 Core 测高契约'],
+        ['LineBoxRenderProps', '{ line: CodeLine; meta: Partial<PluginMeta>; viewModel?: LineViewModel }', '纯数据入参，不含 DOM / MouseEvent'],
+        ['shouldRenderLineBox', '(line, hasBoxRenderer?) => boolean', 'Core 纯函数：判定该行是否渲染 .line-box（Vue / React 共用同一判断规则）'],
+        ['isAutoBoxHeight', '(meta?) => boolean', 'Core 纯函数：判定是否自动测量盒子高度'],
+        ['engine.setMeasuredBoxHeight', '(lineId: string, height: number) => void', '适配层内部调用：写入实测高度并去重通知，自动更新前缀和与后续行 top']
       ]
     },
     {
@@ -103,9 +120,11 @@ const sections = computed<TableSection[]>(() => {
       title: 'PluginMeta（行 meta 元数据）',
       headers: ['字段', '类型', '说明'],
       rows: [
-        ['boxHeight', 'number', '盒子自身像素高度（有限非负数生效），优先于 boxHeightMultiplier'],
+        ['boxData', 'unknown', '声明式行盒子纯数据载荷（如缺陷数组），存在时默认开启盒子并透传给插槽 / renderBox'],
+        ['boxHeight', 'number | \'auto\'', '固定像素高度优先；传 \'auto\' 或有 boxData 未写数字时由框架自动测量真实高度'],
+        ['boxEstimatedHeight', 'number', '自动高度首帧估算像素值（默认 defaultHeight × 3），实测后自动替换'],
         ['boxHeightMultiplier', 'number', '额外高度 = 默认行高 × 倍数（向后兼容）'],
-        ['boxContent', 'unknown', '行下方盒子内容（Vue 传 VNode；React 传 ReactNode）'],
+        ['boxContent', 'unknown', '直接给行盒子渲染节点（Vue VNode / React ReactNode），存在时优先于插槽 / renderBox'],
         ['columnHighlights', 'ColumnHighlight[]', '{ startColumn, endColumn, style } 列区间'],
         ['bgColor', 'string', '行背景色（需 LineBgColorPlugin）'],
         ['disableSyntaxHighlight', 'boolean', '跳过该行语法高亮'],

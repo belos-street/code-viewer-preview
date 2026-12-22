@@ -3,8 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
 import ScenarioCard from '../../components/scenario-card.vue'
 import DefectUsageGuide from '../../components/defect-usage-guide.vue'
+import DefectBox from '../../components/defect-box.vue'
 import { getPresetById, mapThemeForDarkMode } from '../../scenarios/registry'
-import { buildDefectCode, defectsScenario } from '../../scenarios/items/defects'
+import { buildDefectCode, defectsScenario, getLineBoxDefects } from '../../scenarios/items/defects'
 import type { DefectSeverity } from '../../scenarios/types'
 
 const props = defineProps<{
@@ -110,6 +111,10 @@ watch(
           <label class="inline-check"><input v-model="hideLineNumbers" type="checkbox" /> 隐藏行号</label>
         </div>
       </div>
+    </template>
+
+    <template #line-box="{ meta }">
+      <DefectBox :defects="getLineBoxDefects(meta)" />
     </template>
 
     <template #below>

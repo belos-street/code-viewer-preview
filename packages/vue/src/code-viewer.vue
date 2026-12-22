@@ -11,8 +11,20 @@
           :style="getLineStyle(line, line.index - 1)"
         >
           <component :is="getRenderedLine(line)" />
-          <div v-if="line.meta?.boxContent" class="line-box" :style="getBoxStyle(line)">
-            <component :is="asRenderable(line.meta.boxContent)" />
+          <div
+            v-if="shouldRenderLineBoxArea(line)"
+            class="line-box"
+            :style="getLineBoxStyle(line)"
+            :ref="getLineBoxRef(line)"
+          >
+            <component v-if="line.meta?.boxContent" :is="asRenderable(line.meta.boxContent)" />
+            <slot
+              v-else
+              name="line-box"
+              :line="line"
+              :meta="line.meta ?? {}"
+              :view-model="getLineViewModel(line)"
+            />
           </div>
         </div>
       </div>
@@ -27,6 +39,7 @@ import type {
   CodeLine,
   CodeViewerThemeValue,
   LanguageProps,
+  LineBoxRenderProps,
   LineViewModel,
   Plugin,
   RawCodeLine
@@ -35,11 +48,14 @@ import {
   CodeViewerTheme,
   EventName,
   createBaseLineViewModel,
-  createCodeViewerEngine
+  createCodeViewerEngine,
+  getLineHeight,
+  isAutoBoxHeight,
+  shouldRenderLineBox
 } from '@belos-street/code-viewer-core'
 import type { LineMetaUpdate, SearchOptions, SearchResult } from '@belos-street/code-viewer-core'
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useItemSize, useVirtualScroll } from './hooks'
+import { cloneVNode, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useItemSize, useLineBoxMeasure, useVirtualScroll } from './hooks'
 import { renderLine } from './render-line'
 import { createCodeClickPayload } from './click-payload'
 
@@ -74,6 +90,14 @@ const unsubscribeEngine = engine.subscribe(() => {
 const { lineHeight, lineFontSize } = useItemSize(() => props.size)
 const codeViewerContentRef = ref<HTMLElement | null>(null)
 
+const slots = defineSlots<{
+  'line-box'?: (props: LineBoxRenderProps) => unknown
+}>()
+
+const lineBoxMeasure = useLineBoxMeasure((lineId, height) => {
+  engine.setMeasuredBoxHeight(lineId, height)
+})
+
 const {
   visibleLines,
   totalHeight,
@@ -86,6 +110,10 @@ const {
   items: () => {
     void engineVersion.value
     return engine.getCodeLines()
+  },
+  getItemHeight: (line, defaultHeight) => {
+    void engineVersion.value
+    return getLineHeight(line, defaultHeight, engine.getMeasuredBoxHeight(line.id))
   },
   onScroll: (scrollTop, lines) => {
     engine.eventBus.emit(EventName.SCROLL, { scrollTop, visibleLines: lines })
@@ -107,6 +135,8 @@ const getCodeSnapshot = () => {
       line.id,
       line.content,
       line.meta?.boxHeight,
+      line.meta?.boxEstimatedHeight,
+      line.meta?.boxData,
       line.meta?.boxHeightMultiplier,
       line.meta?.bgColor,
       line.meta?.boxContent,
@@ -163,10 +193,33 @@ onBeforeUnmount(() => {
   void engine.destroy()
 })
 
+const getLineViewModel = (line: CodeLine): LineViewModel => {
+  return engine.getLineViewModel(line.id) ?? createBaseLineViewModel(line)
+}
+
 const getRenderedLine = (line: CodeLine) => {
   void engineVersion.value
-  const viewModel: LineViewModel = engine.getLineViewModel(line.id) ?? createBaseLineViewModel(line)
-  return renderLine(viewModel)
+  const vnode = renderLine(getLineViewModel(line))
+  if (isAutoBoxHeight(line.meta)) {
+    // 自动高度行把代码行区域固定为默认行高且不被 flex 压缩，防止首帧估算高度时挤压代码行
+    return cloneVNode(vnode, { style: { height: `${lineHeight.value}px`, flexShrink: 0 } })
+  }
+  return vnode
+}
+
+const shouldRenderLineBoxArea = (line: CodeLine): boolean => {
+  void engineVersion.value
+  return shouldRenderLineBox(line, Boolean(slots['line-box']))
+}
+
+const getLineBoxStyle = (line: CodeLine) => {
+  if (isAutoBoxHeight(line.meta)) return { height: 'auto' }
+  return getBoxStyle(line)
+}
+
+const getLineBoxRef = (line: CodeLine) => {
+  if (!isAutoBoxHeight(line.meta)) return undefined
+  return lineBoxMeasure.getBoxRef(line.id)
 }
 
 const emit = defineEmits<{

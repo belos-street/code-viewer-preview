@@ -10,7 +10,7 @@ description: 规范 Vue 薄适配层组件、hooks 渲染映射与事件暴露�
 ## Vue 薄壳组件结构（`packages/vue/src/code-viewer.vue`）
 
 - **引擎创建**：`createCodeViewerEngine({ code: props.code, language: props.language, theme: props.theme, size: props.size })` 创建一次（setup 内单例）；用 `shallowRef(engine.getVersion())` 存版本号，`engine.subscribe` 回调里同步新版本号驱动重渲染。
-- **props 同步**：5 个非立即 `watch`（code / language / theme / size / plugins）分别调 `engine.setXxx`。`props.code` 监听使用**标量与引用快照数组**（遍历读取 `line.id`、`line.content`、`meta.boxHeight`、`meta.boxContent`、`meta.columnHighlights` 等字段返回 `unknown[]`），禁止 `deep: true` 深遍历含 VNode 的 `meta.boxContent`（大文件盒子会被深度遍历拖慢）。初始插件在 `onMounted` 里 `await engine.setPlugins(props.plugins)` 完成后再 `engine.processVisibleLines(visibleLines.value)`，用 `initialPluginsReady` 标志挡住初始过程中的中间处理。
+- **props 同步**：5 个非立即 `watch`（code / language / theme / size / plugins）分别调 `engine.setXxx`。`props.code` 监听使用**标量与引用快照数组**（遍历读取 `line.id`、`line.content`、`meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`、`meta.boxContent`、`meta.columnHighlights` 等字段返回 `unknown[]`），禁止 `deep: true` 深遍历含 VNode 的 `meta.boxContent`（大文件盒子会被深度遍历拖慢）。初始插件在 `onMounted` 里 `await engine.setPlugins(props.plugins)` 完成后再 `engine.processVisibleLines(visibleLines.value)`，用 `initialPluginsReady` 标志挡住初始过程中的中间处理。
 - **视图模型获取**：渲染时 `engine.getLineViewModel(line.id) ?? createBaseLineViewModel(line)` 传给 `renderLine`；未处理完异步插件前先用基础文本渲染，插件完成后 engine `notify` 自动触发重渲染。辅助函数里读取版本 ref 值确保渲染 effect 追踪到版本。
 - **defineExpose 固定 5 项**：`{ pluginManager: engine.pluginManager, scrollToLine, search, updateLinesMeta, refresh }`，不得删减或改名；卸载时先 `unsubscribeEngine()` 再 `void engine.destroy()`。
 
@@ -44,12 +44,31 @@ div.view-line-content (style = vm.style)
 - 只在 `.line-content` 内部触发；用 `document.caretRangeFromPoint`（回退 `caretPositionFromPoint`）+ `Range.selectNodeContents(lineContentEl)` / `setEnd` 求字符列；`matchedRange` 优先取 `LineViewModel.columnHighlights`（含插件合并结果），其次 `line.meta?.columnHighlights`；`meta` 原样透传。
 - payload 保持纯数据（不要把 `MouseEvent` 放进 Core `CodeClickPayload`），供 `position: fixed` 浮窗直接消费 `position.x/y`。
 
-## 新增其他框架适配层（React v1.1 规划契约）检查清单
+## 声明式行盒子与自动高度（Vue `#line-box` / React `renderBox`）
+
+业务方传纯数据 `meta.boxData` 即可驱动行下方盒子，无需写 `h()` / `createElement`，也无需手算像素高度。Vue 与 React 共享 Core 同一套纯函数与测量入口：
+
+- **Core 共用契约**（已在 Core 实现并单测）：
+  - `LineBoxRenderProps = { line: CodeLine; meta: Partial<PluginMeta>; viewModel?: LineViewModel }`（Vue 插槽 props 与 React `renderBox` 入参同构）。
+  - `shouldRenderLineBox(line, hasBoxRenderer)`：有 `boxContent` 或有 `boxData !== undefined` 必渲染；提供渲染器且显式写了 `boxHeight`（数字或 `'auto'`）也渲染。`isAutoBoxHeight(meta)` 判断自动高度：`boxHeight === 'auto'` 或有 `boxData` 且未给合法数字 `boxHeight`。
+  - `getLineHeight(line, defaultHeight, measuredBoxHeight?)` 额外高度优先级：**显式固定数字 `boxHeight` > 实测 `measuredBoxHeight`（仅 auto 行） > 估算 `boxEstimatedHeight`（默认 `defaultHeight × 3`） > `boxHeightMultiplier`**。
+  - `engine.setMeasuredBoxHeight(lineId, height)` / `getMeasuredBoxHeight(lineId)`：0.5px 死区去重后写 Map 并 `notify()`（bump version）；`setCode` 清理已不存在行的记录，`destroy` 清空。
+- **Vue 薄壳实现要点**（已在 `code-viewer.vue` 落地，改动时保持这些不变量）：
+  - 用 `const slots = defineSlots<{ 'line-box'?: (props: LineBoxRenderProps) => unknown }>()` 声明插槽；`.line-box` 用 `shouldRenderLineBox(line, Boolean(slots['line-box']))` 控制 `v-if`；内部 `line.meta?.boxContent` 存在渲染节点，否则 `<slot name="line-box" ...>`。
+  - `useVirtualScroll` 必须传 `getItemHeight: (line, defaultHeight) => getLineHeight(line, defaultHeight, engine.getMeasuredBoxHeight(line.id))`（内部读取 `engineVersion`），这样行 `top` / 总高 / 占位统一走前缀和。
+  - 自动行 `.line-box` style 返回 `{ height: 'auto' }`（Core CSS 已给 `.line-box` `flex-shrink: 0`），代码行 `renderLine` 结果用 `cloneVNode` 追加 `{ height: lineHeight + 'px', flexShrink: 0 }` 防止首帧估算高度时挤压代码行。
+  - DOM 测量封装在 `hooks/use-line-box-measure.ts`：按 lineId 缓存稳定函数 ref 防止每次渲染 unobserve/observe 抖动，`ResizeObserver` 监听尺寸、只上报 `> 0` 高度（跳过 jsdom 0 与 `display:none`），无 RO 时 `onUpdated` 兜底重测，`onBeforeUnmount` `disconnect()` 并清 Map。禁止把 `getBoundingClientRect` 写进 Core。
+  - `getCodeSnapshot` 浅快照必须包含 `meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`（引用比较），保证 `boxData` 数组替换触发 `setCode`，同时仍禁止深遍历 VNode。
+
+## 新增其他框架适配层（React v1.1 已确认开发契约）检查清单
 
 新增包 `packages/react`（`@belos-street/code-viewer-react`）时按此对齐：
 
-1. **包与 CSS**：`dependencies` 为 `@belos-street/code-viewer-core: workspace:*`，`peerDependencies` 为 `react`（与 `react-dom`）；入口 `index`（导出组件并 re-export core 公共 API，不 re-export 内置插件到根）与 `plugin` / `plugins` / `tokenizer` 子路径转发 core 对应子路径；两份 CSS 从 Core 复制。
-2. **组件状态**：内部 `useMemo(() => createCodeViewerEngine(initialOptions), [])` + `useSyncExternalStore(engine.subscribe, engine.getVersion)`（Core 的这两个方法是箭头函数属性，已绑定 this 可直接传入）；`useEffect` 同步 props 到 `engine.setXxx` 与 `engine.processVisibleLines(visibleLines)`；卸载 effect cleanup 调 `engine.destroy()`。
-3. **DOM 与样式一致性**：渲染出的标签、class、`data-line-id`、`data-theme`、行内 style（left/width ch、height/lineHeight px）必须与 Vue 版一致（CSS 才能零修改复用）；行盒子 ReactNode 通过 `meta.boxContent`（React 中即 ReactNode）或可选 `renderBox` prop 渲染。
-4. **事件与命令式句柄**：props 事件名用 `onCodeClick?: (payload: CodeClickPayload) => void`（同一 `CodeClickPayload`）；`forwardRef` + `useImperativeHandle` 暴露与 Vue 完全一致的 5 项（`pluginManager`、`scrollToLine`、`search`、`updateLinesMeta`、`refresh`）。
-5. **验收**：DOM 结构/class/文本对照测试 + pack tgz 临时 React 工程 `tsc` 与 `vite build` + 挂载渲染冒烟。
+1. **包与 CSS**：`dependencies` 为 `@belos-street/code-viewer-core: workspace:*`，`peerDependencies` 为 `react`（与 `react-dom`）；入口 `index`（导出组件并 re-export core 公共 API，不 re-export 内置插件到根）与 `plugin` / `plugins` / `tokenizer` 子路径转发 core 对应子路径；两份 CSS 从 Core 复制。目录与文件名用 kebab-case（如 `code-viewer.tsx` 或 `code-viewer.ts`）。
+2. **组件状态**：内部 `useMemo(() => createCodeViewerEngine(initialOptions), [])` + `useSyncExternalStore(engine.subscribe, engine.getVersion)`（Core 的 `subscribe` / `getVersion` 是箭头函数属性已绑定 this，可直接传入）；`useEffect` 同步 props 到 `engine.setXxx` 与 `engine.processVisibleLines(visibleLines)`；卸载 effect cleanup 调 `engine.destroy()`（注意 StrictMode 双挂载下引擎生命周期设计）。Props 中的 `code` / `plugins` 数组按引用比较同步（用 ref 存最新 props 避免数组引用不稳导致每次渲染全量 `setCode`）。
+3. **DOM、样式与声明式行盒子一致性**：渲染出的标签、class（含 `.line-box`）、`data-line-id`、`data-theme`、行内 style 必须与 Vue 版一致（CSS 零修改复用）。
+   - 提供 `renderBox?: (props: LineBoxRenderProps) => ReactNode` prop；用 Core `shouldRenderLineBox(line, Boolean(renderBox))` 与 `isAutoBoxHeight` 判断，`.line-box` 里先判断 `meta.boxContent`（ReactNode 直接渲染），否则调用 `renderBox?.({ line, meta: line.meta ?? {}, viewModel })`，业务方直接返回 JSX（无需 `React.createElement`）。
+   - `offsets` 用 `computeOffsets(codeLines, defaultHeight, (line, dh) => getLineHeight(line, dh, engine.getMeasuredBoxHeight(line.id)))` 计算。
+   - 自动盒子测量放在 `useLayoutEffect`（首帧绘制前测量防闪动）+ `ResizeObserver`（或 ref 回调测量 + effect 清理），回调里调 `engine.setMeasuredBoxHeight(lineId, el.getBoundingClientRect().height)`；`setMeasuredBoxHeight` 触发 engine version 变化，经 `useSyncExternalStore` 自动驱动重算 offsets，无需额外 `useState` 镜像测量 Map。渲染 `renderBox` 前把最新 `renderBox` 函数存进 ref 避免闭包过期。
+4. **事件与命令式句柄**：props 事件名用 `onCodeClick?: (payload: CodeClickPayload) => void`（同一 `CodeClickPayload`，点击列号逻辑复用 `click-payload` 同思路纯函数但放在 React 包内）；`forwardRef` + `useImperativeHandle` 暴露与 Vue 完全一致的 5 项（`pluginManager`、`scrollToLine`、`search`、`updateLinesMeta`、`refresh`）。
+5. **验收**：DOM 结构/class/文本对照测试 + 声明式 `renderBox` 自动测高单测 + pack tgz 临时 React 工程 `tsc` 与 `vite build` + 挂载渲染冒烟。

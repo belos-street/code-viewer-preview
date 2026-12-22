@@ -6,7 +6,9 @@ import {
   getLineOffset,
   getScrollTopForLine,
   getTotalHeight,
-  getVisibleRange
+  getVisibleRange,
+  isAutoBoxHeight,
+  shouldRenderLineBox
 } from '../virtual-scroll'
 import type { CodeLine, PluginMeta } from '../types'
 
@@ -33,6 +35,49 @@ describe('virtual-scroll pure functions', () => {
     expect(getLineHeight(withMeta({ boxHeight: Number.NaN, boxHeightMultiplier: 2 }), 21)).toBe(63)
     expect(getLineHeight(withMeta({ boxHeight: Number.POSITIVE_INFINITY, boxHeightMultiplier: 2 }), 21)).toBe(63)
     expect(getLineHeight(withMeta({ boxHeight: Number.NEGATIVE_INFINITY }), 21)).toBe(21)
+  })
+
+  it('声明式自动高度：未测量时用估算值，实测后优先取实测值且固定数字 boxHeight 不被覆盖', () => {
+    expect(getLineHeight(withMeta({ boxHeight: 'auto' }), 21)).toBe(21 + 63)
+    expect(getLineHeight(withMeta({ boxData: [{ id: 'a' }] }), 21)).toBe(21 + 63)
+    expect(getLineHeight(withMeta({ boxHeight: 'auto', boxEstimatedHeight: 90 }), 21)).toBe(111)
+    expect(getLineHeight(withMeta({ boxHeight: 'auto', boxEstimatedHeight: -5 }), 21)).toBe(21 + 63)
+
+    expect(getLineHeight(withMeta({ boxHeight: 'auto' }), 21, 132)).toBe(153)
+    expect(getLineHeight(withMeta({ boxData: ['a'] }), 21, 0)).toBe(21)
+    expect(getLineHeight(withMeta({ boxHeight: 50 }), 21, 140)).toBe(71)
+
+    expect(isAutoBoxHeight({ boxHeight: 'auto' })).toBe(true)
+    expect(isAutoBoxHeight({ boxData: [] })).toBe(true)
+    expect(isAutoBoxHeight({ boxData: [], boxHeight: 48 })).toBe(false)
+    expect(isAutoBoxHeight({ boxContent: {} })).toBe(false)
+    expect(isAutoBoxHeight(undefined)).toBe(false)
+  })
+
+  it('shouldRenderLineBox 只在有 VNode、有纯数据 boxData 或有渲染器且显式声明盒子高度时返回 true', () => {
+    expect(shouldRenderLineBox({}, true)).toBe(false)
+    expect(shouldRenderLineBox({}, false)).toBe(false)
+    expect(shouldRenderLineBox(withMeta({ boxContent: { type: 'vnode' } }), false)).toBe(true)
+    expect(shouldRenderLineBox(withMeta({ boxData: 0 }), false)).toBe(true)
+    expect(shouldRenderLineBox(withMeta({ boxData: [] }), false)).toBe(true)
+    expect(shouldRenderLineBox(withMeta({ boxHeight: 'auto' }), false)).toBe(false)
+    expect(shouldRenderLineBox(withMeta({ boxHeight: 'auto' }), true)).toBe(true)
+    expect(shouldRenderLineBox(withMeta({ boxHeight: 60 }), true)).toBe(true)
+    expect(shouldRenderLineBox(withMeta({ boxHeight: 60 }), false)).toBe(false)
+  })
+
+  it('computeOffsets 支持按行实测高度回调生成连续不重叠的前缀和', () => {
+    const items: Array<{ id: string; meta?: Partial<PluginMeta> }> = [
+      { id: 'l1', meta: { boxHeight: 'auto' } },
+      { id: 'l2' },
+      { id: 'l3', meta: { boxData: { count: 2 } } }
+    ]
+    const measured: Record<string, number> = { l1: 80, l3: 155 }
+    const offsets = computeOffsets(items, 21, (item, defaultHeight) =>
+      getLineHeight(item, defaultHeight, measured[item.id])
+    )
+    expect(offsets).toEqual([0, 101, 122, 298])
+    expect(getTotalHeight(offsets)).toBe(298)
   })
 
   it('固定行高 computeOffsets / getTotalHeight / getLineOffset 直接命中前缀和', () => {
@@ -126,7 +171,7 @@ describe('virtual-scroll pure functions', () => {
     const buildMs = performance.now() - buildStart
 
     expect(offsets).toHaveLength(rowCount + 1)
-    expect(getLineHeight(items[0], defaultHeight)).toBe(defaultHeight + items[0].meta!.boxHeight!)
+    expect(getLineHeight(items[0], defaultHeight)).toBe(defaultHeight + Number(items[0].meta?.boxHeight ?? 0))
     for (let i = 0; i < rowCount; i++) {
       expect(offsets[i + 1] - offsets[i]).toBeCloseTo(getLineHeight(items[i], defaultHeight), 8)
     }

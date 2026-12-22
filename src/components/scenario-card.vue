@@ -86,7 +86,11 @@ defineExpose({
         :theme="theme ?? scenario.theme"
         :size="size ?? scenario.size"
         :plugins="effectivePlugins"
-      />
+      >
+        <template v-if="$slots['line-box']" #line-box="slotProps">
+          <slot name="line-box" v-bind="slotProps" />
+        </template>
+      </CodeViewer>
     </div>
 
     <div v-if="$slots.below" class="scenario-below">

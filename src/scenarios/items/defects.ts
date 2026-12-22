@@ -1,8 +1,6 @@
-import { h } from 'vue'
 import { CodeViewerTheme, type CodeLine, type PluginMeta } from '@belos-street/code-viewer-core'
 import { ColumnHighlightPlugin, LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import { computeDefectGroupBoxHeight, resolveAnnotations, type LineMetaEntry } from '../../fixtures/annotations'
-import DefectBox from '../../components/defect-box.vue'
 import type { CodeViewerScenario, DefectSeverity, DefectSpec, ResolvedDefect } from '../types'
 
 export const defectSpecs: DefectSpec[] = [
@@ -137,8 +135,10 @@ export const buildDefectCode = (source: string, options: BuildDefectCodeOptions 
       if (showHighlights) meta.columnHighlights = entry.meta.columnHighlights
       if (showBoxes) {
         const lineDefects = resolvedByLine.get(lineNumber) || []
-        meta.boxHeight = computeDefectGroupBoxHeight(lineDefects)
-        meta.boxContent = h(DefectBox, { defects: lineDefects })
+        // 声明式纯数据契约：只给 boxData 与 boxHeight: 'auto'，由框架适配层渲染并实测高度，不调用 h()
+        meta.boxData = lineDefects
+        meta.boxHeight = 'auto'
+        meta.boxEstimatedHeight = computeDefectGroupBoxHeight(lineDefects)
       }
     }
 
@@ -157,21 +157,28 @@ export const buildDefectCode = (source: string, options: BuildDefectCodeOptions 
   return { rawLines, lineMetas, resolved, unresolved }
 }
 
-export const defectTypeDefinitionsSnippet = `// 1. 缺陷规则（由你的业务数据给出，无需写死列号）
+export const getLineBoxDefects = (meta?: Partial<PluginMeta>): ResolvedDefect[] => {
+  if (!meta || !Array.isArray(meta.boxData)) return []
+  return meta.boxData.filter(
+    (item): item is ResolvedDefect =>
+      typeof item === 'object' && item !== null && 'id' in item && 'startColumn' in item && 'endColumn' in item
+  )
+}
+
+export const defectTypeDefinitionsSnippet = `// 1. 缺陷规则（业务纯数据，无需写死列号）
 interface DefectSpec {
   id: string                              // 稳定 id，用于筛选与去重
   severity: 'error' | 'warning' | 'info' | 'quality'
   lineMatch?: string | RegExp             // 按行内容匹配定位（优先，代码移动后自动跟随）
   lineNumber?: number                     // 兜底 1-based 行号
   target: string | RegExp                 // 在行文本中定位列区间的目标文本 / 正则
-  occurrence?: number                     // target 第几次出现（默认 1，如跳过变量名前缀）
+  occurrence?: number                     // target 第几次出现（默认 1）
   title: string
   description: string
   suggestion: string
-  boxHeight?: number                      // 单个卡片像素高度（可选，默认 68px）
 }
 
-// 2. 定位器输出（把行列位置计算结果合并进 CodeLine.meta）
+// 2. 定位器输出（纯数据，可直接作为 meta.boxData 的元素）
 interface ResolvedDefect extends DefectSpec {
   lineNumber: number                      // 实际命中的行号（1-based）
   startColumn: number                     // 0-based 起始列
@@ -179,71 +186,185 @@ interface ResolvedDefect extends DefectSpec {
   matchedText: string
 }
 
-// 3. CodeViewer 行 meta 中与缺陷盒子相关的字段（均属于 Partial<PluginMeta>）
-interface DefectLineMeta {
+// 3. CodeViewer 行 meta 中声明式盒子相关字段（Partial<PluginMeta>）
+interface DeclarativeLineMeta {
   bgColor?: string                        // 整行背景色（配合 LineBgColorPlugin）
   columnHighlights?: Array<{              // 列高亮（配合 ColumnHighlightPlugin）
     startColumn: number
     endColumn: number
     style: Record<string, string | number | undefined>
   }>
-  boxHeight?: number                      // 盒子区域像素高度（优先于 boxHeightMultiplier）
-  boxContent?: unknown                    // 盒子内容（Vue 传 VNode，由 h() 或组件生成）
+  boxData?: unknown                       // 声明式盒子纯数据（如 ResolvedDefect[]），透传给插槽 / renderBox
+  boxHeight?: number | 'auto'              // 'auto' 自动测量真实高度；有 boxData 未写数字时默认自动
+  boxEstimatedHeight?: number             // auto 首帧估算高度（默认 defaultHeight × 3，可用估算公式给初值）
+  boxContent?: unknown                    // 兼容旧用法：直接传渲染节点（Vue VNode / React ReactNode），优先级更高
+}
+
+// 4. 声明式渲染上下文（Vue #line-box 插槽 props 与 React renderBox 入参同构）
+interface LineBoxRenderProps {
+  line: { id: string; index: number; content: string }
+  meta: DeclarativeLineMeta
 }`
 
 export const defectUsageSnippet = `<script setup lang="ts">
-import { computed, h } from 'vue'
-import { CodeViewer, type RawCodeLine, type PluginMeta } from '@belos-street/code-viewer'
+import { computed } from 'vue'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
 import {
   LineNumberPlugin, SyntaxHighlightPlugin,
   ColumnHighlightPlugin, LineBgColorPlugin
 } from '@belos-street/code-viewer/plugin'
 import '@belos-street/code-viewer/style.css'
 import '@belos-street/code-viewer/plugin/style.css'
-import DefectBox from './components/defect-box.vue'
 
-// 你的业务标注数据（target 定位子串，occurrence 第几次出现）
-const specs = [
-  { id: 'token', lineMatch: 'TOKEN =', target: "'admin123'", severity: 'error',
-    title: '硬编码令牌', description: '密钥写死在代码里', suggestion: '改用环境变量注入' }
-]
+interface DefectItem {
+  id: string
+  title: string
+  description: string
+  lineNumber: number
+  startColumn: number
+  endColumn: number
+}
 
 const source = "const TOKEN = 'admin123'\\nconsole.log(TOKEN)"
 const plugins = [
   LineNumberPlugin, SyntaxHighlightPlugin, ColumnHighlightPlugin, LineBgColorPlugin
 ]
 
-// 按当前源码实时计算 meta：编辑增删行后重新计算即可自动跟随
-const code = computed<RawCodeLine[]>(() =>
-  source.split('\\n').map((content, index) => {
-    const meta: Partial<PluginMeta> = {}
-    const spec = specs[0]
-    if (lineMatched(content, spec.lineMatch)) {
-      const startColumn = content.indexOf(spec.target)
-      const endColumn = startColumn + spec.target.length
-      meta.bgColor = 'rgba(220, 38, 38, 0.10)'
-      meta.columnHighlights = [{ startColumn, endColumn, style: { backgroundColor: 'rgba(239,68,68,0.3)' } }]
-      meta.boxHeight = 76
-      meta.boxContent = h(DefectBox, { defects: [{ ...spec, lineNumber: index + 1, startColumn, endColumn, matchedText: spec.target }] })
-    }
-    return { id: \`l\${index + 1}\`, content, meta }
-  })
-)
-function lineMatched(text: string, m: string) { return text.includes(m) }
-</script>
+// 1. 纯数据生成行 meta：只放 boxData 纯数据与 boxHeight: 'auto'，完全不写 h()、不算像素高度
+const code = computed<RawCodeLine[]>(() => {
+  const lines = source.split('\\n')
+  const target = "'admin123'"
+  const startColumn = lines[0].indexOf(target)
+  const endColumn = startColumn + target.length
+  const boxData: DefectItem[] = [{
+    id: 'token', title: '硬编码令牌', description: '改为从环境变量读取密钥',
+    lineNumber: 1, startColumn, endColumn
+  }]
+  return [
+    {
+      id: 'l1',
+      content: lines[0],
+      meta: {
+        boxData,
+        boxHeight: 'auto',
+        bgColor: 'rgba(220, 38, 38, 0.10)',
+        columnHighlights: [{ startColumn, endColumn, style: { backgroundColor: 'rgba(239,68,68,0.3)' } }]
+      }
+    },
+    { id: 'l2', content: lines[1] }
+  ]
+})
+
+// 2. 边界类型守卫：用纯函数收窄 unknown 的 boxData（无需 as 断言）
+const isDefectList = (value: unknown): value is DefectItem[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'object' && item !== null && 'title' in item)
+<\/script>
 
 <template>
-  <div style="height: 420px">
-    <CodeViewer :code="code" :plugins="plugins" language="javascript" theme="vscode-dark" />
+  <div style="height: 320px">
+    <CodeViewer :code="code" :plugins="plugins" language="javascript" theme="vscode-dark">
+      <!-- 3. 声明式插槽：像写普通 Vue 模板一样写盒子卡片，框架自动测量真实高度 -->
+      <template #line-box="{ meta }">
+        <div v-if="isDefectList(meta.boxData)" style="display: flex; flex-direction: column; gap: 6px; padding: 6px 8px;">
+          <div
+            v-for="item in meta.boxData"
+            :key="item.id"
+            style="padding: 6px 8px; border-left: 3px solid #dc2626; background: rgba(220,38,38,0.12); border-radius: 4px;"
+          >
+            <strong>{{ item.title }}</strong>
+            <span style="margin-left: 8px;">L{{ item.lineNumber }}:{{ item.startColumn + 1 }} · {{ item.description }}</span>
+          </div>
+        </div>
+      </template>
+    </CodeViewer>
   </div>
 </template>`
+
+export const reactDefectUsageSnippet = `// React 适配包目标 v1.1（已确认开发）：与 Vue 共享同一 Core boxData / auto 高度与 LineBoxRenderProps 契约
+import { useMemo } from 'react'
+import { CodeViewer, type LineBoxRenderProps, type RawCodeLine } from '@belos-street/code-viewer-react'
+import {
+  LineNumberPlugin, SyntaxHighlightPlugin,
+  ColumnHighlightPlugin, LineBgColorPlugin
+} from '@belos-street/code-viewer-react/plugin'
+import '@belos-street/code-viewer-react/style.css'
+import '@belos-street/code-viewer-react/plugin/style.css'
+
+interface DefectItem {
+  id: string
+  title: string
+  description: string
+  lineNumber: number
+  startColumn: number
+  endColumn: number
+}
+
+// 数组与 plugins 引用保持稳定（放组件外常量），避免每次渲染触发 setCode / setPlugins
+const plugins = [
+  LineNumberPlugin, SyntaxHighlightPlugin, ColumnHighlightPlugin, LineBgColorPlugin
+]
+const lines = ["const TOKEN = 'admin123'", 'console.log(TOKEN)']
+
+const isDefectList = (value: unknown): value is DefectItem[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'object' && item !== null && 'title' in item)
+
+export function DefectViewerDemo() {
+  const code = useMemo<RawCodeLine[]>(() => {
+    const target = "'admin123'"
+    const startColumn = lines[0].indexOf(target)
+    const endColumn = startColumn + target.length
+    const boxData: DefectItem[] = [{
+      id: 'token', title: '硬编码令牌', description: '改为从环境变量读取密钥',
+      lineNumber: 1, startColumn, endColumn
+    }]
+    return [
+      {
+        id: 'l1',
+        content: lines[0],
+        meta: {
+          boxData,
+          boxHeight: 'auto',
+          columnHighlights: [{ startColumn, endColumn, style: { backgroundColor: 'rgba(239,68,68,0.3)' } }]
+        }
+      },
+      { id: 'l2', content: lines[1] }
+    ]
+  }, [])
+
+  // 声明式 renderBox：直接写 JSX 元素，不写 React.createElement，也不用算像素高度
+  const renderBox = ({ meta }: LineBoxRenderProps) => {
+    if (!isDefectList(meta.boxData)) return null
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '6px 8px' }}>
+        {meta.boxData.map((item) => (
+          <div key={item.id} style={{ padding: '6px 8px', borderLeft: '3px solid #dc2626', background: 'rgba(220,38,38,0.12)', borderRadius: 4 }}>
+            <strong>{item.title}</strong>
+            <span style={{ marginLeft: 8 }}>{'L' + item.lineNumber + ':' + (item.startColumn + 1) + ' · ' + item.description}</span>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div style={{ height: 320 }}>
+      <CodeViewer
+        code={code}
+        plugins={plugins}
+        language="javascript"
+        theme="vscode-dark"
+        renderBox={renderBox}
+      />
+    </div>
+  )
+}`
 
 export const defectsScenario: CodeViewerScenario = {
   id: 'defects',
   title: '缺陷标注与自定义盒子',
-  summary: '目标文本动态定位列区间，标注随编辑移动；固定像素高详情卡片不再写死列号。',
+  summary: '目标文本动态定位列区间，声明式插槽渲染详情卡片，高度自动测量不写像素。',
   description:
-    '这里加载的是故意带缺陷的认证代码。试试「顶部插入注释行」「删除目标代码片段」或切换严重程度筛选：列区间由定位器实时计算，盒子使用 meta.boxHeight 像素高度，行号位数与字号变化都不会错位。',
+    '这里加载的是故意带缺陷的认证代码。试试「顶部插入注释行」「改掉硬编码令牌文本」或切换严重程度筛选：行数据只携带纯数据 meta.boxData，卡片用声明式插槽渲染，框架自动测量盒子高度并更新后续行位置，不写 h()、不算像素高度。',
   tags: ['缺陷标注', '可变行高', 'meta'],
   presetId: 'js-buggy-auth',
   language: 'javascript',

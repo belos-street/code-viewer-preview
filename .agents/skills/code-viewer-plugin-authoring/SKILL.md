@@ -37,11 +37,12 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
 - 插件自身若维护额外闭包缓存（自定义高亮引擎缓存等），需在 `uninstall` 中清理，且其 key 要包含影响输出的所有变量（语言、上下文/文档版本号）。
 - 不要在插件 `processedLines` 里注册持久 DOM 监听而不在 `uninstall` 清理；插件需要的动态交互优先走组件 `code-click` 事件或 `boxContent` 内组件自身事件。
 
-## 行下方盒子（boxContent / boxHeight）
+## 行下方盒子（优先声明式 boxData + 插槽 / renderBox，兼容 boxContent）
 
-- `meta.boxContent`：Core 只透传；Vue 传 VNode（`h(Component, props)` 或 `h('div', ...)`）。纯函数 fixtures（如 `src/fixtures/large-code.ts`、`annotations.ts`）不 import Vue，只产出纯 meta（`boxHeight` 等），VNode 组装放场景层（参考 `src/scenarios/items/large-file.ts` 的 `withLargeCodeBoxes` 与 `defects.ts` 的 `buildDefectCode`）。
-- `meta.boxHeight`：盒子**自身额外像素高度**（非负有限数生效，优先于 `boxHeightMultiplier`），行总高 = `defaultHeight + boxHeight`；`getBoxStyle` 给 `.line-box` 的高度正好是 `boxHeight`。
-- 固定像素盒子内的卡片组件（如 `defect-box.vue`）要把自身 padding、gap、item 高度之和精确等于 `boxHeight`（参考 `computeDefectGroupBoxHeight`），避免切换 `size` 时内容被裁切或留大白边。
+- **首选声明式（推荐缺陷标注 / SAST 卡片使用）**：`meta.boxData` 放**纯数据**（如 `ResolvedDefect[]`，不要放 VNode），`meta.boxHeight: 'auto'`（有 `boxData` 不写数字高度时默认就是自动）。Vue 用户在模板写 `<template #line-box="{ meta }">`、React 用户传 `renderBox={({ meta }) => ...}`，完全不写 `h()` / `createElement`，也不用算像素高度。参考 `src/scenarios/items/defects.ts` 的 `buildDefectCode`（已无任何 Vue / `h()` import，只产纯 meta）与 `defect-usage-guide.vue` 三段示例。
+- **自动高度原理**：适配层通过 `ResizeObserver` 测量 `.line-box` 自然高度并调 `engine.setMeasuredBoxHeight`（0.5px 死区去抖），Core 前缀和自动更新后续行 `top`；首帧未测前用 `meta.boxEstimatedHeight`（默认 `defaultHeight × 3`）估算。声明式卡片根元素样式用 `height: auto`（不要写死 `height: 100%`），条目用 `min-height` 而非死 `height`（参考 `src/components/defect-box.vue`），让内容换行或增减时真实撑开并被正确测到。
+- **显式优先级**：显式固定数字 `meta.boxHeight`（非负有限数）最高，优先于一切测量值；`meta.boxContent`（Vue VNode / React ReactNode）存在时优先于插槽 / `renderBox` 渲染。
+- **兼容命令式 `meta.boxContent`**：仍可用于压测等直接给节点的场景（如 `src/scenarios/items/large-file.ts` 的 `withLargeCodeBoxes`）。纯函数 fixtures（`src/fixtures/*`）永远不 import Vue 或 `.vue` 组件；`meta.boxHeight` 为数字时行总高 = `defaultHeight + boxHeight`，`boxHeightMultiplier` 向后兼容。
 
 ## 自定义分词与高亮引擎（含 WASM 接入）
 
@@ -58,5 +59,5 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
 
 写安全类展示插件时优先组合以下三件套，尽量不覆盖 `content`：
 - 证据定位：`line-content` 的 `columnHighlights`（source/sink/CVE 区间分色）+ 可选 `view-line-content` 的 `bgColor`（严重度行底色）。
-- 详情与动作：`meta.boxContent` 挂详情卡片组件（规则/CWE/CVSS/CVE 修复版本/修复建议 + 操作按钮），用 `meta.boxHeight` 固定像素高度；卡片按钮直接调工厂闭包传入的业务回调（如 `onApplyFix(findingId)`）。
+- 详情与动作：优先用声明式 `meta.boxData` 携带 finding 列表/详情纯数据 + 消费方 `#line-box` / `renderBox` 声明式卡片（规则/CWE/CVSS/CVE 修复版本/修复建议 + 操作按钮），`boxHeight: 'auto'` 自动测高；卡片按钮直接调工厂闭包传入的业务回调（如 `onApplyFix(findingId)`）。
 - 行内文本徽标：用独立 `line-content` 的 `Token[]`（注意这会替换整行内容，若保留高亮则拆 `Token[]` 时保留原 token 或改用 `boxContent`/CSS 角标）；标记文本类点击用 `code-click` 的 `matchedRange` + `meta` 回调，不要绑 `.column-highlight`（其 `pointer-events: none`）。

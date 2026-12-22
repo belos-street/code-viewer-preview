@@ -21,7 +21,7 @@ const severityLabels: Record<DefectSeverity, string> = {
 }
 
 const itemHeightStyle = (item: ResolvedDefect) => ({
-  height: `${item.boxHeight ?? DEFAULT_DEFECT_ITEM_HEIGHT}px`
+  minHeight: `${item.boxHeight ?? DEFAULT_DEFECT_ITEM_HEIGHT}px`
 })
 </script>
 
@@ -64,7 +64,7 @@ const itemHeightStyle = (item: ResolvedDefect) => ({
   --defect-quality-bg: rgba(100, 116, 139, 0.14);
 
   width: 100%;
-  height: 100%;
+  height: auto;
   box-sizing: border-box;
   padding: 4px 8px;
   display: flex;

@@ -5,6 +5,7 @@ import {
   CodeViewerTheme,
   computeOffsets,
   getScrollTopForLine,
+  type LineBoxRenderProps,
   type Plugin,
   type PluginContext,
   type ProcessedResult,
@@ -49,6 +50,7 @@ describe('CodeViewer (Vue adapter)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     if (originalClientHeight) {
       Object.defineProperty(Element.prototype, 'clientHeight', originalClientHeight)
     }
@@ -495,5 +497,149 @@ describe('CodeViewer (Vue adapter)', () => {
 
     expect(uninstallSpy).toHaveBeenCalledTimes(1)
     expect(errorSpy).not.toHaveBeenCalled()
+  })
+
+  it('#line-box 插槽直接消费纯数据 meta.boxData 渲染声明式卡片，boxData 引用替换自动刷新', async () => {
+    const makeLines = (firstTags: string[]): RawCodeLine[] => [
+      { id: 'l1', content: 'const a = 1', meta: { boxData: firstTags } },
+      { id: 'l2', content: 'const b = 2' },
+      { id: 'l3', content: 'const c = 3', meta: { boxData: ['SEC-3'] } }
+    ]
+
+    const wrapper = mount(CodeViewer, {
+      props: { code: makeLines(['SEC-1', 'SEC-2']) },
+      slots: {
+        'line-box': (props: LineBoxRenderProps) => {
+          const tags = Array.isArray(props.meta.boxData) ? (props.meta.boxData as string[]) : []
+          return h('div', { class: 'decl-card', 'data-owner-line': props.line.id }, tags.join(','))
+        }
+      }
+    })
+    await flushAsync()
+
+    expect(wrapper.findAll('.line-box')).toHaveLength(2)
+    expect(wrapper.findAll('.decl-card').map((el) => el.text())).toEqual(['SEC-1,SEC-2', 'SEC-3'])
+    expect(wrapper.findAll('.line-content').map((el) => el.text())).toEqual(['const a = 1', 'const b = 2', 'const c = 3'])
+    expect((wrapper.find('.view-scroll-placeholder').element as HTMLElement).style.height).toBe(`${3 * 21 + 2 * 63}px`)
+
+    await wrapper.setProps({ code: makeLines(['SEC-1-updated']) })
+    await flushAsync()
+    expect(wrapper.findAll('.decl-card').map((el) => el.text())).toEqual(['SEC-1-updated', 'SEC-3'])
+  })
+
+  it('自动盒子高度通过 ResizeObserver 实测写回 Engine，后续行 top 与占位高度精确跟随且无重叠', async () => {
+    type ObserverRecord = {
+      callback: ResizeObserverCallback
+      instance: FakeResizeObserver
+      observed: Set<Element>
+      disconnected: boolean
+    }
+    const observers: ObserverRecord[] = []
+
+    class FakeResizeObserver {
+      private record: ObserverRecord
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { callback, instance: this, observed: new Set(), disconnected: false }
+        observers.push(this.record)
+      }
+      observe(el: Element) {
+        this.record.observed.add(el)
+      }
+      unobserve(el: Element) {
+        this.record.observed.delete(el)
+      }
+      disconnect() {
+        this.record.observed.clear()
+        this.record.disconnected = true
+      }
+    }
+
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    let measuredBoxHeight = 140
+    const makeRect = (height: number): DOMRect => ({
+      x: 0, y: 0, width: 300, height, top: 0, right: 300, bottom: height, left: 0, toJSON: () => ({})
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return makeRect(this.classList.contains('line-box') ? measuredBoxHeight : 21)
+    })
+
+    const wrapper = mount(CodeViewer, {
+      props: {
+        code: [
+          { id: 'l1', content: 'line 1', meta: { boxData: [{ id: 'f1' }], boxHeight: 'auto' } },
+          { id: 'l2', content: 'line 2' },
+          { id: 'l3', content: 'line 3' }
+        ]
+      },
+      slots: {
+        'line-box': (props: LineBoxRenderProps) => h('div', { class: 'auto-card' }, props.line.content)
+      }
+    })
+    await flushAsync()
+
+    const placeholder = wrapper.find('.view-scroll-placeholder').element as HTMLElement
+    const line1El = wrapper.find('.view-line[data-line-id="l1"]').element as HTMLElement
+    const line2El = wrapper.find('.view-line[data-line-id="l2"]').element as HTMLElement
+    const line3El = wrapper.find('.view-line[data-line-id="l3"]').element as HTMLElement
+    const boxEl = wrapper.find('.line-box').element as HTMLElement
+
+    expect(wrapper.find('.auto-card').exists()).toBe(true)
+    expect(boxEl.style.height).toBe('auto')
+    expect(line1El.style.height).toBe(`${21 + 140}px`)
+    expect(line2El.style.top).toBe(`${21 + 140}px`)
+    expect(line3El.style.top).toBe(`${2 * 21 + 140}px`)
+    expect(placeholder.style.height).toBe(`${3 * 21 + 140}px`)
+
+    measuredBoxHeight = 196
+    const firstObserver = observers[0]
+    expect(firstObserver).toBeTruthy()
+    expect(firstObserver.observed.has(boxEl)).toBe(true)
+    const entries: ResizeObserverEntry[] = [
+      {
+        target: boxEl,
+        borderBoxSize: [],
+        contentBoxSize: [],
+        devicePixelContentBoxSize: [],
+        contentRect: makeRect(measuredBoxHeight)
+      }
+    ]
+    firstObserver.callback(entries, firstObserver.instance)
+    await flushAsync()
+
+    expect(line1El.style.height).toBe(`${21 + 196}px`)
+    expect(line2El.style.top).toBe(`${21 + 196}px`)
+    expect(line3El.style.top).toBe(`${2 * 21 + 196}px`)
+    expect(placeholder.style.height).toBe(`${3 * 21 + 196}px`)
+
+    wrapper.unmount()
+    expect(firstObserver.disconnected).toBe(true)
+  })
+
+  it('boxContent 优先于 #line-box 插槽，固定数字 boxHeight 保持像素高度样式', async () => {
+    const wrapper = mount(CodeViewer, {
+      props: {
+        code: [
+          { id: 'l1', content: 'line 1', meta: { boxContent: h('div', { class: 'vnode-only-box' }, 'V'), boxHeight: 60 } },
+          { id: 'l2', content: 'line 2', meta: { boxHeight: 44 } },
+          { id: 'l3', content: 'line 3', meta: { boxData: ['declared'] } }
+        ]
+      },
+      slots: {
+        'line-box': (props: LineBoxRenderProps) => h('div', { class: 'slot-card' }, props.line.content)
+      }
+    })
+    await flushAsync()
+
+    const boxes = wrapper.findAll('.line-box')
+    expect(boxes).toHaveLength(3)
+    expect(boxes[0].find('.vnode-only-box').exists()).toBe(true)
+    expect(boxes[0].find('.slot-card').exists()).toBe(false)
+    expect((boxes[0].element as HTMLElement).style.height).toBe('60px')
+
+    expect(boxes[1].find('.slot-card').exists()).toBe(true)
+    expect((boxes[1].element as HTMLElement).style.height).toBe('44px')
+
+    expect(boxes[2].find('.slot-card').exists()).toBe(true)
+    expect((boxes[2].element as HTMLElement).style.height).toBe('auto')
   })
 })
