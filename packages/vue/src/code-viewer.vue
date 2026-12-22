@@ -41,6 +41,7 @@ import type { LineMetaUpdate, SearchOptions, SearchResult } from '@belos-street/
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useItemSize, useVirtualScroll } from './hooks'
 import { renderLine } from './render-line'
+import { createCodeClickPayload } from './click-payload'
 
 const props = withDefaults(
   defineProps<{
@@ -172,42 +173,6 @@ const emit = defineEmits<{
   'code-click': [payload: CodeClickPayload]
 }>()
 
-const getClickColumn = (lineContentEl: HTMLElement, lineText: string, clientX: number, clientY: number): number => {
-  const doc = document as Document & {
-    caretRangeFromPoint?: (x: number, y: number) => Range | null
-    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
-  }
-
-  let container: Node | null = null
-  let offset = 0
-
-  const rangeFromPoint = doc.caretRangeFromPoint?.(clientX, clientY)
-  if (rangeFromPoint) {
-    container = rangeFromPoint.startContainer
-    offset = rangeFromPoint.startOffset
-  } else {
-    const position = doc.caretPositionFromPoint?.(clientX, clientY)
-    if (position) {
-      container = position.offsetNode
-      offset = position.offset
-    }
-  }
-
-  if (!container || (container !== lineContentEl && !lineContentEl.contains(container))) {
-    return lineText.length
-  }
-
-  try {
-    const range = document.createRange()
-    range.selectNodeContents(lineContentEl)
-    range.setEnd(container, offset)
-    const length = range.toString().length
-    return Math.max(0, Math.min(length, lineText.length))
-  } catch {
-    return lineText.length
-  }
-}
-
 const handleContentClick = (event: MouseEvent) => {
   const target = event.target as HTMLElement | null
   if (!target) return
@@ -220,25 +185,8 @@ const handleContentClick = (event: MouseEvent) => {
   const line = engine.getCodeLines().find((item) => item.id === lineId)
   if (!line) return
 
-  const column = getClickColumn(lineContentEl, line.content, event.clientX, event.clientY)
   const viewModel = engine.getLineViewModel(line.id)
-  const highlights = viewModel?.columnHighlights ?? line.meta?.columnHighlights
-  const matched = highlights?.find((item) => column >= item.startColumn && column < item.endColumn)
-
-  const payload: CodeClickPayload = {
-    lineId: line.id,
-    lineNumber: line.index,
-    column,
-    content: line.content,
-    position: { x: event.clientX, y: event.clientY }
-  }
-  if (matched) {
-    payload.matchedRange = { startColumn: matched.startColumn, endColumn: matched.endColumn }
-  }
-  if (line.meta) {
-    payload.meta = line.meta
-  }
-  emit('code-click', payload)
+  emit('code-click', createCodeClickPayload(line, viewModel, lineContentEl, event))
 }
 
 const asRenderable = (content: unknown) => content as object
