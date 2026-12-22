@@ -1,14 +1,15 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2 及 §10 契约补齐；待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐与 §11 AI 协作/代码质量优化；React 适配层（目标 v1.1）已确认要开发，后续待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
 
 ## 概述
 
 本仓库正在从 v0.1 单包 Vue 组件演进为「框架无关 Core + 薄框架适配层」的 Monorepo 组件库：
 
 - `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、搜索与两份 CSS。
-- `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `CodeViewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。`React` 适配层排入 v1.1，契约见 `upgrade_plan.md` §9。
+- `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
+- React 适配层（规划包目录 `packages/react`，包名 `@belos-street/code-viewer-react`）：**已确认要开发**（目标版本 v1.1，用户已明确立项；当前处于契约与技能准备阶段），契约见 `upgrade_plan.md` §9 与 `code-viewer-adapter-patterns`，声明式行盒子契约与 Vue `#line-box` 同源。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
 
 ## 环境自检与 Bootstrap（首次接手或环境异常时按序执行）
@@ -80,6 +81,8 @@ pnpm test:unit --run
 | `code-viewer-plan-workflow` | `.agents/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
 | `belos-street`（grimoire 外部技能） | `.agents/skills/belos-street/skill.md` | 个人编码习惯总纲索引：TS 严格度与 `as` 纪律、LLM 编码边界、8 维 review、10 维项目评测（必须先读下方覆盖规则） |
 | `vue`（grimoire 外部技能） | `.agents/skills/vue/skill.md` | Vue 3.5 `<script setup>` 宏、响应式与内置组件（Teleport / Transition 等）参考，仅用于 `packages/vue` 与 `src/` |
+| `react`（grimoire 外部技能） | `.agents/skills/react/skill.md` | React 19 Hooks（含 `useSyncExternalStore`）、组件模式与 ref / Portal 参考，用于 React 适配层开发与契约评审 |
+| `code-viewer-component-practices` | `.agents/skills/code-viewer-component-practices/SKILL.md` | 从 `vue-best-practices` / `react-best-practices` 精选的 16 篇 Vue + 22 篇 React 薄适配层避坑参考（按需查单篇，保留 MIT 许可） |
 
 `belos-street` 与 `vue` 由 `@belos-street/grimoire`（源码在 `../skill-kit`）以 copy 模式安装，安装清单位于 `.agents/skills/.grimoire.json`（随仓库入库，换机器后本地副本仍完整可用）。用 grimoire CLI 查看或同步时，把 `PYTHONPATH` 指向 `skill-kit` 仓库根目录后执行 `python3 -m grimoire status --to .agents/skills` / `sync --to .agents/skills`（不加 `--force`，保护本地修改）。项目自有的 5 个 `code-viewer-*` 不在 grimoire 清单内，`status` 显示为 `untracked` 属正常，`sync` 不会改动它们。
 
@@ -92,7 +95,7 @@ pnpm test:unit --run
 3. **目录分层（覆盖 `code-organization.md`；命名与 `naming-conventions.md` 一致采用 kebab-case）**：
    - 文件与目录命名直接遵循 `belos-street` 的 **kebab-case** 规范（全仓库源码、组件 `.vue`、目录统一 kebab-case，唯一例外见下方「编码与测试约定」）。
    - 分层结构遵循上方「架构铁律」（Core / Vue 分包、`samples` / `scenarios` / `fixtures` / `views`），不套用 `code-organization.md` 面向 `pages` / `router` / `stores(Pinia)` 的后台业务应用目录模板。
-4. **状态与路由边界（补充 `vue` 等 skill 示例）**：本仓库不使用 Pinia（Core 禁止任何框架依赖，Vue 包也不依赖 Pinia）和 Vue Router（站点视图由 URL query 自管理）。外部 skill 示例里出现的 `defineStore` / `createRouter` 不要落地进本项目；`vue` skill 只能用于 `packages/vue` 与 `src/` 的 SFC，**禁止**把 `ref` / `computed` / `watch` 引入 `packages/core/src`。
+4. **状态与路由边界（补充 `vue`、`react` 等 skill 示例）**：本仓库不使用 Pinia（Core 禁止任何框架依赖，Vue 包也不依赖 Pinia）和 Vue Router（站点视图由 URL query 自管理）。外部 skill 示例里出现的 `defineStore` / `createRouter` / `Redux` 不要落地进本项目；`vue` skill 与 `code-viewer-component-practices` 的 Vue 篇只用于 `packages/vue` 与 `src/`，`react` skill 与精选 React 篇只用于 React 适配层与 React 契约评审，**禁止**把 `ref` / `computed` / `watch` 或 React Hooks 引入 `packages/core/src`。`code-viewer-component-practices` 由项目自有维护，不在 grimoire 清单内。
 5. **Git 分支与推送（覆盖 `git-workflow.md`）**：只在当前本地分支（`main`）做本地原子提交，显式路径 `git add -A -- <明确文件>`，提交说明沿用 `<type>(<scope>): 中文描述`；**绝不**执行 `git push`、`git pull --rebase`、`git rebase` 或新建 `dev` / `feature/*` 分支。只吸收其「提交前 `git diff` 自查、精确暂存、密钥与 `.env` 不进库」原则。
 6. **错误处理、校验与依赖边界（覆盖 `error-handling.md`、`typescript-strictness.md` 的 zod 示例）**：
    - Core / Vue 是发布组件库，**禁止**为校验或日志引入 `zod`、logger 库等任何新增运行时依赖；边界校验用纯函数与类型谓词（`typeof` / `in` / `Array.isArray`）即可。
@@ -112,6 +115,8 @@ pnpm test:unit --run
 | 提交前跑门禁、验证构建产物、验证包导出与 README 契约、做 tgz 安装冒烟 | `code-viewer-release-gate` |
 | 开始 P 阶段（如 P3 / P4）、写阶段方案给用户确认、执行阶段并回填实测记录、分阶段提交 | `code-viewer-plan-workflow` |
 | 写/改 `.vue` SFC 宏、`defineModel`、响应式细节或 `Teleport` 等内置组件（仅在 `packages/vue` 与 `src/`） | `code-viewer-adapter-patterns` + `vue`（补充宏与 API 细节，服从 Core 纯净铁律） |
+| Vue `watch`/`computed` 性能与陷阱、浅快照、scoped CSS 插槽样式归属（`packages/vue` 与 `src/`） | `code-viewer-component-practices`（Vue 部分，按需读对应单篇） |
+| 开发/评审 React 适配层（`packages/react`）、`useSyncExternalStore` / Hooks 副作用清理 / ref 句柄 | `code-viewer-adapter-patterns`（React 契约）+ `react` + `code-viewer-component-practices`（React 部分） |
 | 做仓库级 10 维水平评测、按 8 维做提交前代码 review、审查 TS 类型收窄与 `as` 纪律、检查重构是否超范围 | `belos-street`（按 `skill.md` 表格只读对应单篇，并严格遵守上方覆盖规则） |
 
 ## 编码与测试约定

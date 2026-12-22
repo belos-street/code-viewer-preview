@@ -14,6 +14,13 @@
       "entryFile": "skill.md",
       "installedAt": "2026-12-22T18:14:15.011Z",
       "hash": "17b6f169c6ff7320b9300bee6db84b7d8dd0e3a86f8cd5dc7a62ce79e38c60b5"
+    },
+    "react": {
+      "source": "/Users/belos/code/personal/skill-kit/skills/react",
+      "mode": "copy",
+      "entryFile": "skill.md",
+      "installedAt": "2026-12-22T18:22:05.141Z",
+      "hash": "cf86f9ef3c4bbb05bb17bf70c4ca2b68e254a0ea150689f35a9e4394998d9b72"
     }
   }
 }
