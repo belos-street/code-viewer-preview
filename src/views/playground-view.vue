@@ -13,11 +13,11 @@ import {
   type SearchResult
 } from '@belos-street/code-viewer'
 import { ColumnHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-viewer/plugin'
-import CodeEditorPane from '../components/CodeEditorPane.vue'
-import ControlBar from '../components/ControlBar.vue'
-import SearchBar from '../components/SearchBar.vue'
-import DefectUsageGuide from '../components/DefectUsageGuide.vue'
-import CodeClickPopup from '../components/CodeClickPopup.vue'
+import CodeEditorPane from '../components/code-editor-pane.vue'
+import ControlBar from '../components/control-bar.vue'
+import SearchBar from '../components/search-bar.vue'
+import DefectUsageGuide from '../components/defect-usage-guide.vue'
+import CodeClickPopup from '../components/code-click-popup.vue'
 import { generateLargeCode } from '../fixtures/large-code'
 import {
   getPresetById,

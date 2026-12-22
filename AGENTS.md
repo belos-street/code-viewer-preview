@@ -89,9 +89,8 @@ pnpm test:unit --run
 
 1. **包管理器与运行时（覆盖 `belos-street` 的 `bun-project-conventions.md`）**：只用 Node（满足 `engines`）+ `pnpm 12.3.4`，命令写 `pnpm ...`；忽略文中的 `bun run`、`bun install`、Bun API 与「换用 Bun 工程」建议。
 2. **Lint 与格式化工具链（覆盖 `code-style.md`）**：沿用本仓库 ESLint 10 flat config + `@vue/eslint-config-prettier`（非写入验收命令为 `pnpm exec eslint .`）；不换装 `oxlint` / `oxfmt`，不按 80 列宽全仓重排格式。代码基础风格（单引号、无分号、无尾逗号、2 空格）与现有文件保持一致即可。
-3. **文件与目录命名（覆盖 `naming-conventions.md`、`code-organization.md`）**：
-   - `packages/core/src` 与 `packages/vue/src` 内文件与目录保持 kebab-case（`code-viewer.vue`、`render-line.ts`）。
-   - `src/` Playground 站点组件文件保持**既有 PascalCase**（如 `ScenarioCard.vue`、`CodeClickPopup.vue`、`ExamplesView.vue`），新写的站点组件沿用所在目录既有风格；**禁止**按 `belos-street` 的 `.vue` 一律 kebab-case 规则改名现有文件。
+3. **目录分层（覆盖 `code-organization.md`；命名与 `naming-conventions.md` 一致采用 kebab-case）**：
+   - 文件与目录命名直接遵循 `belos-street` 的 **kebab-case** 规范（全仓库源码、组件 `.vue`、目录统一 kebab-case，唯一例外见下方「编码与测试约定」）。
    - 分层结构遵循上方「架构铁律」（Core / Vue 分包、`samples` / `scenarios` / `fixtures` / `views`），不套用 `code-organization.md` 面向 `pages` / `router` / `stores(Pinia)` 的后台业务应用目录模板。
 4. **状态与路由边界（补充 `vue` 等 skill 示例）**：本仓库不使用 Pinia（Core 禁止任何框架依赖，Vue 包也不依赖 Pinia）和 Vue Router（站点视图由 URL query 自管理）。外部 skill 示例里出现的 `defineStore` / `createRouter` 不要落地进本项目；`vue` skill 只能用于 `packages/vue` 与 `src/` 的 SFC，**禁止**把 `ref` / `computed` / `watch` 引入 `packages/core/src`。
 5. **Git 分支与推送（覆盖 `git-workflow.md`）**：只在当前本地分支（`main`）做本地原子提交，显式路径 `git add -A -- <明确文件>`，提交说明沿用 `<type>(<scope>): 中文描述`；**绝不**执行 `git push`、`git pull --rebase`、`git rebase` 或新建 `dev` / `feature/*` 分支。只吸收其「提交前 `git diff` 自查、精确暂存、密钥与 `.env` 不进库」原则。
@@ -118,6 +117,7 @@ pnpm test:unit --run
 ## 编码与测试约定
 
 - **语言与风格**：代码注释、提交说明、面向用户文档用中文（标识符与 API 名保持英文）；UI 文案与文档不使用 emoji（除非用户明确要求）。代码风格遵循 ESLint 9/10 flat config（无需手动跑 Prettier 覆盖风格，运行 `pnpm lint` 即可）。
+- **文件与目录命名（统一 kebab-case）**：源码文件、`.vue` 组件文件、测试文件与目录一律使用 kebab-case（如 `src/components/scenario-card.vue`、`src/views/playground-view.vue`、`line-processor.ts`）。代码内 import 变量与模板组件标签仍用 PascalCase（`import ScenarioCard from './scenario-card.vue'` + `<ScenarioCard />`），与 belos-street 示例一致。标准例外：元文件（`README.md`、`AGENTS.md`、`LICENSE`）、skill 规范入口 `SKILL.md`（grimoire 外部技能的 `skill.md` 保持原样）、以及 `src/samples/**` 真实源码样例（遵循各自语言生态命名，如 Java public class 必须同名 `JobQueue.java`）。
 - **可读性优先于技巧**：使用显式命名的中间变量，不写多层嵌套三元、复杂链式调用或一行塞多个副作用的表达式；模板 `:prop` 不写多层条件三元（拆成 computed 或独立子组件）。最小实现，不提前造假想需求的抽象层与配置项。
 - **类型与 `as` 纪律**：TS strict；`as` 只用于 DOM 事件目标、浏览器新 API 兼容或明确的边界收窄；优先 `type` 收窄函数、`Partial` / `Record` 与泛型约束。避免用 `any` 绕过公共类型设计（`PluginMeta` 等显式声明 `[key: string]: any` 的扩展点除外）。
 - **不过度防御**：内部契约保证的数据不做层层兜底；只在系统边界（用户输入、正则构造、文件上传、WASM 外部输入）做必要校验。异步插件处理必须考虑代次失效与 `destroy` 后不再写入。

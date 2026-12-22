@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { CodeViewer, CodeViewerTheme, searchCodeLines, type SearchOptions, type SearchResult } from '@belos-street/code-viewer'
-import ScenarioCard from '../../components/ScenarioCard.vue'
-import SearchBar from '../../components/SearchBar.vue'
+import ScenarioCard from '../../components/scenario-card.vue'
+import SearchBar from '../../components/search-bar.vue'
 import { getPresetById, mapThemeForDarkMode } from '../../scenarios/registry'
 import { applySearchHighlights, searchScenario, splitMatchSegments } from '../../scenarios/items/search'
 import type { CodePreset } from '../../scenarios/types'

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import PlaygroundView from './views/PlaygroundView.vue'
-import ExamplesView from './views/ExamplesView.vue'
-import DocsView from './views/DocsView.vue'
-import ApiView from './views/ApiView.vue'
+import PlaygroundView from './views/playground-view.vue'
+import ExamplesView from './views/examples-view.vue'
+import DocsView from './views/docs-view.vue'
+import ApiView from './views/api-view.vue'
 import { createSiteI18n, provideSiteI18n, type SiteLocale } from './i18n'
 import { parseSiteQuery, serializeSiteQuery } from './scenarios/registry'
 import type { SiteUrlState, SiteView } from './scenarios/types'

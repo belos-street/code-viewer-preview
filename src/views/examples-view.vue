@@ -2,11 +2,11 @@
 import { ref, type Component } from 'vue'
 import { scenarioTags, scenarios } from '../scenarios/registry'
 import { useSiteI18n } from '../i18n'
-import BasicsScenarioCard from './examples/BasicsScenarioCard.vue'
-import SearchScenarioCard from './examples/SearchScenarioCard.vue'
-import DefectsScenarioCard from './examples/DefectsScenarioCard.vue'
-import LargeFileScenarioCard from './examples/LargeFileScenarioCard.vue'
-import CustomPluginScenarioCard from './examples/CustomPluginScenarioCard.vue'
+import BasicsScenarioCard from './examples/basics-scenario-card.vue'
+import SearchScenarioCard from './examples/search-scenario-card.vue'
+import DefectsScenarioCard from './examples/defects-scenario-card.vue'
+import LargeFileScenarioCard from './examples/large-file-scenario-card.vue'
+import CustomPluginScenarioCard from './examples/custom-plugin-scenario-card.vue'
 
 defineProps<{
   siteDark: boolean

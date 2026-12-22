@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
-import ScenarioCard from '../../components/ScenarioCard.vue'
-import DefectUsageGuide from '../../components/DefectUsageGuide.vue'
+import ScenarioCard from '../../components/scenario-card.vue'
+import DefectUsageGuide from '../../components/defect-usage-guide.vue'
 import { getPresetById, mapThemeForDarkMode } from '../../scenarios/registry'
 import { buildDefectCode, defectsScenario } from '../../scenarios/items/defects'
 import type { DefectSeverity } from '../../scenarios/types'

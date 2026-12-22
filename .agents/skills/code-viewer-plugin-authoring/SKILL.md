@@ -41,7 +41,7 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
 
 - `meta.boxContent`：Core 只透传；Vue 传 VNode（`h(Component, props)` 或 `h('div', ...)`）。纯函数 fixtures（如 `src/fixtures/large-code.ts`、`annotations.ts`）不 import Vue，只产出纯 meta（`boxHeight` 等），VNode 组装放场景层（参考 `src/scenarios/items/large-file.ts` 的 `withLargeCodeBoxes` 与 `defects.ts` 的 `buildDefectCode`）。
 - `meta.boxHeight`：盒子**自身额外像素高度**（非负有限数生效，优先于 `boxHeightMultiplier`），行总高 = `defaultHeight + boxHeight`；`getBoxStyle` 给 `.line-box` 的高度正好是 `boxHeight`。
-- 固定像素盒子内的卡片组件（如 `DefectBox.vue`）要把自身 padding、gap、item 高度之和精确等于 `boxHeight`（参考 `computeDefectGroupBoxHeight`），避免切换 `size` 时内容被裁切或留大白边。
+- 固定像素盒子内的卡片组件（如 `defect-box.vue`）要把自身 padding、gap、item 高度之和精确等于 `boxHeight`（参考 `computeDefectGroupBoxHeight`），避免切换 `size` 时内容被裁切或留大白边。
 
 ## 自定义分词与高亮引擎（含 WASM 接入）
 

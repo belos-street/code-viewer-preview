@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { CodeViewer, CodeViewerTheme } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
-import ScenarioCard from '../../components/ScenarioCard.vue'
+import ScenarioCard from '../../components/scenario-card.vue'
 import { getPresetById, mapThemeForDarkMode } from '../../scenarios/registry'
 import {
   TODO_PLUGIN_NAME,

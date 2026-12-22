@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CodeViewer, CodeViewerTheme, type RawCodeLine } from '@belos-street/code-viewer'
-import ScenarioCard from '../../components/ScenarioCard.vue'
+import ScenarioCard from '../../components/scenario-card.vue'
 import { mapThemeForDarkMode } from '../../scenarios/registry'
 import { largeFileScenario, withLargeCodeBoxes } from '../../scenarios/items/large-file'
 import { generateLargeCode } from '../../fixtures/large-code'

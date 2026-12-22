@@ -2,7 +2,7 @@ import { h } from 'vue'
 import { CodeViewerTheme, type CodeLine, type PluginMeta } from '@belos-street/code-viewer-core'
 import { ColumnHighlightPlugin, LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import { computeDefectGroupBoxHeight, resolveAnnotations, type LineMetaEntry } from '../../fixtures/annotations'
-import DefectBox from '../../components/DefectBox.vue'
+import DefectBox from '../../components/defect-box.vue'
 import type { CodeViewerScenario, DefectSeverity, DefectSpec, ResolvedDefect } from '../types'
 
 export const defectSpecs: DefectSpec[] = [
@@ -200,7 +200,7 @@ import {
 } from '@belos-street/code-viewer/plugin'
 import '@belos-street/code-viewer/style.css'
 import '@belos-street/code-viewer/plugin/style.css'
-import DefectBox from './components/DefectBox.vue'
+import DefectBox from './components/defect-box.vue'
 
 // 你的业务标注数据（target 定位子串，occurrence 第几次出现）
 const specs = [
