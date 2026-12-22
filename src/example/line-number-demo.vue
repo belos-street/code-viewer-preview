@@ -1,9 +1,9 @@
 <!-- 行号插件示例 -->
 
 <script setup lang="ts">
-import { CodeViewer } from 'lib/core'
-import { LineNumberPlugin } from 'lib/plugin'
-import type { RawCodeLine } from 'lib/core/types'
+import { CodeViewer } from '@belos-street/code-viewer'
+import { LineNumberPlugin } from '@belos-street/code-viewer/plugin'
+import type { RawCodeLine } from '@belos-street/code-viewer'
 import lineNumberCodeRaw from '../code-examples/line-number-code.txt?raw'
 
 const codeLines: RawCodeLine[] = lineNumberCodeRaw.split('\n').map((line, index) => ({

@@ -10,9 +10,9 @@
           class="view-line"
           :style="getLineStyle(line, line.index - 1)"
         >
-          <component :is="line.vNode" />
+          <component :is="getLineVNode(line)" />
           <div v-if="line.meta?.boxContent" class="line-box" :style="getBoxStyle(line)">
-            <component :is="line.meta.boxContent" />
+            <component :is="asRenderable(line.meta.boxContent)" />
           </div>
         </div>
       </div>
@@ -21,17 +21,11 @@
 </template>
 
 <script setup lang="ts">
-import type { CodeLine, RawCodeLine, Plugin, LanguageProps } from './types'
-import { CodeViewerTheme } from './types'
-import { h, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { CodeLine, LanguageProps, Plugin, RawCodeLine } from '@belos-street/code-viewer-core'
+import { CodeViewerTheme, PluginManager, createEventBus, searchCodeLines, type SearchOptions, type SearchResult } from '@belos-street/code-viewer-core'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useItemSize, useVirtualScroll, type CodeItemSize } from './hooks'
-import mitt from 'mitt'
-import { PluginManager } from './plugin'
-import '../styles/index.css'
-import type { EventPayloads } from './event-bus'
-import { useProcessedLines } from './plugin/use-process-lines'
-import { searchCodeLines, type SearchOptions, type SearchResult } from './search-code'
-import { debounce } from '../utils/debounce'
+import { createLineProcessor } from './line-processor'
 
 const props = withDefaults(
   defineProps<{
@@ -49,76 +43,66 @@ const props = withDefaults(
   }
 )
 
-// 代码行数据，并进行初始化
 const codeLines = ref<CodeLine[]>(
   props.code.map((line, index) => ({
     ...line,
-    index: index + 1,
-    vNode: h('div', { class: 'view-line-content' }, [h('div', { class: 'line-content' }, line.content)])
+    index: index + 1
   }))
 )
 
-/** 代码尺寸 */
 const { lineHeight, lineFontSize } = useItemSize(props.size)
 
-/** 计算代码行高度（包含盒子高度） */
 const getCodeLineHeight = (line: CodeLine, defaultHeight: number) => {
   const multiplier = line.meta?.boxHeightMultiplier ?? 0
   return defaultHeight * (1 + multiplier)
 }
 
-/** 虚拟滚动 */
 const codeViewerContentRef = ref<HTMLElement | null>(null)
 const { visibleLines, totalHeight, scrollToLine, getLineStyle, getBoxStyle } = useVirtualScroll<CodeLine>({
   containerRef: codeViewerContentRef,
   itemHeight: lineHeight.value,
   items: codeLines.value,
-  onScroll: debounce(() => {
-    updateProcessedLines()
-  }, 100),
-  getItemHeight: getCodeLineHeight // 传入自定义高度计算函数
+  onScroll: () => {
+    void updateProcessedLines()
+  },
+  getItemHeight: getCodeLineHeight
 })
 
-/** 事件总线 */
-const eventBus = mitt<EventPayloads>()
-
-/**
- * 插件管理器
- * pluginManager - 插件管理器实例
- * registerPlugin - 注册插件
- * useProcessedLines - 代码行处理器
- */
+const eventBus = createEventBus()
 const pluginManager = new PluginManager({
+  codeLines: () => codeLines.value,
+  visibleLines: () => visibleLines.value,
+  language: () => props.language,
+  theme: () => props.theme,
+  size: () => props.size,
+  eventBus
+})
+
+const { getLineVNode, updateProcessedLines, updateLinesMeta, destroyProcessedLines } = createLineProcessor({
   codeLines,
-  visibleLines: visibleLines,
-  eventBus,
-  language: props.language
-})
-props.plugins.map(async (plugin) => await pluginManager.registerPlugin(plugin))
-const { updateProcessedLines, updateLinesMeta, destroyProcessedLines } = useProcessedLines(pluginManager)
-onMounted(() => {
-  updateProcessedLines()
+  visibleLines,
+  pluginManager
 })
 
-// 清理
+const asRenderable = (content: unknown) => content as object
+
+onMounted(async () => {
+  for (const plugin of props.plugins) {
+    await pluginManager.registerPlugin(plugin)
+  }
+  await updateProcessedLines()
+})
+
 onBeforeUnmount(async () => {
-  await pluginManager.destroy()
   destroyProcessedLines()
+  await pluginManager.destroy()
 })
 
-/**
- * 搜索代码行
- * @param options 搜索选项
- * @returns 搜索结果
- */
-const search = (options: SearchOptions): SearchResult[] => {
-  return searchCodeLines(codeLines.value, options)
-}
+const search = (options: SearchOptions): SearchResult[] => searchCodeLines(codeLines.value, options)
 
-/** 暴露给外部的API */
 defineExpose({
   scrollToLine,
-  search, // 关键字搜索功能
+  search,
   updateLinesMeta
 })
 </script>

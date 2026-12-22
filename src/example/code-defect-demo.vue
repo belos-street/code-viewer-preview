@@ -1,8 +1,8 @@
 <!-- 代码缺陷检测示例 -->
 
 <script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'lib/index'
-import { ColumnHighlightPlugin, LineNumberPlugin, SyntaxHighlightPlugin, LineBgColorPlugin } from 'lib/plugin'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
+import { ColumnHighlightPlugin, LineNumberPlugin, SyntaxHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-viewer/plugin'
 import { h } from 'vue'
 
 // 创建示例代码行 - 包含常见的代码缺陷

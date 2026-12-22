@@ -1,7 +1,7 @@
 <!-- 简单代码示例 -->
 
 <script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'lib/index'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
 import simpleCodeRaw from '../code-examples/simple-code.txt?raw'
 
 const codeLines: RawCodeLine[] = simpleCodeRaw.split('\n').map((line, index) => ({

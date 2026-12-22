@@ -1,7 +1,7 @@
 <!-- 虚拟滚动示例 -->
 
 <script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'lib/index'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
 
 // 生成大量代码行以测试虚拟滚动
 const generateLargeCode = (count: number): RawCodeLine[] => {

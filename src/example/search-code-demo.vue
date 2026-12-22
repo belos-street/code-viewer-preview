@@ -2,10 +2,10 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { CodeViewer } from 'lib/core'
-import { SyntaxHighlightPlugin, LineNumberPlugin, ColumnHighlightPlugin } from 'lib/plugin'
-import type { RawCodeLine } from 'lib/core/types'
-import type { SearchOptions, SearchResult } from 'lib/core/search-code'
+import { CodeViewer } from '@belos-street/code-viewer'
+import { SyntaxHighlightPlugin, LineNumberPlugin, ColumnHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import type { RawCodeLine } from '@belos-street/code-viewer'
+import type { SearchOptions, SearchResult } from '@belos-street/code-viewer'
 import syntaxHighlightCodeRaw from '../code-examples/syntax-highlight-code.txt?raw'
 
 // 将代码内容转换为行数组

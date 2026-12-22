@@ -1,7 +1,8 @@
 <!-- 行背景色插件示例 -->
 
 <script setup lang="ts">
-import { CodeViewer, LineBgColorPlugin, type RawCodeLine } from 'lib/index'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
+import { LineBgColorPlugin } from '@belos-street/code-viewer/plugin'
 
 const codeLines: RawCodeLine[] = [
   { id: '1', content: 'This line has no specific style.' },

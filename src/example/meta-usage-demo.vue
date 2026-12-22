@@ -17,8 +17,8 @@
 </template>
 
 <script setup lang="ts">
-import { CodeViewer } from '../../lib'
-import { ColumnHighlightPlugin, LineNumberPlugin, SyntaxHighlightPlugin, LineBgColorPlugin } from '../../lib/plugin'
+import { CodeViewer } from '@belos-street/code-viewer'
+import { ColumnHighlightPlugin, LineNumberPlugin, SyntaxHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-viewer/plugin'
 import { ref } from 'vue'
 
 // 创建示例代码行

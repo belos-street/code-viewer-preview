@@ -2,8 +2,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { CodeViewer } from 'lib/core'
-import type { RawCodeLine } from 'lib/core/types'
+import { CodeViewer } from '@belos-street/code-viewer'
+import type { RawCodeLine } from '@belos-street/code-viewer'
 
 // 生成测试代码行
 const generateCodeLines = (count: number): RawCodeLine[] => {

@@ -1,8 +1,8 @@
 <!-- 可变高度盒子示例 -->
 
 <script setup lang="ts">
-import { CodeViewer, type RawCodeLine } from 'lib/index'
-import { LineNumberPlugin } from 'lib/plugin'
+import { CodeViewer, type RawCodeLine } from '@belos-street/code-viewer'
+import { LineNumberPlugin } from '@belos-street/code-viewer/plugin'
 import { h } from 'vue'
 
 // 生成带有可变高度盒子的代码行

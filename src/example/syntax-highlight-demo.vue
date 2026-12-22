@@ -1,9 +1,9 @@
 <!-- 语法高亮插件示例 -->
 
 <script setup lang="ts">
-import { CodeViewer } from 'lib/core'
-import { SyntaxHighlightPlugin } from 'lib/plugin'
-import type { RawCodeLine } from 'lib/core/types'
+import { CodeViewer } from '@belos-street/code-viewer'
+import { SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import type { RawCodeLine } from '@belos-street/code-viewer'
 import syntaxHighlightCodeRaw from '../code-examples/syntax-highlight-code.txt?raw'
 import typescriptHighlightCodeRaw from '../code-examples/typescript-highlight-code.txt?raw'
 import pythonHighlightCodeRaw from '../code-examples/python-highlight-code.txt?raw'
