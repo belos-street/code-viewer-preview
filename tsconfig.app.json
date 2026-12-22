@@ -9,8 +9,12 @@
       "@/*": ["./src/*"],
       "@belos-street/code-viewer": ["./packages/vue/src/index.ts"],
       "@belos-street/code-viewer/plugin": ["./packages/vue/src/plugin.ts"],
+      "@belos-street/code-viewer/plugins": ["./packages/vue/src/plugins.ts"],
+      "@belos-street/code-viewer/tokenizer": ["./packages/vue/src/tokenizer.ts"],
       "@belos-street/code-viewer-core": ["./packages/core/src/index.ts"],
-      "@belos-street/code-viewer-core/plugin": ["./packages/core/src/plugin.ts"]
+      "@belos-street/code-viewer-core/plugin": ["./packages/core/src/plugin.ts"],
+      "@belos-street/code-viewer-core/plugins": ["./packages/core/src/plugins-entry.ts"],
+      "@belos-street/code-viewer-core/tokenizer": ["./packages/core/src/tokenizer-entry.ts"]
     }
   }
 }

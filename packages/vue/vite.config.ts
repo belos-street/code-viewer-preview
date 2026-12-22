@@ -29,7 +29,9 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(packageRoot, 'src/index.ts'),
-        plugin: resolve(packageRoot, 'src/plugin.ts')
+        plugin: resolve(packageRoot, 'src/plugin.ts'),
+        plugins: resolve(packageRoot, 'src/plugins.ts'),
+        tokenizer: resolve(packageRoot, 'src/tokenizer.ts')
       },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`

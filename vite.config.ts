@@ -16,12 +16,28 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./packages/vue/src/plugin.ts', import.meta.url))
       },
       {
+        find: /^@belos-street\/code-viewer\/plugins$/,
+        replacement: fileURLToPath(new URL('./packages/vue/src/plugins.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer\/tokenizer$/,
+        replacement: fileURLToPath(new URL('./packages/vue/src/tokenizer.ts', import.meta.url))
+      },
+      {
         find: /^@belos-street\/code-viewer$/,
         replacement: fileURLToPath(new URL('./packages/vue/src/index.ts', import.meta.url))
       },
       {
         find: /^@belos-street\/code-viewer-core\/plugin$/,
         replacement: fileURLToPath(new URL('./packages/core/src/plugin.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-core\/plugins$/,
+        replacement: fileURLToPath(new URL('./packages/core/src/plugins-entry.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-core\/tokenizer$/,
+        replacement: fileURLToPath(new URL('./packages/core/src/tokenizer-entry.ts', import.meta.url))
       },
       {
         find: /^@belos-street\/code-viewer-core$/,

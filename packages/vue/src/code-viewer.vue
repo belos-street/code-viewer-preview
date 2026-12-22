@@ -2,7 +2,7 @@
   <div class="code-viewer" :style="{ fontSize: `${lineFontSize}px` }" :data-theme="theme">
     <div ref="codeViewerContentRef" class="code-viewer-content">
       <div class="view-scroll-placeholder" :style="{ height: `${totalHeight}px` }" />
-      <div class="view-lines">
+      <div class="view-lines" @click="handleContentClick">
         <div
           v-for="line in visibleLines"
           :key="line.id"
@@ -21,7 +21,16 @@
 </template>
 
 <script setup lang="ts">
-import type { CodeLine, CodeItemSize, LanguageProps, LineViewModel, Plugin, RawCodeLine } from '@belos-street/code-viewer-core'
+import type {
+  CodeClickPayload,
+  CodeItemSize,
+  CodeLine,
+  CodeViewerThemeValue,
+  LanguageProps,
+  LineViewModel,
+  Plugin,
+  RawCodeLine
+} from '@belos-street/code-viewer-core'
 import {
   CodeViewerTheme,
   EventName,
@@ -39,7 +48,7 @@ const props = withDefaults(
     plugins?: Plugin[]
     size?: CodeItemSize
     language?: LanguageProps
-    theme?: CodeViewerTheme
+    theme?: CodeViewerThemeValue
   }>(),
   {
     code: () => [],
@@ -157,6 +166,79 @@ const getRenderedLine = (line: CodeLine) => {
   void engineVersion.value
   const viewModel: LineViewModel = engine.getLineViewModel(line.id) ?? createBaseLineViewModel(line)
   return renderLine(viewModel)
+}
+
+const emit = defineEmits<{
+  'code-click': [payload: CodeClickPayload]
+}>()
+
+const getClickColumn = (lineContentEl: HTMLElement, lineText: string, clientX: number, clientY: number): number => {
+  const doc = document as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+  }
+
+  let container: Node | null = null
+  let offset = 0
+
+  const rangeFromPoint = doc.caretRangeFromPoint?.(clientX, clientY)
+  if (rangeFromPoint) {
+    container = rangeFromPoint.startContainer
+    offset = rangeFromPoint.startOffset
+  } else {
+    const position = doc.caretPositionFromPoint?.(clientX, clientY)
+    if (position) {
+      container = position.offsetNode
+      offset = position.offset
+    }
+  }
+
+  if (!container || (container !== lineContentEl && !lineContentEl.contains(container))) {
+    return lineText.length
+  }
+
+  try {
+    const range = document.createRange()
+    range.selectNodeContents(lineContentEl)
+    range.setEnd(container, offset)
+    const length = range.toString().length
+    return Math.max(0, Math.min(length, lineText.length))
+  } catch {
+    return lineText.length
+  }
+}
+
+const handleContentClick = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  const lineContentEl = target.closest('.line-content') as HTMLElement | null
+  const lineEl = target.closest('.view-line') as HTMLElement | null
+  if (!lineContentEl || !lineEl) return
+
+  const lineId = lineEl.getAttribute('data-line-id')
+  if (!lineId) return
+  const line = engine.getCodeLines().find((item) => item.id === lineId)
+  if (!line) return
+
+  const column = getClickColumn(lineContentEl, line.content, event.clientX, event.clientY)
+  const viewModel = engine.getLineViewModel(line.id)
+  const highlights = viewModel?.columnHighlights ?? line.meta?.columnHighlights
+  const matched = highlights?.find((item) => column >= item.startColumn && column < item.endColumn)
+
+  const payload: CodeClickPayload = {
+    lineId: line.id,
+    lineNumber: line.index,
+    column,
+    content: line.content,
+    position: { x: event.clientX, y: event.clientY }
+  }
+  if (matched) {
+    payload.matchedRange = { startColumn: matched.startColumn, endColumn: matched.endColumn }
+  }
+  if (line.meta) {
+    payload.meta = line.meta
+  }
+  emit('code-click', payload)
 }
 
 const asRenderable = (content: unknown) => content as object

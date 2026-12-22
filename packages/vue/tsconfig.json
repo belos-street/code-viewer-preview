@@ -6,7 +6,9 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vue.tsbuildinfo",
     "paths": {
       "@belos-street/code-viewer-core": ["../core/src/index.ts"],
-      "@belos-street/code-viewer-core/plugin": ["../core/src/plugin.ts"]
+      "@belos-street/code-viewer-core/plugin": ["../core/src/plugin.ts"],
+      "@belos-street/code-viewer-core/plugins": ["../core/src/plugins-entry.ts"],
+      "@belos-street/code-viewer-core/tokenizer": ["../core/src/tokenizer-entry.ts"]
     }
   },
   "include": ["../../env.d.ts", "src/**/*.ts", "src/**/*.vue"],

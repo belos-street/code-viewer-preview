@@ -1,10 +1,20 @@
 import { h, type VNode } from 'vue'
 import type { ColumnHighlight, LineViewModel, Token } from '@belos-street/code-viewer-core'
 
+const toKebabCase = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
+
 const renderTokens = (tokens: Token[]): VNode[] =>
-  tokens.map((token, index) =>
-    h('span', token.className ? { key: `token-${index}`, class: token.className } : { key: `token-${index}` }, token.text)
-  )
+  tokens.map((token, index) => {
+    const props: Record<string, unknown> = { key: `token-${index}` }
+    if (token.className) props.class = token.className
+    if (token.style) props.style = token.style
+    if (token.data) {
+      for (const [dataKey, value] of Object.entries(token.data)) {
+        props[`data-${toKebabCase(dataKey)}`] = value
+      }
+    }
+    return h('span', props, token.text)
+  })
 
 const renderContent = (content: string | Token[]): Array<string | VNode> => {
   return Array.isArray(content) ? renderTokens(content) : [content]

@@ -10,7 +10,7 @@ import {
   type ProcessedResult,
   type RawCodeLine
 } from '@belos-street/code-viewer-core'
-import { LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import { ColumnHighlightPlugin, LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import CodeViewer from '../code-viewer.vue'
 
 const makeCode = (count: number, prefix = 'const value'): RawCodeLine[] =>
@@ -361,6 +361,119 @@ describe('CodeViewer (Vue adapter)', () => {
     const firstIndex = Number(scrolledRendered[0].attributes('data-line-id')?.slice(1))
     expect(firstIndex).toBeGreaterThan(950)
     expect(firstIndex).toBeLessThan(1001)
+  })
+
+  it('theme 传入自定义字符串时原样设置到根元素 data-theme', async () => {
+    const wrapper = mount(CodeViewer, {
+      props: { code: makeCode(2), theme: 'my-custom-skin' }
+    })
+    await flushAsync()
+    expect(wrapper.attributes('data-theme')).toBe('my-custom-skin')
+
+    await wrapper.setProps({ theme: CodeViewerTheme.DraculaDark })
+    await flushAsync()
+    expect(wrapper.attributes('data-theme')).toBe('dracula-dark')
+  })
+
+  it('插件返回带 style 与 data 字段的 Token 时透传到真实 DOM span 属性', async () => {
+    const tokenPlugin: Plugin = {
+      name: 'rich-token',
+      install: () => {},
+      uninstall: () => {},
+      processedLines: () => ({
+        l1: [
+          {
+            container: 'line-content',
+            pluginName: 'rich-token',
+            content: [
+              {
+                text: 'keywordWord',
+                className: 'token custom',
+                style: { color: 'rgb(255, 0, 170)' },
+                data: { kind: 'keyword', findingId: 'f-1' }
+              }
+            ]
+          }
+        ]
+      })
+    }
+    const wrapper = mount(CodeViewer, {
+      props: { code: [{ id: 'l1', content: 'keywordWord' }], plugins: [tokenPlugin] }
+    })
+    await flushAsync()
+
+    const span = wrapper.find('.line-content span[data-kind="keyword"]')
+    expect(span.exists()).toBe(true)
+    expect(span.attributes('data-finding-id')).toBe('f-1')
+    expect(span.classes()).toContain('token')
+    expect((span.element as HTMLElement).style.color).toBe('rgb(255, 0, 170)')
+    expect(span.text()).toBe('keywordWord')
+  })
+
+  it('点击代码文本触发 code-click 并携带精确行列号、命中区间、坐标与 meta；点行号不触发', async () => {
+    const code = [
+      {
+        id: 'l1',
+        content: 'const hello = world',
+        meta: {
+          findingId: 'SEC-42',
+          columnHighlights: [{ startColumn: 6, endColumn: 11, style: { backgroundColor: '#ff0' } }]
+        }
+      }
+    ]
+    const wrapper = mount(CodeViewer, {
+      props: { code, plugins: [LineNumberPlugin, ColumnHighlightPlugin] }
+    })
+    await flushAsync()
+
+    const lineContentEl = wrapper.find('.line-content').element as HTMLElement
+    const textNode = Array.from(lineContentEl.childNodes).find((node) => node.nodeType === Node.TEXT_NODE) as Text
+    expect(textNode).toBeTruthy()
+
+    const originalCaret = (document as Document & { caretRangeFromPoint?: unknown }).caretRangeFromPoint
+    Object.defineProperty(document, 'caretRangeFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) => {
+        void x
+        void y
+        return { startContainer: textNode, startOffset: 8, endContainer: textNode, endOffset: 8 }
+      }
+    })
+
+    try {
+      lineContentEl.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 123, clientY: 456 }))
+      await nextTick()
+
+      const emitted = wrapper.emitted('code-click')
+      expect(emitted).toHaveLength(1)
+      const payload = emitted![0][0] as {
+        lineId: string
+        lineNumber: number
+        column: number
+        content: string
+        matchedRange?: { startColumn: number; endColumn: number }
+        position: { x: number; y: number }
+        meta?: Record<string, unknown>
+      }
+      expect(payload.lineId).toBe('l1')
+      expect(payload.lineNumber).toBe(1)
+      expect(payload.column).toBe(8)
+      expect(payload.content).toBe('const hello = world')
+      expect(payload.matchedRange).toEqual({ startColumn: 6, endColumn: 11 })
+      expect(payload.position).toEqual({ x: 123, y: 456 })
+      expect(payload.meta?.findingId).toBe('SEC-42')
+
+      const lineNumberEl = wrapper.find('.line-number').element as HTMLElement
+      lineNumberEl.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      await nextTick()
+      expect(wrapper.emitted('code-click')).toHaveLength(1)
+    } finally {
+      if (originalCaret === undefined) {
+        delete (document as unknown as Record<string, unknown>).caretRangeFromPoint
+      } else {
+        Object.defineProperty(document, 'caretRangeFromPoint', { configurable: true, value: originalCaret })
+      }
+    }
   })
 
   it('卸载时调用已注册插件 uninstall 且不产生 console.error', async () => {
