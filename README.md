@@ -35,7 +35,7 @@ pnpm build            # 构建 Playground 站点到根 dist/
 pnpm sync:wasm        # 可选：从本地 ../coder-mate-core 编译 coder-mate.wasm 与匹配 wasm_exec.js 到 public/wasm/（产物不入库）
 ```
 
-`pnpm sync:wasm` 默认读取仓库同级的 `../coder-mate-core`（可用 `--core <路径>` 或环境变量 `CODER_MATE_CORE_DIR` 覆盖），需要本机 Go 工具链（`wasm_exec.js` 取自 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）。生成的 `public/wasm/*.wasm` 与 `public/wasm/wasm_exec.js` 已在 `.gitignore` 中忽略、不入库；`pnpm install`、CI 与 Pages 构建均不依赖该脚本，缺少 WASM 产物时 Playground 自动降级本地 JS 并展示降级原因。
+`pnpm sync:wasm` 默认读取仓库同级的 `../coder-mate-core`（可用 `--core <路径>` 或环境变量 `CODER_MATE_CORE_DIR` 覆盖），需要本机 Go 工具链（`wasm_exec.js` 取自 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）。生成的 `public/wasm/*.wasm` 与 `public/wasm/wasm_exec.js` 已在 `.gitignore` 中忽略、不入库；`pnpm install`、CI 与 Pages 构建均不依赖该脚本。**Playground 默认使用 coder-mate WASM 引擎**，WASM 产物缺失、加载失败或不支持当前语言时自动降级本地 JS 并展示降级原因，也可在控制栏切回本地 JS 对比耗时。
 
 ## 安装与样式引入
 
@@ -475,7 +475,7 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 
 ```bash
 pnpm sync:wasm   # 编译 coder-mate.wasm 与复制匹配 Go 工具链的 wasm_exec.js 到 public/wasm/（生成物不入库）
-pnpm dev         # 打开 Playground，在控制栏「高亮引擎」切到 coder-mate WASM 查看耗时对比与降级演示
+pnpm dev         # 打开 Playground，默认即 coder-mate WASM（可在控制栏切换本地 JS 对比耗时与降级演示）
 ```
 
 ```ts
@@ -505,7 +505,7 @@ const plugins = [LineNumberPlugin, wasmHighlightPlugin]
 - **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。
 - **语言支持**：coder-mate 支持 17 种语言（含 rust、css、json、markdown、bash 等），本地 JS 内置 7 种（javascript / typescript / python / java / go / c / cpp）。`language` 为 coder-mate 支持而本地未内置的语言时由 WASM 正常高亮（本地 JS 仅能回退 `generic`）；coder-mate 不支持或未指定语言时优先降级本地 JS / `generic`，状态栏给出降级原因。
 - **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
-- **Pages 线上说明**：当前 GitHub Pages 工作流不执行 `pnpm sync:wasm`，线上没有 `.wasm` / `wasm_exec.js`，因此线上 Playground 在切到 WASM 引擎时会自动降级本地 JS 并展示原因；本地 `pnpm sync:wasm` 后 `pnpm dev` / `pnpm preview` 即可验证真实 WASM 生效。
+- **Pages 线上说明**：当前 GitHub Pages 工作流不执行 `pnpm sync:wasm`，线上没有 `.wasm` / `wasm_exec.js`，而 Playground 默认启用 coder-mate WASM，因此线上会自动降级本地 JS 并在状态栏展示原因；本地 `pnpm sync:wasm` 后 `pnpm dev` / `pnpm preview` 即可验证真实 WASM 生效。
 
 ## `PluginMeta` 与搜索参考
 
@@ -606,7 +606,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 - 产物只取 `vite build` 的根 `dist/`，**不生成也不提交 `docs/`**（旧的 `scripts/build-docs.mjs` 与 `build:docs` 脚本已删除）。
 - 部署 `base` 由构建时的 `BASE_URL` 环境变量控制：默认 `/code-viewer-preview/`；绑定自定义域名需要在仓库根路径部署时，在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `PAGES_BASE_URL=/` 即可（无需改代码）。本地也可用 `BASE_URL=/ pnpm build` 验证根路径构建。
 - 工作流内 `configure-pages` 配置了 `enablement: true`；若组织策略限制 token 开启 Pages，可在首次推送后到仓库 **Settings → Pages → Build and deployment** 手动将 Source 选为 **GitHub Actions**，再重新运行 Pages 工作流。
-- Pages 工作流不执行 `pnpm sync:wasm`，线上默认不包含 WASM 文件，Playground 会自动降级本地 JS 高亮；若希望线上也运行真 WASM，可在 `pages.yml` 中 checkout `belos-street/coder-mate-core`、用 `actions/setup-go` 安装与 `wasm_exec.js` 匹配的 Go 并执行 `pnpm sync:wasm` 后再构建（需要显式调整远端工作流，默认未启用）。
+- Pages 工作流不执行 `pnpm sync:wasm`，线上默认不包含 WASM 文件，Playground 默认引擎会尝试 WASM 后自动降级本地 JS 高亮；若希望线上也运行真 WASM，可在 `pages.yml` 中 checkout `belos-street/coder-mate-core`、用 `actions/setup-go` 安装与 `wasm_exec.js` 匹配的 Go 并执行 `pnpm sync:wasm` 后再构建（需要显式调整远端工作流，默认未启用）。
 
 ## 浏览器支持与发布状态
 

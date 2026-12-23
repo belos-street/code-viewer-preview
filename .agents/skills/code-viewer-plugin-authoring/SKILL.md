@@ -60,6 +60,7 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
    - `mapCoderMateTokensToLineTokens` 会剔除行尾换行 token 并校验拼接结果与 `line.content` 完全一致，不一致时回退整行纯文本 token（防止列高亮 / 点击列错位）；`mapCoderMateScopeToClassName` 映射到内置 `.token.*` 类名并附 `data-scope`，切主题不重新分词。
    - 失败降级：加载失败 / 超时 / `{ error }` / 异常自动降级本地 `tokenizeLine`，`onStatusChange` 上报 `loading | wasm | local-js` 及 `reason` / `initDurationMs` / `tokenizeDurationMs`；不要把降级当异常抛给控制台。
    - 本地验证先 `pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被 gitignore 的 `public/wasm/coder-mate.wasm` 与匹配 `wasm_exec.js`（Go 1.24+ 在 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）；`.wasm` 不入库，CI / Pages 不跑该脚本，单测用 `loader` mock 覆盖路径。
+   - Playground 默认引擎即 coder-mate WASM（可切本地 JS 对比耗时），WASM 缺失或加载失败自动降级本地 JS 并在状态栏展示原因；URL query `engine=local|wasm` 控制默认选择。
 
 ## 面向 SAST / SCA 的典型插件组合模式
 
