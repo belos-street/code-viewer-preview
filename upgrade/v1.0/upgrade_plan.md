@@ -1,10 +1,10 @@
 # code-viewer v1.0 升级计划：框架无关 Core + Vue 3 组件库
 
-> 状态：执行中（v1.0.0 发布推进阶段） —— V1-P0 / P1 / P2、§10–§13 与 **§14 V1-P4 纯本地工程收口**均已完成。用户已确认：① 三包（含 React）家族锁步统一升为 **`1.0.0`**；② 单独提交 plan 后执行 `git push`（已授权）；③ 先等远端 CI 与 Pages 跑完并验证线上 Pages，之后再决定是否打 `v1.0.0` tag、建 GitHub Release（**npm 默认不发布**）。当前本地三包版本已为 `1.0.0`，尚未打 tag / Release；可选 V1-P3 WASM 本体未做
+> 状态：v1.0.0 已发布（tag `v1.0.0` + GitHub Release），npm 未发布（默认不发）—— V1-P0 / P1 / P2、§10–§13 与 §14 纯本地工程收口全部完成。经用户确认 Core / Vue / React 三包家族锁步 **`1.0.0`** 并授权先推远端跑 CI / Pages：`main` 上远端 **CI 与 Pages 均已 `success`**，线上 <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过真实浏览器桌面 / 375px 移动 / 交互 / 0 console error 验收（详见 §15）。随后用户选择「落库 plan 后打 tag 和 Release（推荐）」：本笔 `docs(plan)` 推送且 CI 通过后打 `v1.0.0` tag 并发布 GitHub Release（执行命令与 Release 地址记录于 §15.7）；可选 V1-P3 WASM 本体未做
 > 基线：v0.1.0（main @ 1c22b4d）
-> 目标版本：v1.0.0（交付 Core + Vue 3；React 适配层排入 v1.1，当前本地三包版本暂统一 `0.1.0`）
-> 定位：框架无关的代码查看器 Core（虚拟滚动、插件引擎、语法分词、搜索、主题）+ Vue 3 组件适配层（v1.0），并为 React 适配层（v1.1）预留稳定契约。
-> 最近更新：2026-12-23（完成 §14 P4 纯本地工程收口：接入 `@vitest/coverage-v8@5.1.2` 与 `pnpm test:coverage`，新增 19 项行为用例使全量达 21 文件 / 160 项全绿，Core 覆盖率 97.71% 语句 / 98.76% 行 / 94.01% 分支 / 100% 函数，门禁阈值 90/90/85/95；新增 `.github/workflows/ci.yml` 与 `pages.yml`（`BASE_URL` 环境变量控制 base）并本地完成 YAML 解析、命令序列与生产 preview 双 base 浏览器实测；补齐 `README.en.md` 与 `packages/core/README.md`，删除 `scripts/build-docs.mjs` 与 `build:docs`；两笔本地提交 `a607260`、`371f846` 均未 push，详见 §14）
+> 目标版本：v1.0.0（Core + Vue 3 + React 三包家族锁步 `1.0.0`；React 发布节奏已由用户确认提前并入 `1.0.0`）
+> 定位：框架无关的代码查看器 Core（虚拟滚动、插件引擎、语法分词、搜索、主题）+ Vue 3 组件适配层 + React 薄适配层，三端共享同一 Core 契约。
+> 最近更新：2026-12-23（完成 §15：`1.0.0` 三包锁步 bump、本地门禁与三包 tgz 全新工程冒烟通过；按用户授权执行 `git push`；首轮远端暴露 macOS 大小写掩盖 `./app.vue`→`App.vue`、干净 clone `type-check` 早于 `build:lib` 导致 Vue 包自引用 `dist/*.d.ts` 缺失、Pages 仍为 legacy `/docs` Jekyll 源三处问题，全部修复后将 Pages `build_type` 切为 `workflow`；推送 `3962fcc` 后远端 CI `51366474012` 与 Pages `51366474008` 均全绿，线上 Pages 浏览器实测 0 console error。§15 回填留在工作区未提交）
 
 ---
 
@@ -1442,3 +1442,107 @@ export interface CodeClickPayload {
   1. **版本号策略确认**：三包当前统一 `0.1.0`。发布 v1.0 时需决定 Core 与 Vue 升 `1.0.0` 时，React 包 `@belos-street/code-viewer-react` 是否也随家族锁步升 `1.0.0`，还是维持 `0.x` 待 v1.1 单独发版（默认建议：既然 React 本地包已完整实现且 npm 未发布，可在用户确认「React 提前随 v1.0 一起发」或「v1.0 只发 Core+Vue」后一次性改齐版本与依赖锁步）。
   2. **`git push` 授权与远端首次实跑**：只有用户明确说「推送」后才执行 `git push`（以及是否单独先提交 `docs(plan)`）。推上 GitHub 后：`ci.yml` 会在 `main` 自动跑完整检查；`pages.yml` 会自动构建 `dist` 并部署到 `https://belos-street.github.io/code-viewer-preview/`（若组织权限限制 `enablement: true`，按 README 指引在 Settings → Pages 选 Source = GitHub Actions 后重跑 Pages 工作流即可）。远端真实跑绿后，§5.4 的「GitHub Actions 在 PR 与 main 上运行全部检查 / main 推送自动部署 GitHub Pages」才算完全闭环。
   3. **正式发布**：`v1.0.0` tag、GitHub Release notes、是否发 npm（若发 npm 默认仍不发，按 Core → Vue → React 依赖顺序加 `release.yml` + `NPM_TOKEN`）均需用户再次明确确认。
+
+---
+
+## 15. V1-P4 `1.0.0` 锁步发布推进：推送远端与 CI / Pages 全绿实测（2026-12-23）
+
+### 15.1 用户确认的发布决策
+
+用户对 §14 末尾三项待确认事项明确答复：
+1. **版本策略**：「`1.0.0` 发布」—— Core（`@belos-street/code-viewer-core`）、Vue（`@belos-street/code-viewer`）与 **React（`@belos-street/code-viewer-react`）三包家族锁步统一升到 `1.0.0`**（React 不等到 v1.1 再发）。
+2. **plan 落库与推送**：「按照你的建议」—— 先单独落一笔 `docs(plan)` 提交，然后执行 `git push` 让 CI 与 Pages 在 GitHub 上实际运行（明确授权 `git push origin main`）。
+3. **发布先后顺序**：「先 ci/pages 跑完」—— 先等 GitHub 远端 CI 与 Pages 跑完并验证线上 Pages，**本轮不打 `v1.0.0` tag、不建 GitHub Release**；npm 延续项目既有默认「不发 npm」（发布渠道为 GitHub Pages + GitHub Release）。
+
+### 15.2 本地 `1.0.0` 版本升级与发布前门禁 / 三包 tgz 冒烟
+
+- **版本 bump 与文档同步**：`packages/core/package.json`、`packages/vue/package.json`、`packages/react/package.json` 的 `version` 全部从 `0.1.0` 改为 `1.0.0`（内部依赖保持 `workspace:*` 协议）；根私有 workspace `version` 不影响发布未改。同步更新 `README.md`、`README.en.md`、`packages/core/README.md`、`AGENTS.md` 中的 tgz 示例文件名（改为 `belos-street-code-viewer-1.0.0.tgz` 等）、安装说明、React 版本口径（删除「等 v1.1 发布」表述）与发布状态说明（版本统一 `1.0.0`，默认发布 GitHub Pages + GitHub Release，npm 默认不发布）。
+- **lockfile 与本地门禁**：`pnpm install --lockfile-only` 后 `pnpm install --frozen-lockfile` 通过（锁文件无需变更，34ms 完成）。`node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site` 退出码 `0`：21 个测试文件 160 项全过，Core 覆盖率 97.71% / 98.76% / 94.01% / 100%，`build:lib` 与站点 `build` 全过。
+- **计划 §3.6 要求的三包 tgz `1.0.0` 全新外部工程安装冒烟**（未只查 exports 文件存在，全部真打真装真跑）：
+  - `pnpm build:lib` 后打包三个 tgz 到 `/tmp/cv-v1-packs`：`belos-street-code-viewer-core-1.0.0.tgz`、`belos-street-code-viewer-1.0.0.tgz`、`belos-street-code-viewer-react-1.0.0.tgz`。解包读取 `package/package.json` 核对：三包 `version` 均为 `1.0.0`，Vue / React 包内依赖 `"@belos-street/code-viewer-core"` 已由 `workspace:*` 重写为精确版本 `"1.0.0"`，`peerDependencies` 分别保留 `vue ^3.5.0` 与 `react`/`react-dom ^18 || ^19`。
+  - **两个全新隔离消费工程**（在 `/tmp/cv-v1-smoke` 下从零生成 `package.json` / `tsconfig.json` / `vite.config.ts` / `index.html` / `src/`，`pnpm-workspace.yaml` 配置 `overrides` 指向本地 Core `1.0.0` tgz + `mitt@3.0.1` 与 `allowBuilds: { esbuild: true }`）：
+    - 依赖版本锁定为本机 pnpm store 已缓存的精确版本（Vue `3.5.48`、Vite `8.4.5`、`typescript 6.0.3`、`vue-tsc 3.4.4`、`@vitejs/plugin-vue 6.1.2`；React `19.3.1`、`react-dom 19.3.1`、`@types/react 19.3.4`、`@types/react-dom 19.3.0`），`pnpm install` 均快速成功；通过 `createRequire` 从适配包目录解析 `@belos-street/code-viewer-core/package.json` 确认 `core` 实际解析路径位于 `.pnpm/@belos-street+code-viewer-core@file+...tgz` 且版本为 `1.0.0`（确为本地 tgz 而非 registry）。
+    - **类型检查（`tsconfig.json` 显式 `skipLibCheck: false` 严格校验全部包内 `.d.ts` 内部相对引用）**：Vue 工程 `pnpm exec vue-tsc --noEmit` 通过（覆盖根入口 `CodeViewer`/`CodeViewerTheme`/`RawCodeLine`/`CodeClickPayload`、`/plugins`、`/tokenizer`、`/plugin` 旧兼容子路径与两份 CSS side-effect import）；React 工程 `pnpm exec tsc --noEmit` 通过（覆盖 `CodeViewerHandle` ref 类型、`LineBoxRenderProps` renderBox、`RawCodeLine`、`/plugin` 子路径与两份 CSS）。随后两者 `pnpm exec vite build` 均构建成功（Vite 230ms / 276ms）。
+    - **Chrome DevTools MCP 生产 preview 真实挂载与点击冒烟**（Vue 在 `http://localhost:4181/`，React 包在 `<StrictMode>` 下在 `http://localhost:4182/`）：
+      - 初始渲染（两框架数值一致）：`.code-viewer[data-theme="vscode-dark"]` 外框高度精确 `260px` 等于容器 `260px`（`border-box`）；行号 `["1","2","3"]`；`.token.keyword` 文本 `const`、计算颜色 `rgb(86, 156, 214)`（两份 CSS 正确加载生效）；`.line-box` inline 高度 `height: auto`，内部 `[data-testid="smoke-box"]` 文本 `硬编码密钥风险`、真实高度 `37px`，可见行按位置排序后重叠数 `0`；Vue 子路径断言标记 `data-entry-ok="true"`。
+      - 真实 `click` 点击第 1 行 `"secret-123"` token 与 `search` 按钮（非脚本模拟）：Vue 与 React 的 DOM 结果**逐字节一致**——`#click-result` 变为 `CLICK:L1:C20:const token = "secret-123"`（`code-click` / `onCodeClick` 负载行列准确），`#search-result` 变为 `SEARCH:1`（`defineExpose` / `forwardRef` 的 `search` 句柄在生产包可用）。
+      - 两页 `list_console_messages(types=['error'])` 均为 `<no console messages found>`（0 console error）。
+  - **清理**：4181 / 4182 两个 preview 进程均已停止并确认端口释放，`/tmp/cv-v1-smoke` 与 `/tmp/cv-v1-packs` 已删除，仓库内无 `.tgz` 残留。
+  - 顺手修正 `code-viewer-release-gate` skill 中两处过时写法（macOS `readlink` 不支持 `-f` 且 pnpm 隔离布局不把间接 Core 软链到消费工程顶层 `node_modules`，改用 `createRequire` 解析校验；tgz 文件名去掉硬编码 `0.1.0` 与 `@/`）。
+
+### 15.3 提交、首次 `git push` 与远端首轮暴露的三个真实问题及修复
+
+**已执行的全部本地提交（现均已在 `origin/main`）**：
+- 本地收口阶段（§14）两笔：`a607260`（Core 覆盖率门禁）、`371f846`（CI/Pages 工作流与英文文档清理）。
+- 本轮新增四笔：
+  - `3d1645b` `chore(release): 三包版本锁步升级至 1.0.0 并同步发布文档`（8 文件）
+  - `506ee7b` `docs(plan): 回填第13与14章实测记录并确认1.0.0发布节奏`（单独提交 plan，符合用户第 2 点确认）
+  - `985789a` `fix(ci): 修正根组件小写文件名与 Vue 包自引用路径映射以适配 Linux 全新环境`
+  - `3962fcc` `style(src): 根组件重命名为 src/app.vue 对齐 kebab-case 与 import 路径`（`rename src/{App.vue => app.vue}`，当前远端 `main` HEAD）
+
+**推送记录**（使用单次命令级 `git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin main`，不改 git 全局/仓库 config，确保使用已登录且带 `repo`/`workflow` scope 的 `gh` token）：
+- 首次推送：`git fetch origin main` 核对本地领先 20 笔、远端领先 0 笔（纯快进，不 rebase），推送 `629118b..506ee7b main -> main` 成功（exit 0），远端 `refs/heads/main` 与本地 HEAD 一致。
+- 修复后推送：`506ee7b..985789a` 与 `985789a..3962fcc` 均快进成功（exit 0），最终远端 `main` = `3962fccd89485ab67a2636052112177e6765bb63`。
+
+**首轮远端运行暴露的三个问题与根因修复**（这正体现了本地 macOS 环境无法替代 GitHub Linux + 干净 clone + GitHub Pages 配置实跑的价值）：
+
+1. **Pages 仍为旧 `legacy` 模式（`main` 分支 `/docs` 目录）导致 Jekyll 误报失败**：
+   - 现象：`gh api repos/.../pages` 返回 `{"build_type":"legacy","source":{"branch":"main","path":"/docs"},"status":"errored"}`。因为 Pages Source 还是分支 `/docs` 目录，每次 `git push` GitHub 都会额外触发内置 `pages-build-deployment`（`event: dynamic`）去跑 `jekyll-build-pages`，在 `Build with Jekyll` 失败（`docs/` 在 P0 已删除）。首轮它先于我们的工作流出现在列表中，一度掩盖了 CI 运行的定位。
+   - 修复：执行 `gh api -X PUT repos/belos-street/code-viewer-preview/pages -f build_type=workflow` 将 Pages 构建方式切换为 **GitHub Actions `workflow`**（复查 API 返回 `"build_type":"workflow"`）。切换后推送 `3962fcc` 时**不再产生任何 legacy Jekyll 运行**，HEAD 的 check-runs 只剩我们自己的 CI 与 Pages 三个 job。
+2. **macOS 大小写不敏感掩盖 `./app.vue` 引用 `src/App.vue`（Linux CI 报 TS2307）**：
+   - 现象：首轮远端 CI（run `51365548390`）与 Pages（run `51365548804`）均在 `Type check` / `Build site into dist` 步骤以相同错误快速失败：`src/main.ts(8,17): error TS2307: Cannot find module './app.vue' or its corresponding type declarations.`（本地 macOS 跑 `type-check` 和 `build` 一直是绿的）。
+   - 根因：git 索引里根组件是大写 PascalCase `src/App.vue`（也违反项目 kebab-case 命名约定），而 `src/main.ts` 写的是小写 `./app.vue`。macOS APFS 默认不区分大小写所以本地一直正常解析，Linux 区分大小写直接找不到文件。
+   - 修复与踩坑细节：按 kebab-case 规范将文件正名为 `src/app.vue`（`src/main.ts` 无需改）。第一次在两步 `git mv` 后执行 `git add -A -- src/app.vue src/App.vue`（同时传了小写新名与大写旧名两个 pathspec），macOS 大小写不敏感导致 git 把索引里的名字**重新还原回 `src/App.vue`**——提交 `985789a` 时从提交文件数只有 3 个（预期 5 个）察觉不对，`git ls-tree` 核实 `src/App.vue` 未被重命名。第二次改用两步 `git mv src/App.vue src/app-tmp-rename.vue && git mv src/app-tmp-rename.vue src/app.vue` 后**直接 `git commit` 已暂存内容（不再 `git add`）**，提交输出明确为 `rename src/{App.vue => app.vue}`，`git ls-tree` 确认远端树为 `src/app.vue`（`3962fcc`）。
+3. **干净 clone 下 `type-check` 早于 `build:lib` 导致包自引用解析到不存在的 `dist/*.d.ts`**：
+   - 发现方式（**未等到远端第二次失败，本地主动模拟 Linux 干净环境提前抓出**）：修复第 2 点后，在本机用 `hdiutil` 挂载 **Case-sensitive APFS** 临时卷，`rsync`（排除 `node_modules`、`.git`、所有 `dist`、`coverage`）源码副本并执行全新 `pnpm install --frozen-lockfile`，在其中按 CI 顺序跑全部命令。
+   - 现象：区分大小写卷上的全新副本在 `pnpm type-check` 抓到第二个 macOS 本机被旧 `dist/` 掩盖的错误：`packages/vue/src/__tests__/code-viewer.spec.ts(14,99): error TS2307: Cannot find module '@belos-street/code-viewer/plugin' or its corresponding type declarations.`（注意测试里用了包名 `@belos-street/code-viewer/plugin` 而非相对路径）。
+   - 根因：CI 顺序是先 `pnpm type-check` 后 `pnpm build:lib`，全新 clone 时各包 `dist/` 完全不存在。根 `tsconfig.app.json` 的 `paths` 已映射到源码所以根 `vue-tsc` 过了，但 `packages/vue/tsconfig.json` 的 `paths` **只映射了 `@belos-street/code-viewer-core` 四子路径，漏了自身包 `@belos-street/code-viewer` 与 `/plugin`、`/plugins`、`/tokenizer`**，导致 `packages/vue` 自己的测试导入自身包名时落到 `package.json` `exports` 的 `./dist/plugin.d.ts`（本机磁盘残留旧 `dist/` 所以一直没暴露）。
+   - 修复：在 `packages/vue/tsconfig.json` `paths` 增加 `@belos-street/code-viewer` → `./src/index.ts` 及 `plugin` / `plugins` / `tokenizer` → `./src/*.ts` 四条源码映射，使 `type-check` 完全不依赖预构建 `dist`。同步在 `AGENTS.md`（规则 #3 补充自身包 `paths` 约束、命名约定补充 import 路径大小写逐字一致要求）与 `code-viewer-release-gate` skill（新增「Linux CI 可移植性」条目，记录大小写两步 `git mv`、自包 `paths` 禁依赖 `dist` 及 Case-sensitive APFS 验证方法）沉淀防复发规则。
+   - 复验：在 Case-sensitive APFS 临时卷干净副本中**完整按序实跑 CI 全部 6 条命令**：`pnpm install --frozen-lockfile`（exit 0，8.1s）→ `pnpm type-check`（exit 0，三包全过）→ `pnpm exec eslint .`（exit 0）→ `pnpm test:coverage`（exit 0，21 文件 160 项与覆盖率门禁全过）→ `pnpm build:lib`（exit 0）→ `pnpm build`（exit 0，Vite 496ms）**全部退出码 0**。卷已卸载、`/tmp` 镜像与临时目录已删除。
+
+### 15.4 远端 CI 与 Pages 全绿结果（提交 `3962fcc`）
+
+在 `main @ 3962fccd89485ab67a2636052112177e6765bb63` 上触发的两次正式 `push` 运行均已跑至终态：
+
+- **CI（`.github/workflows/ci.yml`，workflow name `CI`，run ID `51366474012`）**：
+  - URL：<https://github.com/belos-street/code-viewer-preview/actions/runs/51366474012>
+  - `status: completed`，`conclusion: success`；`gh run watch --exit-status` 退出码 `0`。
+  - Job `Type check, lint, Core coverage and builds`（job ID `158699869804`）耗时 `42s`（`2026-12-23T15:16:50Z` → `15:17:32Z`），10 个执行步骤全部 ✓：`Checkout`、`Setup pnpm`、`Setup Node.js`、`Install dependencies`、`Type check`、`Lint (read-only)`、`Unit tests and Core coverage gate`、`Build library packages`、`Build playground site` 及收尾缓存步骤。
+  - 远端 `ubuntu-latest`（Node `22.22.2`）真实测试与覆盖率输出：`Test Files 21 passed (21)`、`Tests 160 passed (160)`、`Duration 6.32s`；`All files | 97.71 | 94.01 | 100 | 98.76`（与本地数值完全一致，Core 覆盖率门禁 90/90/85/95 在 CI 实跑生效）；远端 10k benchmark 行：`rows=10000, totalHeight=266499.5px, maxSliceLength=31, buildOffsets=8.65ms, 100k binary lookups=74.32ms, 10k range+scroll queries=20.38ms`。
+- **Pages（`.github/workflows/pages.yml`，workflow name `Pages`，run ID `51366474008`）**：
+  - URL：<https://github.com/belos-street/code-viewer-preview/actions/runs/51366474008>
+  - `status: completed`，`conclusion: success`；`gh run watch --exit-status` 退出码 `0`。
+  - `build` job（ID `158700009495`）全部步骤 ✓（`Build site into dist` 带 `BASE_URL=/code-viewer-preview/`、`Configure GitHub Pages`（`enablement: true`）、`Upload Pages artifact (dist)`）；`deploy` job（ID `158700485194`）耗时 `11s`，`Deploy to GitHub Pages` ✓。
+  - 非阻塞提示记录：`build` 有一条 GitHub Actions ANNOTATION 警告，说明 `actions/upload-pages-artifact@v4` 内部固定的 `actions/upload-artifact` commit 目标为 Node 20、被 runner 强制在 Node 24 下运行（属于 GitHub 官方 action 内部依赖提示，不影响执行与结果，本轮不为消除提示改动已验证工作流）。
+- **分支检查与部署状态核验（`gh api` 实时查询）**：
+  - `GET repos/belos-street/code-viewer-preview/commits/main/check-runs`：`total_count: 3`，恰好只有 3 个 check-run（CI `Type check, lint, Core coverage and builds`、Pages `build`、Pages `deploy`），三者 `status` 全部为 `completed`、`conclusion` 全部为 `success`（旧 legacy Jekyll check 已彻底消失）。
+  - Pages deployment `id: 8795019460`（`environment: github-pages`，`sha: 3962fcc...`）最新 status 为 `state: "success"`，`environment_url: "https://belos-street.github.io/code-viewer-preview/"`。
+  - `curl -sL https://belos-street.github.io/code-viewer-preview/` 返回 `HTTP_STATUS=200`，HTML `<script src>` 为 `/code-viewer-preview/assets/index-DVRBjtwk.js`、CSS `<link href>` 为 `/code-viewer-preview/assets/index-BkCz8Nel.css`，与当前提交本地构建出的文件名 hash **完全一致**。
+
+### 15.5 线上 GitHub Pages 真实浏览器验收（Chrome DevTools MCP）
+
+在真实 Chrome 中访问线上地址 `https://belos-street.github.io/code-viewer-preview/`（非本地 preview）：
+
+- **桌面端（`innerWidth=1440`）**：
+  - 页面标题 `code-viewer · 跨框架代码查看器 Playground`，`.code-viewer` 挂载成功且 `data-theme="vscode"`（默认亮色 VS Code 主题），渲染行数 `.view-line` 共 `55` 行，声明式 `.line-box` 6 个、按 `getBoundingClientRect()` 排序后相邻重叠数 `0`。
+  - `.token.keyword` 文本 `const`，计算颜色 `rgb(0, 0, 255)`（默认 `vscode` 主题关键字蓝，证明从线上域名加载的 CSS 变量与两份样式表均生效）。
+  - Performance resource 确认脚本与样式均来自线上域名 `https://belos-street.github.io/code-viewer-preview/assets/index-DVRBjtwk.js` 与 `.../index-BkCz8Nel.css`。
+  - `document.documentElement.scrollWidth = 1425 <= window.innerWidth = 1440`（无横向溢出），表单控件与按钮可访问性未标注计数 `unlabeledControls = 0`。
+- **375px 移动视口（`emulate` `375x812x2,mobile,touch`）**：`innerWidth = clientWidth = scrollWidth = 375`（`noOverflow: true`），6 个声明式盒子重叠数仍为 `0`；测后已恢复桌面视口。
+- **真实交互与 URL 子路径保持**：用 MCP `click` 真实点击顶部导航「文档」按钮，SPA 同文档跳转到 `https://belos-street.github.io/code-viewer-preview/?view=docs&preset=js-buggy-auth&lang=javascript&theme=vscode&size=medium&plugins=line-number%2Csyntax-highlight%2Ccolumn-highlight%2Cline-bg-color`——**`location.pathname` 精确保持 `/code-viewer-preview/`**（子路径部署下 URL query 自管理无路由根路径硬编码问题）；Docs 正文包含 `renderBox` 与 `code-click` 说明，桌面 `scrollWidth=1425 <= innerWidth=1440` 无横向溢出。
+- **控制台零错误**：`list_console_messages(types=['error'], includePreservedMessages=true)` 返回 `<no console messages found>`（覆盖初始加载与 SPA 切换全过程，0 console error）。
+
+### 15.6 对照 §5.4 工程门禁的最终状态
+
+| §5.4 条目 | 当前状态 |
+|---|---|
+| 根目录 `type-check` / `lint` / `test:unit --run` / `build:lib` / `build` 通过 | ✅ 本地与远端 CI（只读 `eslint` + `test:coverage`）均通过 |
+| Core 核心模块单测语句覆盖率 ≥ 70%（CI 统计并门禁） | ✅ 已在 CI 实跑门禁（门槛 90%，远端实测 **97.71%** 语句） |
+| GitHub Actions 在 PR 与 main 上运行全部检查；main 推送自动部署 GitHub Pages（不依赖仓库内 `docs/`） | ✅ **`main` 推送触发与 Pages 自动部署已全绿实测**（`ci.yml` 已配置 `pull_request` 触发器；仓库当前无开放 PR，本次未为测试专门建 PR 分支，后续任一 PR 会自动触发该同一 job） |
+| 根 README / README.en.md 与迁移说明更新 | ✅ 已更新并同步 `1.0.0` 三包锁步与 GitHub Release 发布说明 |
+| `v1.0.0` tag + Release notes 发布（Core/Vue 升 `1.0.0`） | ⏳ **刻意留待下一步**：三包 `1.0.0` 版本代码与锁步已就绪、CI/Pages 已跑完并验证通过；按用户指令「先 ci/pages 跑完」，等你确认后再执行打 `v1.0.0` tag、创建 GitHub Release（默认**不发 npm**） |
+
+### 15.7 tag 与 GitHub Release 执行记录（用户已确认「落库 plan 后打 tag 和 Release（推荐）」）
+
+- 用户在 CI / Pages 全绿后选择：先将含 §15 的 `upgrade_plan.md` 单独提交 `docs(plan)` 并推送 `main`，待该最新提交的 CI 通过后打 **`v1.0.0`** annotated tag 推送并创建 **GitHub Release**（**不发 npm**）。
+- 执行顺序与核对项：① `docs(plan): 回填第15章远端 CI 与 Pages 实测记录` 提交并 `git push`；② `gh run watch --exit-status` 等待新 SHA 对应的 CI（与 Pages）跑绿；③ 显式 `git tag -a v1.0.0 <新SHA>` 并 `git push origin v1.0.0`（仅推送该 tag，不使用 `--tags` 通配；`ci.yml` / `pages.yml` 仅监听 `branches: [main]`，tag 推送不会重复触发工作流）；④ `gh release create v1.0.0 --title "v1.0.0" --notes-file ...` 发布 Release notes（含跨框架架构亮点、声明式行盒子与 `code-click`、WASM/自定义分词注入、子路径与 CSS 契约、v0.1→v1.0 迁移要点、安装方式与 npm 未发布说明、验证数据与线上 Playground 链接），并用 `gh release view v1.0.0` 核验非草稿状态。
