@@ -5,6 +5,7 @@
 .code-viewer {
   width: 100%;
   height: 100%;
+  box-sizing: border-box;
   display: flex;
   gap: 12px;
   font-family: Menlo, Monaco, 'Courier New', monospace;

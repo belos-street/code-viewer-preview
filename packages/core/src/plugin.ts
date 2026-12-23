@@ -1,2 +1,2 @@
-export * from './plugins'
-export * from './tokenizer'
+export * from './plugins-entry'
+export * from './tokenizer-entry'
