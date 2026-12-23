@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐、§11–§13 优化与 React 薄适配包本地实现（npm 未发布，目标 v1.1），以及 §14 P4 纯本地工程收口：Core 覆盖率门禁、CI/Pages 工作流、英文 README 与旧 `build:docs` 清理均已本地落地。未 push、未发 npm、版本仍为 `0.1.0`、未打 tag；后续待办为远端推送与 `1.0.0` 版本/tag/发布确认，以及可选 V1-P3 WASM 本体）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§13（含 React 薄适配包本地实现）与 §14 P4 纯本地工程收口。经用户确认，Core / Vue / React 三包家族锁步统一升至 **`1.0.0`**，发布渠道为 GitHub Pages + GitHub Release（默认**不发 npm**）。当前按用户授权先 `git push` 让远端 CI / Pages 跑完并验证线上 Pages；`v1.0.0` tag 与 GitHub Release 待 CI/Pages 全绿后再经用户确认执行；可选 V1-P3 WASM 本体未做）。
 
 ## 概述
 
@@ -65,7 +65,7 @@ CI 与 Pages 约定（`.github/workflows/`）：
 
 - `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
 - `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。
-- P4 发布边界：本地工程收口**不包含** `git push`、版本升 `1.0.0`、打 tag、Release 或 npm 发布，均需用户明确确认后单独执行。
+- P4 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行（默认**不发 npm**，走 GitHub Pages + GitHub Release）。当前用户已确认三包家族锁步升 `1.0.0`（含 React）并授权先 `git push` 跑 CI / Pages；tag 与 Release 须等 CI / Pages 远端跑绿后再经确认执行。
 
 ## 架构铁律（违反即返工）
 

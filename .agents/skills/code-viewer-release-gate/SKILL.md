@@ -60,14 +60,18 @@ Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override
    ```
 2. 解包检查两个 tgz 内 `package/package.json` 的 `"@belos-street/code-viewer-core": "workspace:*"` 已被 pnpm 重写为具体版本号，且包含 `dist` 与 `LICENSE`（若有）。
 3. 在系统临时目录（如 `mktemp -d`）建全新最小 Vue 3 + Vite + TS 消费工程：
-   - `package.json` 用 `"file:/tmp/.../code-viewer-0.1.0.tgz"` 声明依赖（以及 vue、devDependencies typescript / vue-tsc / vite / @vitejs/plugin-vue）。
+   - `package.json` 用 `"file:/tmp/.../belos-street-code-viewer-<实际版本>.tgz"`（注意 scoped 包名打包文件名形如 `belos-street-code-viewer-1.0.0.tgz`，不含 `@` 与 `/`）声明依赖（以及 vue、devDependencies typescript / vue-tsc / vite / @vitejs/plugin-vue）。若临时工程开启 `skipLibCheck: false` 严格校验包 `.d.ts`，测试夹具里的 `boxHeight: 'auto'` 字面量需用 `satisfies RawCodeLine[]` 保留字面量类型，避免被 TS  widen 成 `string`。
    - **必须在临时工程的 `pnpm-workspace.yaml` 写 overrides**（pnpm 12 忽略 `package.json` 的 `pnpm` 字段）：
      ```yaml
      overrides:
-       '@belos-street/code-viewer-core': file:/绝对路径/core-0.1.0.tgz
+       '@belos-street/code-viewer-core': file:/绝对路径/belos-street-code-viewer-core-1.0.0.tgz
      ```
      若临时工程报构建脚本审批错误，同文件补 `allowBuilds: { esbuild: true }`。
-   - `pnpm install` 后在 `node_modules/@belos-street/code-viewer-core` 执行 `readlink -f` 确认解析到本地 tgz 而不是 registry。
+   - `pnpm install` 后确认 Core 解析到本地 tgz 而不是 registry：pnpm 默认隔离 `node_modules` **不会把间接依赖 Core 软链到消费工程顶层 `node_modules/@belos-street/`**，且 macOS BSD `readlink` 不支持 `-f`。用 Node `createRequire` 从适配包目录解析最可靠：
+     ```bash
+     node -e "const fs=require('fs'),path=require('path'),{createRequire}=require('module');const a=fs.realpathSync('node_modules/@belos-street/code-viewer');const r=createRequire(path.join(a,'package.json'));const p=r.resolve('@belos-street/code-viewer-core/package.json');console.log(p, JSON.parse(fs.readFileSync(p,'utf8')).version);if(!p.includes('file+'))process.exit(1)" 
+     ```
+     （React 冒烟把适配包目录换成 `node_modules/@belos-street/code-viewer-react`。）
 4. 写最小 SFC：挂载 `CodeViewer` + 4 个内置插件、两份 CSS（`style.css` 与 `plugin/style.css`）显式 import；测试：① 切换 `:code`、`:language`、`:theme`、`:size`；② 不装高亮插件时切换 8 套 `theme` 外壳变量仍生效；③ `code-click` / `scrollToLine` / `search` / `pluginManager` 调用类型检查。
 5. 在临时工程依次跑通：`pnpm exec vue-tsc --noEmit`（Vue）或 `pnpm exec tsc --noEmit`（React）、`pnpm exec vite build`、浏览器挂载冒烟（断言 `.line-number`、`.token.keyword` 计算色、声明式盒子 `height: auto` 且与下一行无重叠、`code-click` 点击与 `ref` / `defineExpose` 句柄 `search` 可用、`list_console_messages` 无 error）。
    - React 临时工程若不开 `@vitejs/plugin-react`（减少依赖），Vite 8 直接用 `oxc: { jsx: { runtime: 'automatic' } }`。

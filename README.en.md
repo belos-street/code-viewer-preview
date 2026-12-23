@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
 
-A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three local packages: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are implemented locally with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; **they have not been published to npm yet**.
+A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.0.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; the default release channel is **GitHub Pages + GitHub Release**, and **they are not published to npm**.
 
 Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 8 built-in themes plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`).
 
@@ -37,7 +37,7 @@ pnpm preview                    # Preview the built Playground site locally
 
 ### npm installation (after packages are published)
 
-Once published, install the adapter package for your framework (Core is installed automatically as a dependency):
+If the packages are published to npm in the future, install the adapter package for your framework (Core is installed automatically as a dependency). **npm is not published right now** — the default release channel is GitHub Pages + GitHub Release:
 
 ```bash
 # Vue 3
@@ -66,8 +66,8 @@ In your consumer project (a standalone pnpm project with `vue` or `react` / `rea
 ```json
 {
   "dependencies": {
-    "@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-0.1.0.tgz",
-    "@belos-street/code-viewer-react": "file:/tmp/cv-packs/belos-street-code-viewer-react-0.1.0.tgz"
+    "@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-1.0.0.tgz",
+    "@belos-street/code-viewer-react": "file:/tmp/cv-packs/belos-street-code-viewer-react-1.0.0.tgz"
   }
 }
 ```
@@ -75,10 +75,10 @@ In your consumer project (a standalone pnpm project with `vue` or `react` / `rea
 ```yaml
 # Consumer project's pnpm-workspace.yaml (pnpm 12 ignores the "pnpm" field in package.json)
 overrides:
-  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-0.1.0.tgz
+  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-1.0.0.tgz
 ```
 
-Adjust the `file:` versions in the tarball filenames to match the packed versions (currently `0.1.0`). Run `pnpm install` in the consumer project.
+The `file:` filenames above match the current `1.0.0` versions; always check the actual filenames printed by `pnpm pack`. Run `pnpm install` in the consumer project.
 
 ### Explicit CSS imports
 
@@ -594,7 +594,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 ## Browser support and release status
 
 - **Browser support**: modern evergreen desktop and mobile browsers supporting ES2022 and `ResizeObserver` (current Chrome, Edge, Firefox and Safari releases). Smooth scrolling respects `prefers-reduced-motion`.
-- **Release status**: all three packages are currently version `0.1.0` and unpublished on npm. Lockstep version bump to `1.0.0`, git `v1.0.0` tag, GitHub Release and optional npm publish belong to the final release step and are intentionally left for explicit maintainer confirmation after pushing to GitHub. The React adapter package is code-complete and may ship in lockstep or on the v1.1 release train per maintainer decision.
+- **Release status**: all three packages (`@belos-street/code-viewer-core`, `@belos-street/code-viewer`, and `@belos-street/code-viewer-react`) share the lockstep version **`1.0.0`** (React ships together with Core and Vue in family lockstep). The default release flow is GitHub Pages + GitHub Release: pushing `main` runs CI and the Pages workflow first, and only after both CI and Pages are green is the `v1.0.0` tag created and a GitHub Release published. **npm publishing is off by default** (if ever enabled, publish in Core → Vue → React dependency order).
 
 ## Migrating from v0.1 to v1.0
 

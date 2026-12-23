@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
 
-一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Vue 3 组件包与 React 薄适配层（本地包均已实现），Core 引擎与插件契约不依赖任何框架。
+一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Core（`@belos-street/code-viewer-core`）、Vue 3 组件包（`@belos-street/code-viewer`）与 React 薄适配包（`@belos-street/code-viewer-react`），三包版本统一锁步为 **`1.0.0`**；Core 引擎与插件契约不依赖任何框架。
 
 内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。
 
@@ -36,7 +36,7 @@ pnpm build            # 构建 Playground 站点到根 dist/
 
 ## 安装与样式引入
 
-发布到 npm 后的安装方式（Core 会作为依赖自动带入；**当前三个包 npm 均未发布**，本地联调请用下一小节）：
+若后续发布到 npm，安装方式如下（Core 会作为依赖自动带入；**当前 npm 未发布，默认发布流程只发 GitHub Pages 与 GitHub Release**，本地 tgz 联调见下一小节）：
 
 ```bash
 # Vue 3
@@ -59,14 +59,14 @@ pnpm --filter @belos-street/code-viewer pack --pack-destination /tmp/cv-packs
 pnpm --filter @belos-street/code-viewer-react pack --pack-destination /tmp/cv-packs
 ```
 
-然后在你的外部 pnpm 工程 `package.json` 声明所需适配包的 `file:` 依赖（如 `"@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-0.1.0.tgz"`，React 同理），并在**外部工程的 `pnpm-workspace.yaml`**（pnpm 12 忽略 `package.json` 的 `pnpm` 字段）写入 Core override：
+然后在你的外部 pnpm 工程 `package.json` 声明所需适配包的 `file:` 依赖（如 `"@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-1.0.0.tgz"`，React 同理），并在**外部工程的 `pnpm-workspace.yaml`**（pnpm 12 忽略 `package.json` 的 `pnpm` 字段）写入 Core override：
 
 ```yaml
 overrides:
-  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-0.1.0.tgz
+  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-1.0.0.tgz
 ```
 
-随后在外部工程执行 `pnpm install` 即可。tgz 文件名中的 `0.1.0` 以实际打包版本为准。
+随后在外部工程执行 `pnpm install` 即可。示例 tgz 文件名对应当前 `1.0.0` 版本，实际以 `pnpm pack` 输出为准。
 
 ### 显式引入两份 CSS
 
@@ -486,7 +486,7 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 
 ## Vue 3 与 React 适配层对照（React 本地包已实现）
 
-Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；React 适配包 `@belos-street/code-viewer-react` 已在 `packages/react` 实现并通过 Vitest、Vue/React DOM 对照与三 tgz 全新工程安装/类型/构建/浏览器挂载冒烟（**npm 尚未发布**，正式发版与版本号 bump 随 P4/v1.1 发布决策执行）。本地工程通过 Monorepo 包名引入（根 `vite.config.ts` / `tsconfig.app.json` 已配置源码映射）：
+Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；React 适配包 `@belos-street/code-viewer-react` 已在 `packages/react` 实现并通过 Vitest、Vue/React DOM 对照与三 tgz 全新工程安装/类型/构建/浏览器挂载冒烟，版本已与 Core / Vue 家族锁步至 **`1.0.0`**（**npm 默认不发布**，默认走 GitHub Release 发布；本地联调可用上方本地 tgz 方式）。本仓库内开发通过 Monorepo 包名引入（根 `vite.config.ts` / `tsconfig.app.json` 已配置源码映射）：
 
 ```tsx
 import { useRef } from 'react'
@@ -569,7 +569,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 ## 浏览器支持与发布状态
 
 - **浏览器支持**：支持 ES2022 与 `ResizeObserver` 的现代桌面与移动浏览器（当前 Chrome、Edge、Firefox、Safari 主版本）；`scrollToLine` 平滑滚动遵循系统 `prefers-reduced-motion`。
-- **版本与发布状态**：三个包当前版本均为 `0.1.0`，npm 尚未发布。本阶段只做纯本地工程收口（覆盖率门禁、CI / Pages 工作流、中英文文档与旧构建脚本清理），**不包含 `git push`、版本号升 `1.0.0`、git tag、GitHub Release 与 npm 发布**。推送 `main` 后 CI 与 Pages 工作流会自动在 GitHub 上首次实跑；`1.0.0` 锁步版本（React 是随家族一起升 `1.0.0` 还是按 v1.1 发布）与正式发布动作留待维护者最终确认后执行。
+- **版本与发布状态**：三个包（Core、Vue，以及确认随家族锁步发布的 React 适配层 `@belos-street/code-viewer-react`）版本统一为 **`1.0.0`**。默认发布流程为 GitHub Pages + GitHub Release：推送 `main` 后 CI 与 Pages 工作流自动运行，待远端 CI 与 Pages 跑绿后再打 `v1.0.0` tag 并创建 GitHub Release；**npm 默认不发布**（若后续决定发 npm，按 Core → Vue → React 依赖顺序发布）。
 
 ## 许可证
 

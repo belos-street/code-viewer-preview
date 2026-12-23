@@ -55,7 +55,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 
 ## 发布状态
 
-当前包版本 `0.1.0`，npm 尚未发布。本地联调请在 `pnpm build:lib` 后执行 `pnpm pack`，并在消费工程的 `pnpm-workspace.yaml` 中用 `overrides` 将 `@belos-street/code-viewer-core` 指向本地 tgz（具体步骤见仓库根 `README.md`）。
+当前包版本 `1.0.0`（Core / Vue / React 三包家族锁步）。默认发布渠道为 GitHub Pages 与 GitHub Release，npm 默认不发布。本地联调请在 `pnpm build:lib` 后执行 `pnpm pack`，并在消费工程的 `pnpm-workspace.yaml` 中用 `overrides` 将 `@belos-street/code-viewer-core` 指向本地 tgz（具体步骤见仓库根 `README.md`）。
 
 ## 许可证
 
