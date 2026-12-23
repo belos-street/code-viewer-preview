@@ -1,7 +1,7 @@
 import type { LanguageProps } from '@belos-street/code-viewer-core'
 import type { CodePreset } from './types'
 
-const rawModules = import.meta.glob('../samples/**/*.{js,ts,py,java,go,c,cpp}', {
+const rawModules = import.meta.glob('../samples/**/*.{js,ts,py,java,go,c,cpp,sh,cs,css,html,json,md,php,rs,sql,yaml}', {
   query: '?raw',
   import: 'default',
   eager: true
@@ -17,7 +17,17 @@ const PRESET_METAS: PresetMeta[] = [
   { path: 'go/queue.go', id: 'go-queue', label: 'Go · 任务队列', language: 'go', fileName: 'queue.go' },
   { path: 'c/queue.c', id: 'c-queue', label: 'C · 任务队列', language: 'c', fileName: 'queue.c' },
   { path: 'cpp/queue.cpp', id: 'cpp-queue', label: 'C++ · 任务队列', language: 'cpp', fileName: 'queue.cpp' },
-  { path: 'javascript/buggy-auth.js', id: 'js-buggy-auth', label: 'JavaScript · 缺陷认证代码', language: 'javascript', fileName: 'buggy-auth.js' }
+  { path: 'javascript/buggy-auth.js', id: 'js-buggy-auth', label: 'JavaScript · 缺陷认证代码', language: 'javascript', fileName: 'buggy-auth.js' },
+  { path: 'bash/queue.sh', id: 'bash-queue', label: 'Bash · 任务队列', language: 'bash', fileName: 'queue.sh' },
+  { path: 'csharp/Queue.cs', id: 'csharp-queue', label: 'C# · 任务队列', language: 'csharp', fileName: 'Queue.cs' },
+  { path: 'css/theme.css', id: 'css-theme', label: 'CSS · 主题样式', language: 'css', fileName: 'theme.css' },
+  { path: 'html/index.html', id: 'html-page', label: 'HTML · 页面结构', language: 'html', fileName: 'index.html' },
+  { path: 'json/queue.json', id: 'json-config', label: 'JSON · 任务配置', language: 'json', fileName: 'queue.json' },
+  { path: 'markdown/README.md', id: 'md-docs', label: 'Markdown · 文档', language: 'markdown', fileName: 'README.md' },
+  { path: 'php/queue.php', id: 'php-queue', label: 'PHP · 任务队列', language: 'php', fileName: 'queue.php' },
+  { path: 'rust/queue.rs', id: 'rust-queue', label: 'Rust · 任务队列', language: 'rust', fileName: 'queue.rs' },
+  { path: 'sql/queue.sql', id: 'sql-queue', label: 'SQL · 任务表', language: 'sql', fileName: 'queue.sql' },
+  { path: 'yaml/queue.yaml', id: 'yaml-config', label: 'YAML · 任务配置', language: 'yaml', fileName: 'queue.yaml' }
 ]
 
 export const presets: CodePreset[] = PRESET_METAS.map((meta) => {
@@ -43,7 +53,17 @@ const EXTENSION_LANGUAGE_MAP: Array<{ extensions: string[]; language: LanguagePr
   { extensions: ['java'], language: 'java' },
   { extensions: ['go'], language: 'go' },
   { extensions: ['c', 'h'], language: 'c' },
-  { extensions: ['cpp', 'cc', 'cxx', 'hpp', 'hh'], language: 'cpp' }
+  { extensions: ['cpp', 'cc', 'cxx', 'hpp', 'hh'], language: 'cpp' },
+  { extensions: ['sh', 'bash'], language: 'bash' },
+  { extensions: ['cs'], language: 'csharp' },
+  { extensions: ['css'], language: 'css' },
+  { extensions: ['html', 'htm'], language: 'html' },
+  { extensions: ['json'], language: 'json' },
+  { extensions: ['md', 'markdown'], language: 'markdown' },
+  { extensions: ['php'], language: 'php' },
+  { extensions: ['rs'], language: 'rust' },
+  { extensions: ['sql'], language: 'sql' },
+  { extensions: ['yaml', 'yml'], language: 'yaml' }
 ]
 
 export function inferLanguageFromFileName(fileName: string): LanguageProps | undefined {

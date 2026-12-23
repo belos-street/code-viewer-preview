@@ -1,0 +1,32 @@
+# Job queue deployment configuration
+name: task-queue
+version: 1.0.0
+replicas: 3
+
+runtime:
+  image: node:22-alpine
+  command: pnpm start
+  env:
+    NODE_ENV: production
+    QUEUE_CONCURRENCY: 4
+
+queue:
+  retry:
+    enabled: true
+    maxAttempts: 3
+    backoffMs: 250
+  deadLetter:
+    enabled: true
+    retentionDays: 7
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+monitoring:
+  metrics: true
+  tracing: false

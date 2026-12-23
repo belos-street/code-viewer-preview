@@ -25,7 +25,7 @@ const sections = computed<TableSection[]>(() => {
       rows: [
         ['code', 'RawCodeLine[]', '[]', '受控代码行数组 { id, content, meta? }，内部 index 按 1-based 重建'],
         ['plugins', 'Plugin[]', '[]', '启用的插件列表，动态增删即时生效，卸载无残留'],
-        ['language', 'LanguageProps（内置 7 种 | string）', 'undefined（generic）', '当前语言标识；内置 7 种有类型补全，也可传已注册或 WASM 语言 ID'],
+        ['language', 'LanguageProps（本地内置 7 种 | string）', 'undefined（generic）', '当前语言标识；本地 7 种有类型补全，coder-mate WASM 另支持 bash / csharp / css / html / json / markdown / php / rust / sql / yaml，Playground 下拉与预设已列出全部 17 种'],
         ['theme', 'CodeViewerThemeValue（枚举 | string）', 'CodeViewerTheme.VSCode', '写入根元素 data-theme；支持自定义字符串主题；切换不重新分词'],
         ['size', "'small' | 'medium' | 'large'", "'medium'", '字号与默认行高：small 12/18、medium 14/21、large 16/24']
       ]

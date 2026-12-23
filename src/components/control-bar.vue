@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CodeItemSize, CodeViewerTheme, LanguageProps } from '@belos-street/code-viewer-core'
-import { BUILT_IN_PLUGIN_OPTIONS, LANGUAGES, THEMES } from '../scenarios/registry'
+import { BUILT_IN_PLUGIN_OPTIONS, LOCAL_LANGUAGES, THEMES, WASM_ONLY_LANGUAGES } from '../scenarios/registry'
 import type { BuiltInPluginName, HighlightEngine } from '../scenarios/types'
 import { useSiteI18n } from '../i18n'
 
@@ -63,7 +63,12 @@ const onPluginChange = (name: BuiltInPluginName, event: Event) => {
     <label class="ctrl-field">
       <span class="ctrl-label">{{ t('langLabel') }}</span>
       <select class="cv-select" :value="language" aria-label="选择代码语言" @change="onLanguageChange">
-        <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang }}</option>
+        <optgroup label="本地 JS + WASM">
+          <option v-for="lang in LOCAL_LANGUAGES" :key="lang" :value="lang">{{ lang }}</option>
+        </optgroup>
+        <optgroup label="coder-mate WASM 扩展">
+          <option v-for="lang in WASM_ONLY_LANGUAGES" :key="lang" :value="lang">{{ lang }}</option>
+        </optgroup>
       </select>
     </label>
 

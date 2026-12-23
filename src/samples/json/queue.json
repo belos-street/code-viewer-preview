@@ -1,0 +1,36 @@
+{
+  "name": "task-queue",
+  "version": "1.0.0",
+  "concurrency": 4,
+  "retry": {
+    "enabled": true,
+    "maxAttempts": 3,
+    "backoffMs": 250
+  },
+  "queues": [
+    {
+      "id": "email",
+      "priority": 1,
+      "timeoutMs": 5000
+    },
+    {
+      "id": "report",
+      "priority": 2,
+      "timeoutMs": 15000
+    },
+    {
+      "id": "cleanup",
+      "priority": 3,
+      "timeoutMs": 30000
+    }
+  ],
+  "endpoints": [
+    "https://example.com/api/jobs",
+    "https://example.com/api/jobs/audit"
+  ],
+  "features": {
+    "deadLetter": true,
+    "metrics": true,
+    "tracing": false
+  }
+}

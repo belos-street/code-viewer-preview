@@ -1,0 +1,41 @@
+/* Code viewer theme tokens */
+:root {
+  --bg-color: #ffffff;
+  --text-color: #24292f;
+  --accent-color: #0969da;
+  --border-color: #d0d7de;
+  --muted-color: #6e7781;
+}
+
+.code-viewer {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-color);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.code-viewer .view-line:hover {
+  background-color: rgba(9, 105, 218, 0.08);
+}
+
+.code-viewer .token.keyword {
+  color: var(--accent-color);
+  font-weight: 600;
+}
+
+.code-viewer .token.comment {
+  color: var(--muted-color);
+  font-style: italic;
+}
+
+@media (max-width: 640px) {
+  .code-viewer {
+    font-size: 13px;
+    border-radius: 6px;
+  }
+}

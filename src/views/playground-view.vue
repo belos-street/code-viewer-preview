@@ -23,6 +23,7 @@ import CodeClickPopup from '../components/code-click-popup.vue'
 import { generateLargeCode } from '../fixtures/large-code'
 import {
   getPresetById,
+  LOCAL_LANGUAGES,
   mapThemeForDarkMode,
   presets,
   resolveBuiltInPlugins,
@@ -139,6 +140,12 @@ const enginePhaseText = computed(() => {
     return `${t('engineFallback')}：${reason}`
   }
   return t('engineLoading')
+})
+
+const localLanguageUnsupportedHint = computed(() => {
+  if (engineMode.value !== 'local') return ''
+  if (LOCAL_LANGUAGES.includes(language.value)) return ''
+  return t('engineLocalUnsupported').replace('{lang}', String(language.value))
 })
 
 const localJsMs = ref<number | null>(null)
@@ -501,6 +508,7 @@ onBeforeUnmount(() => {
         </span>
       </div>
       <p v-if="engineMode === 'wasm'" class="engine-hint">{{ t('engineLangHint') }}</p>
+      <p v-if="localLanguageUnsupportedHint" class="engine-hint engine-hint-warning">{{ localLanguageUnsupportedHint }}</p>
     </div>
 
     <SearchBar
@@ -754,6 +762,10 @@ onBeforeUnmount(() => {
   color: var(--cv-text-secondary);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.engine-hint-warning {
+  color: var(--cv-warning);
 }
 
 .stress-banner {

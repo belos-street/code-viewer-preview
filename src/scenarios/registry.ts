@@ -30,7 +30,22 @@ export function getScenarioById(id: string | undefined): CodeViewerScenario | un
   return scenarios.find((item) => item.id === id)
 }
 
-export const LANGUAGES: LanguageProps[] = ['javascript', 'typescript', 'python', 'java', 'go', 'c', 'cpp']
+export const LOCAL_LANGUAGES: LanguageProps[] = ['javascript', 'typescript', 'python', 'java', 'go', 'c', 'cpp']
+
+export const WASM_ONLY_LANGUAGES: LanguageProps[] = [
+  'bash',
+  'csharp',
+  'css',
+  'html',
+  'json',
+  'markdown',
+  'php',
+  'rust',
+  'sql',
+  'yaml'
+]
+
+export const LANGUAGES: LanguageProps[] = [...LOCAL_LANGUAGES, ...WASM_ONLY_LANGUAGES]
 
 export const THEMES: Array<{ value: CodeViewerTheme; label: string; dark: boolean }> = [
   { value: CodeViewerTheme.VSCode, label: 'VS Code', dark: false },

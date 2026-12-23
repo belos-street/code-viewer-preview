@@ -23,21 +23,32 @@ const EXPECTED_EXT: Record<LanguageProps, string> = {
   java: '.java',
   go: '.go',
   c: '.c',
-  cpp: '.cpp'
+  cpp: '.cpp',
+  bash: '.sh',
+  csharp: '.cs',
+  css: '.css',
+  html: '.html',
+  json: '.json',
+  markdown: '.md',
+  php: '.php',
+  rust: '.rs',
+  sql: '.sql',
+  yaml: '.yaml'
 }
 
 describe('场景注册表与 presets / URL query', () => {
-  it('7 种语言的 queue 预设齐全、语言与扩展名正确、source 非空且无占位注释、行数 25～45', () => {
+  it('17 种语言的 queue / 主题预设齐全、语言与扩展名正确、source 非空且无占位注释、行数 25～45', () => {
+    expect(LANGUAGES).toHaveLength(17)
     for (const language of LANGUAGES) {
       const preset = presets.find((item) => item.language === language && item.fileName !== 'buggy-auth.js')
       expect(preset, `missing preset for ${language}`).toBeTruthy()
-      expect(preset!.fileName.endsWith(EXPECTED_EXT[language])).toBe(true)
+      expect(preset!.fileName.endsWith(EXPECTED_EXT[language as keyof typeof EXPECTED_EXT])).toBe(true)
       expect(preset!.source.length).toBeGreaterThan(100)
       expect(preset!.source).not.toContain('更多行')
       expect(preset!.source.endsWith('\n')).toBe(false)
       const lineCount = preset!.source.split('\n').length
-      expect(lineCount).toBeGreaterThanOrEqual(25)
-      expect(lineCount).toBeLessThanOrEqual(45)
+      const inRange = lineCount >= 25 && lineCount <= 45
+      expect(inRange, `${language} line count ${lineCount}`).toBe(true)
     }
   })
 
@@ -105,6 +116,7 @@ describe('场景注册表与 presets / URL query', () => {
     expect(emptyPlugins.engine).toBe('wasm')
     expect(parseSiteQuery('?engine=local').engine).toBe('local')
     expect(parseSiteQuery('?engine=wasm').engine).toBe('wasm')
+    expect(parseSiteQuery('?lang=rust&engine=local').lang).toBe('rust')
   })
 
   it('未知语言 / 主题 / 尺寸 / 视图 / 插件 / 预设 / 引擎参数安全回退或过滤', () => {
