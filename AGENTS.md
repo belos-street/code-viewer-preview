@@ -1,13 +1,13 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。可选 V1-P3 WASM 本体未做）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground 支持 JS / WASM 引擎切换、耗时对比与降级展示，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI / Pages 无 WASM 时自动降级本地 JS）。
 
 ## 概述
 
 本仓库正在从 v0.1 单包 Vue 组件演进为「框架无关 Core + 薄框架适配层」的 Monorepo 组件库：
 
-- `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、搜索与两份 CSS。
+- `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、coder-mate WASM 高亮插件工厂（`createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，经 `/plugins` 转发给 Vue / React）、搜索与两份 CSS。
 - `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
 - `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（本地包已实现，目标 v1.1 发布），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `upgrade_plan.md` §9/§13 与 `code-viewer-adapter-patterns`。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
@@ -58,18 +58,19 @@ pnpm test:unit --run
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库）；`base` 默认 `/code-viewer-preview/`，可用 `BASE_URL=/ pnpm build` 覆盖为根路径 |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
 | 本地生产预览 | `pnpm preview` | 默认端口 4173，访问路径同样带 `/code-viewer-preview/` |
+| 同步 coder-mate WASM 产物（可选） | `pnpm sync:wasm` | 从同级 `../coder-mate-core`（可用 `--core` / `CODER_MATE_CORE_DIR` 覆盖）编译 `coder-mate.wasm` 并复制匹配 Go 工具链的 `wasm_exec.js` 到 `public/wasm/`；生成物已 gitignore 不入库，CI / Pages 不依赖，缺失时 Playground 自动降级本地 JS |
 
 注意：删除源文件后若 `vue-tsc --build` 报 `TS6053` 找不到已删除文件，是 `node_modules/.tmp/*.tsbuildinfo` 增量缓存残留，删除该目录下 `.tsbuildinfo` 后重跑即可。
 
 CI 与 Pages 约定（`.github/workflows/`）：
 
 - `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
-- `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。
+- `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流**不执行 `pnpm sync:wasm`**，线上没有 `.wasm` / `wasm_exec.js`，Playground 切到 WASM 引擎时自动降级本地 JS 并展示原因；若要让线上跑真 WASM，需显式在 `pages.yml` 增加 checkout `belos-street/coder-mate-core` + `actions/setup-go` + `pnpm sync:wasm`（默认未启用）。
 - P4 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行（默认**不发 npm**，走 GitHub Pages + GitHub Release）。当前用户已确认三包家族锁步升 `1.0.0`（含 React）并授权先 `git push` 跑 CI / Pages；tag 与 Release 须等 CI / Pages 远端跑绿后再经确认执行。
 
 ## 架构铁律（违反即返工）
 
-1. **Core 纯净性**：`packages/core/src` 任何文件（含测试以外的运行时代码）不得 import `vue`、`react`、`pinia`，不得依赖 DOM API（`window` / `document`）。纯数据进、纯数据出；DOM `Range` 计算、事件坐标、`MouseEvent` 处理只放在框架适配层。
+1. **Core 纯净性**：`packages/core/src` 任何文件（含测试以外的运行时代码）不得 import `vue`、`react`、`pinia`，不得依赖 DOM API（`window` / `document`）。纯数据进、纯数据出；DOM `Range` 计算、事件坐标、`MouseEvent` 处理只放在框架适配层。WASM 高亮加载器（`plugins/wasm-syntax-highlight.ts`）只使用标准全局能力 `globalThis` / `fetch` / `WebAssembly` / `new Function`（执行 `wasm_exec.js`），不触碰 DOM，因此保留在 Core 并经 `/plugins` 同时供 Vue 与 React 复用；测试通过注入 `loader` / `loadWasmExec` / `fetchImpl` 覆盖，不依赖真实 `.wasm` 二进制。
 2. **依赖方向单向**：`core` 不依赖任何其他包 → `vue` 依赖 `core`（`vue` 为 peerDependency）、`react` 依赖 `core`（`react` / `react-dom` 为 peerDependency）→ `src/` Playground 依赖包名导入（经根 Vite alias / tsconfig paths 映射到源码）。禁止 `vue` 或 `react` 反向 import 根 `src/`，禁止 `src/` 深层相对路径 import 包内部文件；`packages/react` 运行时代码严禁 import Vue（跨框架 DOM 对照测试仅放在 `src/__tests__/cross-adapter.spec.tsx`，且 `tsconfig.build.json` 已排除 `src/**/__tests__/**`）。
 3. **子路径导出同步与声明文件避坑**：新增包导出子路径时，必须同时改：包的 `vite.config.ts` `lib.entry`、包的 `package.json` `exports`（`types` 指向实际生成的 `.d.ts` 文件名，注意源码文件名与入口 key 可能不同）、根 `vite.config.ts` alias 与根 `tsconfig.app.json` paths（若 `packages/vue` 本地类型检查引用则还要改 `packages/vue/tsconfig.json` paths，含自身包名各子路径映射到 `./src/*` 源码，严禁依赖未构建的 `dist/*.d.ts` 导致干净 clone 未跑 `build:lib` 时 `pnpm type-check` 报错），并补 `exports.spec.ts` 断言。各包 `tsconfig.build.json` 必须显式 `"paths": {}`（覆盖开发 tsconfig 指向 `../core/src` 的 paths，否则 tsc emit 会把 Core 源码拉进 `rootDir` 报 TS6059）。Core `src/plugin.ts` 必须转发 `./plugins-entry` 与 `./tokenizer-entry`，不能写 `./plugins` 或 `./tokenizer`（否则 `dist` 下同名 `plugins.js` / `tokenizer.js` 会被 TS 解析进 `.d.ts` 抢走相对路径导致丢导出类型，tgz 冒烟必炸）；`src/` 目录严禁残留编译出的 `.d.ts` 文件（门禁会检查）。
 4. **样式显式引入**：JS/TS 运行时代码不 import CSS；使用者显式引入 `style.css` 和 `plugin/style.css`。主题配色走 CSS 变量（外壳 `--code-viewer-*` 与 token `--xxx-color`），切换 `theme` 只换 `data-theme` 不重新分词。

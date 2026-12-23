@@ -46,14 +46,20 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
 
 ## 自定义分词与高亮引擎（含 WASM 接入）
 
-两种方式按场景选：
+三种方式按场景选：
 
 1. **同步分词并想复用内置高亮插件与全局缓存**：调用 `registerTokenizer(language, factory)`（从 `/tokenizer` 导入）注册 `TokenizerFactory`，组件 `language` 传该语言字符串即可。重复注册会清实例与行缓存；语言未注册才回退 `generic`。
-2. **异步或外部引擎（如 WASM）**：用 `createSyntaxHighlightPlugin({ tokenize, cacheKey, maxCacheSize })` 创建插件并**替换** `:plugins` 中的 `SyntaxHighlightPlugin`（两者 name 都是 `'syntax-highlight'`，同名互斥，不要同时放）。
+2. **异步或外部引擎（逐行 tokenize）**：用 `createSyntaxHighlightPlugin({ tokenize, cacheKey, maxCacheSize })` 创建插件并**替换** `:plugins` 中的 `SyntaxHighlightPlugin`（两者 name 都是 `'syntax-highlight'`，同名互斥，不要同时放）。
    - `tokenize(content, language)` 返回 `Token[]` 或 `Promise<Token[]>`；把 WASM 初始化做成模块级单例 Promise 在 `tokenize` 内 `await`，避免每行重复加载 wasm。
    - 未自定义 `tokenize` 时插件直接走 `tokenizeLine` 同步快路径；注入自定义 `tokenize` 时插件内部用闭包 `Map` 做 FIFO 缓存（默认 2000），所以实例缓存要按插件实例隔离。
    - 依赖跨行状态的引擎：在 `cacheKey(content, language)` 中拼入文档版本号（代码变更递增版本号），避免同文本行在新上下文里命中旧 token。
    - `Token.className` 映射到现有类名（`token keyword`、`token string`、`token comment`、`token number`、`token function`、`token class-name`、`token identifier` 等）即可自动适配 8 套主题。记得处理 `line.meta?.disableSyntaxHighlight`（若自行写插件而非用工厂，工厂已内置处理）。
+3. **coder-mate-core WASM（跨行 FSM 状态，内置适配）**：直接用 `/plugins` 导出的 `createWasmSyntaxHighlightPlugin({ wasmUrl, wasmExecUrl, loader?, fallbackTokenize?, maxCacheSize?, timeoutMs?, onStatusChange? })`，同样替换 `SyntaxHighlightPlugin`。
+   - coder-mate WASM 契约：`coderMate.codeToTokens(code, lang)` 返回 `{ tokens: rows }`（按行分组的 `{ text, scope, line, col }`，行尾保留独立 `\n` / `\r\n` token，`col` 为 UTF-8 字节偏移）或 `{ error }`；WASM 入口在 `coder-mate-core/cmd/wasm`。
+   - 该引擎有跨行状态，工厂按 `context.codeLines` 整文档拼接 `\n` 后一次分词，再按 `line.index - 1` 切片映射到 `visibleLines`；整文档缓存 key 为「语言 + 全文 hash」（有上限 LRU，默认 8 个文档），**不能**再用逐行 `createSyntaxHighlightPlugin` 包裹。
+   - `mapCoderMateTokensToLineTokens` 会剔除行尾换行 token 并校验拼接结果与 `line.content` 完全一致，不一致时回退整行纯文本 token（防止列高亮 / 点击列错位）；`mapCoderMateScopeToClassName` 映射到内置 `.token.*` 类名并附 `data-scope`，切主题不重新分词。
+   - 失败降级：加载失败 / 超时 / `{ error }` / 异常自动降级本地 `tokenizeLine`，`onStatusChange` 上报 `loading | wasm | local-js` 及 `reason` / `initDurationMs` / `tokenizeDurationMs`；不要把降级当异常抛给控制台。
+   - 本地验证先 `pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被 gitignore 的 `public/wasm/coder-mate.wasm` 与匹配 `wasm_exec.js`（Go 1.24+ 在 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）；`.wasm` 不入库，CI / Pages 不跑该脚本，单测用 `loader` mock 覆盖路径。
 
 ## 面向 SAST / SCA 的典型插件组合模式
 

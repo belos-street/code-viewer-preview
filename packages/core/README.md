@@ -10,6 +10,7 @@
 - 代码搜索 `searchCodeLines`（关键字 / 正则 / 大小写 / 全词 / `maxResults`，零宽正则与非法正则安全处理）。
 - 7 种内置语言分词器 + generic 回退、行级 Token 缓存、`registerTokenizer` 自定义语言注册。
 - 4 个内置插件与语法高亮注入工厂 `createSyntaxHighlightPlugin`（支持同步或异步 WASM 分词函数）。
+- coder-mate-core WASM 专用适配工厂 `createWasmSyntaxHighlightPlugin` 与 `loadCoderMateWasm`（整文档分词保留跨行状态、Scope 映射 `.token.*`、文档级 LRU 缓存、加载/超时/`{ error }` 自动降级本地 JS 并回调状态与耗时；纯标准全局 API，无 DOM 依赖）。
 - 两份 CSS：外壳主题变量与布局（`style.css`）、Token 配色与行号/列高亮样式（`plugin/style.css`）。
 
 ## 子路径入口
@@ -17,7 +18,7 @@
 | 子路径 | 内容 |
 |---|---|
 | `@belos-street/code-viewer-core` | 核心类型、`createCodeViewerEngine`、`LineProcessor`、`PluginManager`、虚拟滚动纯函数、`searchCodeLines`、事件总线（不含内置插件与分词器，便于 tree-shake） |
-| `@belos-street/code-viewer-core/plugins` | 4 个内置插件与 `createSyntaxHighlightPlugin` |
+| `@belos-street/code-viewer-core/plugins` | 4 个内置插件、`createSyntaxHighlightPlugin`、`createWasmSyntaxHighlightPlugin`、`loadCoderMateWasm`、`mapCoderMateScopeToClassName`、`mapCoderMateTokensToLineTokens` 与相关类型 |
 | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、`clearTokenizeCache` 与各语言 `TokenizerFactory` |
 | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：等价合并导出 `plugins` 与 `tokenizer` 的全部内容 |
 | `@belos-street/code-viewer-core/style.css` | 外壳与 8 套内置主题 CSS 变量（需显式 import） |

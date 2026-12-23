@@ -6,7 +6,7 @@
 
 A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.0.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; the default release channel is **GitHub Pages + GitHub Release**, and **they are not published to npm**.
 
-Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 8 built-in themes plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`).
+Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 8 built-in themes plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`). The companion Go FSM engine [coder-mate-core](https://github.com/belos-street/coder-mate-core) can be plugged in as an optional WASM highlighting backend (`createWasmSyntaxHighlightPlugin`) with automatic fallback to local JS.
 
 ## Packages and local development
 
@@ -31,7 +31,10 @@ pnpm exec eslint .              # Read-only ESLint check (pnpm lint also applies
 pnpm build:lib                  # Build Core, Vue and React npm packages into their dist/ folders
 pnpm build                      # Build the Playground site into the root dist/
 pnpm preview                    # Preview the built Playground site locally
+pnpm sync:wasm                  # Optional: compile coder-mate.wasm + matching wasm_exec.js into public/wasm/ (gitignored)
 ```
+
+`pnpm sync:wasm` reads the sibling `../coder-mate-core` repository by default (override with `--core <path>` or `CODER_MATE_CORE_DIR`) and requires a local Go toolchain (`wasm_exec.js` is copied from `$(go env GOROOT)/lib/wasm/wasm_exec.js`). Generated `public/wasm/*.wasm` and `public/wasm/wasm_exec.js` are gitignored and never committed; `pnpm install`, CI and Pages builds do not depend on this script, and the Playground automatically falls back to local JS highlighting with a visible reason when WASM assets are missing.
 
 ## Installation and styles
 
@@ -96,7 +99,7 @@ All three packages share the same subpath layout and support tree-shaking:
 | Subpath (shown with the Vue package name) | Export contents |
 |---|---|
 | `@belos-street/code-viewer` | Framework component (`CodeViewer`, absent from Core) + all public Core types and pure functions: `Plugin` / `PluginManager`, `createCodeViewerEngine`, `computeOffsets` / `getLineHeight` / `getVisibleRange`, `searchCodeLines`, event bus (the root entry does **not** bundle the built-in plugins or tokenizers) |
-| `@belos-street/code-viewer/plugins` | The 4 built-in plugins and factory: `SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin`, `LineNumberPlugin`, `ColumnHighlightPlugin`, `LineBgColorPlugin` |
+| `@belos-street/code-viewer/plugins` | The 4 built-in plugins and factories: `SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin` / `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm` / scope and line-token mapping helpers, `LineNumberPlugin`, `ColumnHighlightPlugin`, `LineBgColorPlugin` |
 | `@belos-street/code-viewer/tokenizer` | `tokenizeLine`, `registerTokenizer`, `clearTokenizeCache`, language `TokenizerFactory` classes and tokenizer types |
 | `@belos-street/code-viewer/plugin` | Backward-compatible subpath exporting both `plugins` and `tokenizer` contents |
 | `@belos-street/code-viewer/style.css` and `/plugin/style.css` | Explicit CSS entry points |
@@ -498,6 +501,44 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 // Pass :plugins="[WasmHighlightPlugin, LineNumberPlugin]" (do not also include SyntaxHighlightPlugin)
 ```
 
+### 3. Plugging in `coder-mate-core` WASM: `createWasmSyntaxHighlightPlugin`
+
+The companion [coder-mate-core](https://github.com/belos-street/coder-mate-core) repository exports `coderMate.codeToTokens(code, lang)` from its WASM entry (rows of `{ text, scope, line, col }`, no inline theme styles, or `{ error }`). This repository ships a dedicated adapter factory shared by Vue, React and pure Core:
+
+```bash
+pnpm sync:wasm   # Compile coder-mate.wasm + matching wasm_exec.js into public/wasm/ (generated files are gitignored)
+pnpm dev         # Open the Playground and switch "Highlight engine" to coder-mate WASM in the control bar
+```
+
+```ts
+import { createWasmSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
+import { LineNumberPlugin } from '@belos-street/code-viewer/plugin'
+
+const wasmHighlightPlugin = createWasmSyntaxHighlightPlugin({
+  // Adjust to your deployment base, e.g. '/code-viewer-preview/wasm/coder-mate.wasm'
+  wasmUrl: '/wasm/coder-mate.wasm',
+  // Must match the Go toolchain that compiled .wasm ($(go env GOROOT)/lib/wasm/wasm_exec.js)
+  wasmExecUrl: '/wasm/wasm_exec.js',
+  onStatusChange: (status) => {
+    // phase: 'idle' | 'loading' | 'wasm' | 'local-js'
+    // reason is set on fallback; initDurationMs / tokenizeDurationMs are measured milliseconds
+    console.log(status.phase, status.reason, status.initDurationMs, status.tokenizeDurationMs)
+  }
+})
+
+// Shares the name 'syntax-highlight' with the built-in SyntaxHighlightPlugin — mount one or the other
+const plugins = [LineNumberPlugin, wasmHighlightPlugin]
+```
+
+Behavior contract:
+
+- **Cross-line state**: joins `context.codeLines` with `\n` and calls `codeToTokens` once per document, then slices rows by `line.index - 1` for `visibleLines` (multi-line comments and template strings keep FSM state). Whole-document results are cached in a bounded LRU keyed by language + full-text hash (`maxCacheSize` defaults to 8 documents); only uncached visible lines produce `ProcessedResult`. `install` never blocks on loading; `uninstall` clears caches and invalidates in-flight async results.
+- **Line alignment and scope mapping**: strips a trailing standalone newline token (`\n` / `\r\n`) per row and verifies token text joins back to `line.content`; mismatches (missing blank-line data, CRLF edge cases) safely fall back to one plain token so column highlights and click columns stay aligned. Scopes map to built-in `.token.*` classes plus `data: { scope }` (no inline colors), so switching themes never re-tokenizes. `Token.col` is a 1-based inclusive **UTF-8 byte range**; rendering concatenates `text` in order and does not rely on column math.
+- **Fallback**: load failures, timeouts (`timeoutMs` default 15000), `{ error }` results, thrown exceptions or missing `tokens` automatically fall back to local `tokenizeLine` (override via `fallbackTokenize`) and report `local-js` plus a reason through `onStatusChange`. Load failures and per-language errors are remembered per plugin instance/language and retried after reinstall; no console errors are emitted.
+- **Language support**: coder-mate ships 17 languages (rust, css, json, markdown, bash and more) while local JS ships 7 (javascript / typescript / python / java / go / c / cpp). Languages supported by coder-mate but not locally highlight through WASM; languages unsupported by coder-mate or omitted fall back to local JS / `generic` with a visible reason.
+- **Custom loading**: inject a `loader` returning a custom `CoderMateWasmEngine` (tests, non-browser environments, custom wrappers), or call `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })` directly. It caches a module-level singleton Promise per URL pair, prefers `WebAssembly.instantiateStreaming` (falls back to `arrayBuffer` + `WebAssembly.instantiate` for non-`application/wasm` MIME or stream failure), and clears the cache on failure so the next call can retry.
+- **GitHub Pages note**: the Pages workflow does not run `pnpm sync:wasm`, so the online Playground has no `.wasm` / `wasm_exec.js` and automatically falls back to local JS with the reason shown when the WASM engine is selected. Run `pnpm sync:wasm` locally before `pnpm dev` / `pnpm preview` to verify real WASM.
+
 ## `PluginMeta` and search reference
 
 Common `meta` fields (`RawCodeLine.meta` is `Partial<PluginMeta>`):
@@ -573,7 +614,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main`, pull re
 
 Core coverage gate (`@vitest/coverage-v8`, exact same version as `vitest`): `include` covers all `packages/core/src/**/*.ts` runtime files (excluding tests, including files not imported by tests). Thresholds exceed the v1.0 plan floor of ≥70% statements:
 
-- Statements ≥ **90%**, Lines ≥ **90%**, Branches ≥ **85%**, Functions ≥ **95%** (current measured Core baseline: ~97.7% statements / ~98.8% lines / ~94.0% branches / 100% functions).
+- Statements ≥ **90%**, Lines ≥ **90%**, Branches ≥ **85%**, Functions ≥ **95%** (current measured Core baseline: ~97.53% statements / ~98.87% lines / ~91.88% branches / ~98.71% functions).
 - `fsModuleCache` is disabled in `vitest.config.ts` so pnpm peer-suffix changes or toggling `--coverage` never reuse a stale module graph.
 
 Before committing locally you can run the full deterministic release gate script (Core purity, subpath `exports` target existence, no `.d.ts` leftovers in `core/src`, README contract checks):
@@ -590,6 +631,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 
 - Uploads the root `dist/` artifact (`actions/upload-pages-artifact`) and deploys with `actions/deploy-pages` under `permissions: pages: write` + `id-token: write`.
 - `base` is controlled by the `BASE_URL` environment variable at build time: defaults to `/code-viewer-preview/`; for a custom domain root path set repository variable `PAGES_BASE_URL=/` (Settings → Secrets and variables → Actions → Variables) or build locally with `BASE_URL=/ pnpm build`.
+- The Pages workflow does not run `pnpm sync:wasm`, so the online site ships without WASM files and falls back to local JS highlighting; to enable real WASM online, add a step in `pages.yml` that checks out `belos-street/coder-mate-core`, installs a matching Go toolchain via `actions/setup-go`, and runs `pnpm sync:wasm` before building (not enabled by default).
 
 ## Browser support and release status
 

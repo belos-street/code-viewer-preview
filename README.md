@@ -6,7 +6,7 @@
 
 一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Core（`@belos-street/code-viewer-core`）、Vue 3 组件包（`@belos-street/code-viewer`）与 React 薄适配包（`@belos-street/code-viewer-react`），三包版本统一锁步为 **`1.0.0`**；Core 引擎与插件契约不依赖任何框架。
 
-内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。
+内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。配套的 Go FSM 高亮引擎 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 可作为可选 WASM 高亮后端接入（`createWasmSyntaxHighlightPlugin`），加载失败自动降级本地 JS。
 
 ## 本地开发与预览
 
@@ -32,7 +32,10 @@ pnpm type-check       # vue-tsc / tsc 类型检查（根 + 三包）
 pnpm lint             # ESLint 检查并自动修复（只读检查用 pnpm exec eslint .）
 pnpm build:lib        # 依次构建 Core、Vue、React 三个 npm 包到各自 dist/
 pnpm build            # 构建 Playground 站点到根 dist/
+pnpm sync:wasm        # 可选：从本地 ../coder-mate-core 编译 coder-mate.wasm 与匹配 wasm_exec.js 到 public/wasm/（产物不入库）
 ```
+
+`pnpm sync:wasm` 默认读取仓库同级的 `../coder-mate-core`（可用 `--core <路径>` 或环境变量 `CODER_MATE_CORE_DIR` 覆盖），需要本机 Go 工具链（`wasm_exec.js` 取自 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）。生成的 `public/wasm/*.wasm` 与 `public/wasm/wasm_exec.js` 已在 `.gitignore` 中忽略、不入库；`pnpm install`、CI 与 Pages 构建均不依赖该脚本，缺少 WASM 产物时 Playground 自动降级本地 JS 并展示降级原因。
 
 ## 安装与样式引入
 
@@ -84,7 +87,7 @@ React 包把前缀换成 `@belos-street/code-viewer-react`（`style.css` 与 `pl
 | Vue 包子路径 | Core 包子路径 | 导出内容 |
 |---|---|---|
 | `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无，React 包为 React 组件）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、事件总线（Core 根入口不含内置插件与分词器） |
-| `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | 4 个内置插件与工厂：`SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin`、`LineNumberPlugin`、`ColumnHighlightPlugin`、`LineBgColorPlugin` |
+| `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | 4 个内置插件与工厂：`SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin` / `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm` / Scope 与行 token 映射纯函数、`LineNumberPlugin`、`ColumnHighlightPlugin`、`LineBgColorPlugin` |
 | `@belos-street/code-viewer/tokenizer` | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、各语言 `TokenizerFactory` 类与分词接口类型 |
 | `@belos-street/code-viewer/plugin` | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：同时导出上面的 `plugins` 与 `tokenizer` 内容 |
 
@@ -466,6 +469,44 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 // 使用时传给 :plugins="[WasmHighlightPlugin, LineNumberPlugin]"（不要同时再放内置 SyntaxHighlightPlugin，二者同名互斥）
 ```
 
+### 3. 直接接入 `coder-mate-core` WASM：`createWasmSyntaxHighlightPlugin`
+
+配套仓库 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 的 WASM 入口已导出 `coderMate.codeToTokens(code, lang)`（返回按行分组的 `{ tokens: [{ text, scope, line, col }][] }` 或 `{ error }`，不含主题内联样式）。本仓库提供专用适配工厂，Vue / React / Core 用法完全一致：
+
+```bash
+pnpm sync:wasm   # 编译 coder-mate.wasm 与复制匹配 Go 工具链的 wasm_exec.js 到 public/wasm/（生成物不入库）
+pnpm dev         # 打开 Playground，在控制栏「高亮引擎」切到 coder-mate WASM 查看耗时对比与降级演示
+```
+
+```ts
+import { createWasmSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
+import { LineNumberPlugin } from '@belos-street/code-viewer/plugin'
+
+const wasmHighlightPlugin = createWasmSyntaxHighlightPlugin({
+  // 按部署 base 调整，例如 '/code-viewer-preview/wasm/coder-mate.wasm'
+  wasmUrl: '/wasm/coder-mate.wasm',
+  // 必须与编译 .wasm 的 Go 工具链版本一致（$(go env GOROOT)/lib/wasm/wasm_exec.js）
+  wasmExecUrl: '/wasm/wasm_exec.js',
+  onStatusChange: (status) => {
+    // phase: 'idle' | 'loading' | 'wasm' | 'local-js'
+    // 降级时 reason 给出原因；initDurationMs / tokenizeDurationMs 为实测毫秒值
+    console.log(status.phase, status.reason, status.initDurationMs, status.tokenizeDurationMs)
+  }
+})
+
+// 与内置 SyntaxHighlightPlugin 同名（syntax-highlight）互斥，二选一
+const plugins = [LineNumberPlugin, wasmHighlightPlugin]
+```
+
+行为约定：
+
+- **跨行状态**：按 `context.codeLines` 以 `\n` 拼接整文档一次调用 `codeToTokens`，再按 `line.index - 1` 切片映射到 `visibleLines`，多行注释 / 跨行模板字符串等 FSM 跨行状态正确；整文档结果按「语言 + 全文 hash」做有上限 LRU 缓存（`maxCacheSize` 默认 8 个文档），只对未缓存行生成 `ProcessedResult`。`install` 不会阻塞等待加载，`uninstall` 清空文档缓存并失效在途异步结果。
+- **行对齐与 Scope 映射**：每行剔除末尾独立换行 token（`\n` / `\r\n`）并校验 token 拼接与 `line.content` 完全一致，不一致（如空行缺失数据、CRLF 边界差异）安全回退整行纯文本 token，避免列高亮与点击列错位；`scope` 映射到内置 `.token.*` 类名并附 `data: { scope }`，不写内联色，8 套主题切换零重分词。`Token.col` 是 1 起始双端闭合的 **UTF-8 字节偏移**，渲染只按顺序拼接 `text`，不使用列号换算。
+- **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。
+- **语言支持**：coder-mate 支持 17 种语言（含 rust、css、json、markdown、bash 等），本地 JS 内置 7 种（javascript / typescript / python / java / go / c / cpp）。`language` 为 coder-mate 支持而本地未内置的语言时由 WASM 正常高亮（本地 JS 仅能回退 `generic`）；coder-mate 不支持或未指定语言时优先降级本地 JS / `generic`，状态栏给出降级原因。
+- **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
+- **Pages 线上说明**：当前 GitHub Pages 工作流不执行 `pnpm sync:wasm`，线上没有 `.wasm` / `wasm_exec.js`，因此线上 Playground 在切到 WASM 引擎时会自动降级本地 JS 并展示原因；本地 `pnpm sync:wasm` 后 `pnpm dev` / `pnpm preview` 即可验证真实 WASM 生效。
+
 ## `PluginMeta` 与搜索参考
 
 常用 `meta` 字段（`RawCodeLine.meta` 为 `Partial<PluginMeta>`）：
@@ -546,7 +587,7 @@ GitHub Actions CI（`.github/workflows/ci.yml`）在 `main` 推送、任意 PR �
 
 Core 覆盖率门禁使用 `@vitest/coverage-v8`（与根 `vitest` 版本严格一致，`5.1.2`），`include` 统计 `packages/core/src/**/*.ts`（排除测试文件；Vitest 5 指定 `include` 后未被测试 import 的源文件也计入分母）：
 
-- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.71% 语句 / 98.76% 行 / 94.01% 分支 / 100% 函数**。
+- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.53% 语句 / 98.87% 行 / 91.88% 分支 / 98.71% 函数**。
 - 报告输出到已 gitignore 的 `coverage/`（终端 text 摘要 + `json-summary`）。
 - `vitest.config.ts` 关闭了 Vitest 5 的 `fsModuleCache`：本仓库 transform 占比很小，避免 pnpm peer 后缀变化或在开关 `--coverage` 之间切换时复用旧模块图导致 `vitest` 双实例。
 
@@ -565,6 +606,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 - 产物只取 `vite build` 的根 `dist/`，**不生成也不提交 `docs/`**（旧的 `scripts/build-docs.mjs` 与 `build:docs` 脚本已删除）。
 - 部署 `base` 由构建时的 `BASE_URL` 环境变量控制：默认 `/code-viewer-preview/`；绑定自定义域名需要在仓库根路径部署时，在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `PAGES_BASE_URL=/` 即可（无需改代码）。本地也可用 `BASE_URL=/ pnpm build` 验证根路径构建。
 - 工作流内 `configure-pages` 配置了 `enablement: true`；若组织策略限制 token 开启 Pages，可在首次推送后到仓库 **Settings → Pages → Build and deployment** 手动将 Source 选为 **GitHub Actions**，再重新运行 Pages 工作流。
+- Pages 工作流不执行 `pnpm sync:wasm`，线上默认不包含 WASM 文件，Playground 会自动降级本地 JS 高亮；若希望线上也运行真 WASM，可在 `pages.yml` 中 checkout `belos-street/coder-mate-core`、用 `actions/setup-go` 安装与 `wasm_exec.js` 匹配的 Go 并执行 `pnpm sync:wasm` 后再构建（需要显式调整远端工作流，默认未启用）。
 
 ## 浏览器支持与发布状态
 
