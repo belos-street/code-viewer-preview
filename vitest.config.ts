@@ -8,7 +8,10 @@ export default mergeConfig(
     test: {
       environment: 'jsdom',
       setupFiles: [fileURLToPath(new URL('./vitest.setup.ts', import.meta.url))],
-      include: ['packages/**/__tests__/**/*.spec.ts', 'src/**/__tests__/**/*.spec.ts'],
+      include: [
+        'packages/**/__tests__/**/*.spec.{ts,tsx}',
+        'src/**/__tests__/**/*.spec.{ts,tsx}'
+      ],
       exclude: [...configDefaults.exclude, 'e2e/**'],
       root: fileURLToPath(new URL('./', import.meta.url))
     }

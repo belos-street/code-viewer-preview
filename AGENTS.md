@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐与 §11 AI 协作/代码质量优化；React 适配层（目标 v1.1）已确认要开发，后续待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐与 §11–§13 优化批次；React 薄适配包 `@belos-street/code-viewer-react` 本地代码已实现并通过单测与 tgz 冒烟（npm 未发布，目标 v1.1），后续待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
 
 ## 概述
 
@@ -9,7 +9,7 @@
 
 - `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、搜索与两份 CSS。
 - `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
-- React 适配层（规划包目录 `packages/react`，包名 `@belos-street/code-viewer-react`）：**已确认要开发**（目标版本 v1.1，用户已明确立项；当前处于契约与技能准备阶段），契约见 `upgrade_plan.md` §9 与 `code-viewer-adapter-patterns`，声明式行盒子契约与 Vue `#line-box` 同源。
+- `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（本地包已实现，目标 v1.1 发布），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `upgrade_plan.md` §9/§13 与 `code-viewer-adapter-patterns`。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
 
 ## 环境自检与 Bootstrap（首次接手或环境异常时按序执行）
@@ -35,6 +35,7 @@ pnpm 12 在本仓库的三条硬规则（踩过坑，必须遵守）：
 1. 构建脚本审批写在 `pnpm-workspace.yaml` 的 `allowBuilds: { esbuild: true }`，`package.json` 里的 `pnpm` 字段已被 pnpm 12 废弃忽略。
 2. 依赖 `overrides` 必须写在 `pnpm-workspace.yaml`（例如本地 `pnpm pack` 冒烟工程里的 `overrides` 指向本地 core tgz），不要写进临时工程的 `package.json` 的 `pnpm` 字段（实测触发 registry 404）。
 3. 新装发布时间很近的包若被供应链冷却期拦截，按需在 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 精确放行具体包版本（参考现有 `eslint-plugin-vue@10.14.0`），不要全局关闭冷却保护。
+4. 改 `package.json` 依赖请用 `pnpm add` / `pnpm remove` 串行执行，**绝不与并行 `Edit`/`Write` 同时修改 `package.json`**（会互相覆盖）。在根与包子包同时安装同一个带 peer 依赖的包（如 `@testing-library/react`）曾触发根 importer 写入无 peer 后缀版本导致根链接悬空——因此 `@testing-library/react` 只装在 `packages/react` 的 `devDependencies` 中（跨框架对照测试放在 `packages/react/src/__tests__/` 内借用根已装的 `vue` / `@vue/test-utils`，根不装 React）。修改依赖后若报 `ERR_PNPM_OUTDATED_LOCKFILE`，先 `pnpm install --lockfile-only` 再 `pnpm install`。
 
 ### 自检 3 · 快速冒烟
 
@@ -49,10 +50,10 @@ pnpm test:unit --run
 
 | 目的 | 命令 | 注意 |
 |---|---|---|
-| 类型检查（根 + 两包） | `pnpm type-check` | 根 `vue-tsc --build` + 各包 `tsc` / `vue-tsc` |
+| 类型检查（根 + 三包） | `pnpm type-check` | 根 `vue-tsc --build`（排除 `packages/react` 由根检查）+ 各包 `tsc` / `vue-tsc`（React 测试由 `packages/react` 自带 `tsc` 严格检查） |
 | Lint | `pnpm lint` | 脚本自带 `--fix` 会改文件；只读检查用 `pnpm exec eslint .` |
 | 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
-| 构建库产物 | `pnpm build:lib` | 先 Core 后 Vue；各自 `vite build` + `tsc/vue-tsc` emit d.ts |
+| 构建库产物 | `pnpm build:lib` | 先 Core 再 Vue 再 React；各自 `vite build` + `tsc/vue-tsc` emit d.ts（React/Vue 复制 Core 两份 CSS） |
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库） |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
 | 本地生产预览 | `pnpm preview` | 默认端口 4173，访问路径同样带 `/code-viewer-preview/` |
@@ -62,8 +63,8 @@ pnpm test:unit --run
 ## 架构铁律（违反即返工）
 
 1. **Core 纯净性**：`packages/core/src` 任何文件（含测试以外的运行时代码）不得 import `vue`、`react`、`pinia`，不得依赖 DOM API（`window` / `document`）。纯数据进、纯数据出；DOM `Range` 计算、事件坐标、`MouseEvent` 处理只放在框架适配层。
-2. **依赖方向单向**：`core` 不依赖任何其他包 → `vue` 依赖 `core`（`vue` 为 peerDependency）→ `src/` Playground 依赖包名导入（经根 Vite alias / tsconfig paths 映射到源码）。禁止 `vue` 反向 import 根 `src/`，禁止 `src/` 深层相对路径 import 包内部文件。
-3. **子路径导出四处同步**：新增包导出子路径时，必须同时改：包的 `vite.config.ts` `lib.entry`、包的 `package.json` `exports`（`types` 指向实际生成的 `.d.ts` 文件名，注意源码文件名与入口 key 可能不同）、根 `vite.config.ts` alias 与根 `tsconfig.app.json` paths（若 `packages/vue` 本地类型检查引用则还要改 `packages/vue/tsconfig.json` paths），并补 `exports.spec.ts` 断言。
+2. **依赖方向单向**：`core` 不依赖任何其他包 → `vue` 依赖 `core`（`vue` 为 peerDependency）、`react` 依赖 `core`（`react` / `react-dom` 为 peerDependency）→ `src/` Playground 依赖包名导入（经根 Vite alias / tsconfig paths 映射到源码）。禁止 `vue` 或 `react` 反向 import 根 `src/`，禁止 `src/` 深层相对路径 import 包内部文件；`packages/react` 运行时代码严禁 import Vue（跨框架 DOM 对照测试仅放在 `src/__tests__/cross-adapter.spec.tsx`，且 `tsconfig.build.json` 已排除 `src/**/__tests__/**`）。
+3. **子路径导出同步与声明文件避坑**：新增包导出子路径时，必须同时改：包的 `vite.config.ts` `lib.entry`、包的 `package.json` `exports`（`types` 指向实际生成的 `.d.ts` 文件名，注意源码文件名与入口 key 可能不同）、根 `vite.config.ts` alias 与根 `tsconfig.app.json` paths（若 `packages/vue` 本地类型检查引用则还要改 `packages/vue/tsconfig.json` paths），并补 `exports.spec.ts` 断言。各包 `tsconfig.build.json` 必须显式 `"paths": {}`（覆盖开发 tsconfig 指向 `../core/src` 的 paths，否则 tsc emit 会把 Core 源码拉进 `rootDir` 报 TS6059）。Core `src/plugin.ts` 必须转发 `./plugins-entry` 与 `./tokenizer-entry`，不能写 `./plugins` 或 `./tokenizer`（否则 `dist` 下同名 `plugins.js` / `tokenizer.js` 会被 TS 解析进 `.d.ts` 抢走相对路径导致丢导出类型，tgz 冒烟必炸）；`src/` 目录严禁残留编译出的 `.d.ts` 文件（门禁会检查）。
 4. **样式显式引入**：JS/TS 运行时代码不 import CSS；使用者显式引入 `style.css` 和 `plugin/style.css`。主题配色走 CSS 变量（外壳 `--code-viewer-*` 与 token `--xxx-color`），切换 `theme` 只换 `data-theme` 不重新分词。
 5. **DOM class 与数据契约稳定**：保持既有 DOM class（`code-viewer`、`code-viewer-content`、`view-scroll-placeholder`、`view-lines`、`view-line`（带 `data-line-id`）、`view-line-content`、`line-number`、`line-content`、`line-box`、`column-highlight`）与 `LineViewModel` 字段不变；`.column-highlight` 设了 `pointer-events: none`，点击交互一律走 `.line-content` 冒泡或 `code-click`。声明式行盒子统一用 `meta.boxData` + Vue `#line-box` 插槽 / React `renderBox`（入参均为 Core `LineBoxRenderProps`），自动高度走 Core `getLineHeight` 实测参数与 `engine.setMeasuredBoxHeight`（DOM 测量只在适配层）。
 6. **Sample 隔离**：`src/samples/**` 是演示用的真实源码文本（含故意缺陷代码），已通过 `tsconfig.app.json` exclude 与 eslint `globalIgnores` 排除，只准用 `import.meta.glob(..., { query: '?raw' })` 作为文本读取，禁止当成模块 import 执行或手写逐个 import。

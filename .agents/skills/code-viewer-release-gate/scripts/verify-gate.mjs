@@ -69,6 +69,7 @@ function runStaticChecks() {
 
   const corePkg = JSON.parse(readFileSync(path.join(repoRoot, 'packages/core/package.json'), 'utf8'))
   const vuePkg = JSON.parse(readFileSync(path.join(repoRoot, 'packages/vue/package.json'), 'utf8'))
+  const reactPkg = JSON.parse(readFileSync(path.join(repoRoot, 'packages/react/package.json'), 'utf8'))
   const forbiddenCoreDeps = ['vue', 'react', 'pinia']
   const leakedDeps = []
 
@@ -84,6 +85,15 @@ function runStaticChecks() {
     pass('Core package.json 不含 vue / react / pinia 依赖声明')
   }
 
+  const coreSrcArtifacts = walkFiles(path.join(repoRoot, 'packages/core/src')).filter((file) =>
+    file.endsWith('.d.ts')
+  )
+  if (coreSrcArtifacts.length > 0) {
+    fail(`Core src 目录混入 .d.ts 产物文件：${coreSrcArtifacts.map((f) => path.relative(repoRoot, f)).join(', ')}`)
+  } else {
+    pass('Core src 目录无 .d.ts 编译残留（不污染类型解析）')
+  }
+
   const coreDist = path.join(repoRoot, 'packages/core/dist')
   const coreArtifacts = walkFiles(coreDist).filter((file) => file.endsWith('.js') || file.endsWith('.d.ts'))
   const importPattern = /\b(?:from|import)\s*\(?\s*['"](?:vue|react|pinia)['"]/
@@ -96,8 +106,12 @@ function runStaticChecks() {
     pass(`Core dist 共 ${coreArtifacts.length} 个 JS/d.ts 文件无 vue/react/pinia 导入`)
   }
 
-  for (const pkg of [corePkg, vuePkg]) {
-    const pkgDir = path.join(repoRoot, 'packages', pkg === corePkg ? 'core' : 'vue')
+  for (const [dirName, pkg] of [
+    ['core', corePkg],
+    ['vue', vuePkg],
+    ['react', reactPkg]
+  ]) {
+    const pkgDir = path.join(repoRoot, 'packages', dirName)
     const relTargets = []
     collectExportPaths(pkg.exports, relTargets)
     const missing = relTargets.filter((rel) => !existsSync(path.join(pkgDir, rel)))
@@ -106,6 +120,17 @@ function runStaticChecks() {
     } else {
       pass(`${pkg.name} 全部 ${relTargets.length} 个 exports 目标文件存在`)
     }
+  }
+
+  const forbiddenReactPeer = ['pinia', 'vue']
+  const reactDepsText = JSON.stringify({
+    dependencies: reactPkg.dependencies || {},
+    peerDependencies: reactPkg.peerDependencies || {}
+  })
+  if (forbiddenReactPeer.some((name) => reactDepsText.includes(`"${name}"`))) {
+    fail('React 包 dependencies / peerDependencies 含 pinia 或 vue')
+  } else {
+    pass('React 包 dependencies 与 peerDependencies 不含 pinia / vue')
   }
 
   const forbiddenVuePeer = ['pinia', 'react']

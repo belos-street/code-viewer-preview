@@ -39,18 +39,22 @@ pnpm build
 ## 手动静态核验要点
 
 - **Core 纯净性**：`packages/core/package.json` 的 dependencies / devDependencies / peerDependencies 不含 `vue`、`react`、`pinia`；`packages/core/dist` 的 `.js` 和 `.d.ts` 中 grep `from 'vue'`、`from 'react'`、`from 'pinia'` 零匹配。
-- **包元数据**：Vue `package.json` 的 `peerDependencies` 含 `vue`，`dependencies` 含 `@belos-street/code-viewer-core`，不含 `pinia` / `react`；两包均无 `"private": true` 阻塞发布（版本号 bump 属 P4）。
-- **exports 与产物**：两包 `package.json` `exports` 中声明的每个 `types` 和 `import` 路径在对应 `dist/` 下真实存在；用 Node ESM 实际 import 一次 `dist/index.js`、`dist/plugin.js`、`dist/plugins.js`、`dist/tokenizer.js`（多入口共享 chunk 由相对路径互相 import 属正常产物结构，包内相对导入不受 exports 限制）。
-- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/` 未被 git 跟踪；`src/example` 与 `src/code-examples` 已删除不得恢复。
+- **包元数据**：Vue `package.json` 的 `peerDependencies` 含 `vue`、React 包 `peerDependencies` 含 `react` / `react-dom`，两者 `dependencies` 均只含 `@belos-street/code-viewer-core`（Vue 不含 `pinia` / `react`，React 不含 `pinia` / `vue`）；三包均无 `"private": true` 阻塞发布（版本号 bump 属 P4）。
+- **exports 与产物**：三包 `package.json` `exports` 中声明的每个 `types` 和 `import` 路径在对应 `dist/` 下真实存在（脚本 `verify-gate.mjs` 已对三包逐项检查）；用 Node ESM 实际 import 一次 `dist/index.js`、`dist/plugin.js`、`dist/plugins.js`、`dist/tokenizer.js`（多入口共享 chunk 由相对路径互相 import 属正常产物结构，包内相对导入不受 exports 限制）。
+- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/` 未被 git 跟踪；`src/example` 与 `src/code-examples` 已删除不得恢复；`packages/core/src/` 无任何 `.d.ts` 编译残留（脚本 `verify-gate.mjs` 已强制检查，防止 `.d.ts` 旁路污染源码类型解析）。
+- **为什么必须真跑 tgz 冒烟而不只查 exports 文件存在**：exports 文件存在不代表 `.d.ts` 内部相对引用解析正确。实测曾出现 `core/dist/plugin.d.ts` 写 `./plugins` 被 TS 解析到同名打包产物 `dist/plugins.js` 导致 `LineNumberPlugin` 类型全部消失，以及外部工程无全局 CSS reset 时 `.code-viewer` `content-box` 溢出父容器遮挡下方按钮——这类问题只有全新临时工程 `pnpm install` + `tsc`/`vue-tsc` + `vite build` + 浏览器真实点击才能抓到。
 
-## 双 tgz `pnpm pack` 冒烟（对外安装消费验证必做）
+## 三包（或双包）tgz `pnpm pack` 冒烟（对外安装消费验证必做）
 
 Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override 被找到。步骤：
 
-1. 先 `pnpm build:lib`，再打包（打包前删除包根旧 `.tgz` 避免混淆）：
+1. 先 `pnpm build:lib`（保证 Vue/React `dist` 里的 CSS 是从最新 Core `dist` 复制来的），再打包到 `/tmp` 临时目录（不留在包根目录）：
    ```bash
+   mkdir -p /tmp/cv-pack-smoke
    pnpm --filter @belos-street/code-viewer-core pack --pack-destination /tmp/cv-pack-smoke
    pnpm --filter @belos-street/code-viewer pack --pack-destination /tmp/cv-pack-smoke
+   # 需要验证 React 包时追加：
+   pnpm --filter @belos-street/code-viewer-react pack --pack-destination /tmp/cv-pack-smoke
    ```
 2. 解包检查两个 tgz 内 `package/package.json` 的 `"@belos-street/code-viewer-core": "workspace:*"` 已被 pnpm 重写为具体版本号，且包含 `dist` 与 `LICENSE`（若有）。
 3. 在系统临时目录（如 `mktemp -d`）建全新最小 Vue 3 + Vite + TS 消费工程：
@@ -63,8 +67,11 @@ Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override
      若临时工程报构建脚本审批错误，同文件补 `allowBuilds: { esbuild: true }`。
    - `pnpm install` 后在 `node_modules/@belos-street/code-viewer-core` 执行 `readlink -f` 确认解析到本地 tgz 而不是 registry。
 4. 写最小 SFC：挂载 `CodeViewer` + 4 个内置插件、两份 CSS（`style.css` 与 `plugin/style.css`）显式 import；测试：① 切换 `:code`、`:language`、`:theme`、`:size`；② 不装高亮插件时切换 8 套 `theme` 外壳变量仍生效；③ `code-click` / `scrollToLine` / `search` / `pluginManager` 调用类型检查。
-5. 在临时工程依次跑通：`pnpm exec vue-tsc --noEmit`、`pnpm exec vite build`、jsdom 客户端挂载冒烟（断言 `.line-number`、`.token.keyword`、`.column-highlight` 或 `data-theme` 存在且无 console error）。
-6. 冒烟完成后清理临时目录与包根临时 `.tgz`（`.gitignore` 已忽略 `*.tgz` 但保持目录整洁）。
+5. 在临时工程依次跑通：`pnpm exec vue-tsc --noEmit`（Vue）或 `pnpm exec tsc --noEmit`（React）、`pnpm exec vite build`、浏览器挂载冒烟（断言 `.line-number`、`.token.keyword` 计算色、声明式盒子 `height: auto` 且与下一行无重叠、`code-click` 点击与 `ref` / `defineExpose` 句柄 `search` 可用、`list_console_messages` 无 error）。
+   - React 临时工程若不开 `@vitejs/plugin-react`（减少依赖），Vite 8 直接用 `oxc: { jsx: { runtime: 'automatic' } }`。
+   - TypeScript 6 严格 side-effect 导入检查：临时工程 `src/` 里放 `vite-env.d.ts`（`/// <reference types="vite/client" />`），否则 CSS `import '@belos-street/.../style.css'` 会报 TS2882（属于使用方 tsconfig 缺 Vite 环境类型，非包问题）。
+   - 临时工程 HTML 加上 `<link rel="icon" href="data:,">` 可消除无 favicon 导致的 console 404 误报。
+6. 冒烟完成后清理临时目录与后台 preview 服务进程（`lsof -ti tcp:<端口> | xargs -r kill`，不把 `.tgz` 留在包根目录）。
 
 ## 浏览器交互验收门禁（涉及 `src/` 或组件行为变更时）
 

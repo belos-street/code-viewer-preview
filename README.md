@@ -1,6 +1,6 @@
 # code-viewer
 
-一个「框架无关 Core + 薄框架适配层」的代码查看器。当前提供 Vue 3 组件包，Core 引擎与插件契约不依赖任何框架（React 适配层排入 v1.1，见文末契约对照）。
+一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Vue 3 组件包与 React 薄适配层（本地包均已实现），Core 引擎与插件契约不依赖任何框架。
 
 内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。
 
@@ -9,9 +9,10 @@
 本仓库是 pnpm Monorepo：
 
 ```text
-packages/core   @belos-street/code-viewer-core  纯 TS 引擎、类型、前缀和函数、分词器、内置插件、搜索与 CSS
-packages/vue    @belos-street/code-viewer      Vue 3 薄适配层组件 CodeViewer 与转发入口
-src/            Playground 站点（工作台、场景示例、文档与 API 页）
+packages/core    @belos-street/code-viewer-core   纯 TS 引擎、类型、前缀和函数、分词器、内置插件、搜索与 CSS
+packages/vue     @belos-street/code-viewer       Vue 3 薄适配层组件 CodeViewer 与转发入口
+packages/react   @belos-street/code-viewer-react React 18/19 薄适配层 CodeViewer、renderBox 与句柄
+src/             Playground 站点（工作台、场景示例、文档与 API 页，基于 Vue）
 ```
 
 常用命令（在仓库根目录执行）：
@@ -20,9 +21,9 @@ src/            Playground 站点（工作台、场景示例、文档与 API 页
 pnpm install          # 安装依赖
 pnpm dev              # 启动本地 Playground：http://localhost:5173/code-viewer-preview/
 pnpm test:unit --run  # 运行 Vitest 单测
-pnpm type-check       # vue-tsc / tsc 类型检查
+pnpm type-check       # vue-tsc / tsc 类型检查（根 + 三包）
 pnpm lint             # ESLint 检查
-pnpm build:lib        # 构建 Core 与 Vue 两个 npm 包到各自 dist/
+pnpm build:lib        # 依次构建 Core、Vue、React 三个 npm 包到各自 dist/
 pnpm build            # 构建 Playground 站点到根 dist/
 ```
 
@@ -446,11 +447,21 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 
 搜索 `SearchOptions`：`keyword`（必填，空白返回 `[]`）、`useRegex`（默认 false，非法正则不抛异常返回 `[]`）、`caseSensitive`（默认 false）、`wholeWord`（默认 false）、`maxResults`（默认不限，`<= 0` 返回 `[]`）。返回 `SearchResult[]`：`{ line, matches: [number, number][] }`，`matches` 为非空匹配的 `[start, end)` 偏移数组，单行多匹配全部保留。
 
-## Vue 3（当前）与 React（v1.1 规划）契约对照
+## Vue 3 与 React 适配层对照（React 本地包已实现）
 
-Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；v1.1 React 包已确认要开发（当前尚未发布，下列契约定稿对齐）：
+Core 引擎、插件、`Token[]`、主题 CSS、搜索、虚拟滚动纯函数完全框架无关；React 适配包 `@belos-street/code-viewer-react` 已在 `packages/react` 实现并通过 Vitest、Vue/React DOM 对照与三 tgz 全新工程安装/类型/构建/浏览器挂载冒烟（**npm 尚未发布**，正式发版与版本号 bump 随 P4/v1.1 发布决策执行）。本地工程通过 Monorepo 包名引入（根 `vite.config.ts` / `tsconfig.app.json` 已配置源码映射）：
 
-| 维度 | Vue 3（`@belos-street/code-viewer`，当前可用） | React（`@belos-street/code-viewer-react`，v1.1 规划） |
+```tsx
+import { useRef } from 'react'
+import { CodeViewer, type CodeViewerHandle, type LineBoxRenderProps } from '@belos-street/code-viewer-react'
+import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-react/plugin'
+import '@belos-street/code-viewer-react/style.css'
+import '@belos-street/code-viewer-react/plugin/style.css'
+
+// <CodeViewer ref={ref} code={code} plugins={[LineNumberPlugin, SyntaxHighlightPlugin]} renderBox={({ meta }) => ...} onCodeClick={...} />
+```
+
+| 维度 | Vue 3（`@belos-street/code-viewer`） | React（`@belos-street/code-viewer-react`，本地包已实现） |
 |---|---|---|
 | 组件 Props | `code` / `plugins` / `language` / `theme` / `size` | 同名 Props，另支持 `renderBox?: (props: LineBoxRenderProps) => ReactNode`（与 Vue `#line-box` 入参一致） |
 | 引用与实例方法 | `ref` + `defineExpose`：`pluginManager` / `scrollToLine` / `search` / `updateLinesMeta` / `refresh` | `forwardRef` + `useImperativeHandle` 暴露同名 5 项 |

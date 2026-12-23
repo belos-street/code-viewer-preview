@@ -9,8 +9,29 @@ import UnoCSS from 'unocss/vite'
 export default defineConfig({
   base: '/code-viewer-preview/',
   plugins: [vue(), ...(!process.env.VITEST ? [vueDevTools()] : []), UnoCSS()],
+  oxc: {
+    jsx: {
+      runtime: 'automatic'
+    }
+  },
   resolve: {
     alias: [
+      {
+        find: /^@belos-street\/code-viewer-react\/plugin$/,
+        replacement: fileURLToPath(new URL('./packages/react/src/plugin.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-react\/plugins$/,
+        replacement: fileURLToPath(new URL('./packages/react/src/plugins.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-react\/tokenizer$/,
+        replacement: fileURLToPath(new URL('./packages/react/src/tokenizer.ts', import.meta.url))
+      },
+      {
+        find: /^@belos-street\/code-viewer-react$/,
+        replacement: fileURLToPath(new URL('./packages/react/src/index.ts', import.meta.url))
+      },
       {
         find: /^@belos-street\/code-viewer\/plugin$/,
         replacement: fileURLToPath(new URL('./packages/vue/src/plugin.ts', import.meta.url))

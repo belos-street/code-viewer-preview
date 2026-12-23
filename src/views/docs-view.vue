@@ -13,7 +13,7 @@ const installRaw = `pnpm add @belos-street/code-viewer
 # import '@belos-street/code-viewer/style.css'
 # import '@belos-street/code-viewer/plugin/style.css'`
 const installCode = toSnippetLines(installRaw)
-const reactInstallCode = toSnippetLines(`# React 包当前为 v1.1 规划契约，尚未发布（下方为预览导入形式）\npnpm add @belos-street/code-viewer-react\n\nimport '@belos-street/code-viewer-react/style.css'\nimport '@belos-street/code-viewer-react/plugin/style.css'`)
+const reactInstallCode = toSnippetLines(`# React 本地包已在 packages/react 实现；npm 尚未发布，发布后用下方命令安装\npnpm add @belos-street/code-viewer-react react\n\nimport '@belos-street/code-viewer-react/style.css'\nimport '@belos-street/code-viewer-react/plugin/style.css'`)
 
 const vueQuickStart = `<script setup lang="ts">
 import { ref } from 'vue'
@@ -33,14 +33,16 @@ const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
   </div>
 </template>`
 
-const reactQuickStart = `// React v1.1 规划契约预览（与 Vue 版共享 Core 与插件）
+const reactQuickStart = `// React 包本地代码已实现（npm 未发布，目标 v1.1），与 Vue 共享同一 Core 与插件
 import { useRef } from 'react'
 import { CodeViewer, CodeViewerTheme, type CodeViewerHandle } from '@belos-street/code-viewer-react'
+import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-react/plugin'
 
 const code = [
   { id: 'l1', content: 'const greeting = "Hello, code-viewer"' },
   { id: 'l2', content: 'console.log(greeting)' }
 ]
+const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 
 export function Demo() {
   const viewerRef = useRef<CodeViewerHandle>(null)
@@ -244,7 +246,7 @@ const isFindingList = (v: unknown): v is Finding[] =>
   </div>
 </template>`
 
-const declarativeBoxReactSnippet = `// React 适配包已确认开发（目标 v1.1），以下 JSX 为已定稿对齐契约：renderBox 与 Vue #line-box 入参同为 LineBoxRenderProps
+const declarativeBoxReactSnippet = `// React 本地包已实现该契约（npm 未发布，目标 v1.1）：renderBox 与 Vue #line-box 入参同为 LineBoxRenderProps
 import { useMemo } from 'react'
 import { CodeViewer, type LineBoxRenderProps, type RawCodeLine } from '@belos-street/code-viewer-react'
 import { ColumnHighlightPlugin, LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-react/plugin'
@@ -392,7 +394,7 @@ const blocks: DocBlock[] = [
     bullets: [
       'Core 共享纯函数：shouldRenderLineBox(line, hasRenderer) 判断该行是否启用盒子区域，isAutoBoxHeight(meta) 判断是否走自动测量，getLineHeight(line, defaultHeight, measuredBoxHeight?) 计算行总高。',
       'Vue 适配层通过函数 ref（按 lineId 稳定复用）+ ResizeObserver 自动测量并在卸载时 disconnect；无 ResizeObserver 环境回退 updated 同步测量。',
-      'React 适配契约（目标 v1.1，已确认开发）：renderBox?: (props: LineBoxRenderProps) => ReactNode，用 useLayoutEffect + ResizeObserver 调同一个 engine.setMeasuredBoxHeight，DOM class 与 Vue 完全一致，复用同一套样式。',
+      'React 适配契约（本地包已在 packages/react 实现，目标 v1.1）：renderBox?: (props: LineBoxRenderProps) => ReactNode，用 useLayoutEffect + ResizeObserver 调同一个 engine.setMeasuredBoxHeight，DOM class 与 Vue 完全一致，复用同一套样式。',
       '插槽里的业务样式写在当前 SFC 内（作用域插槽内容受当前组件 scoped CSS 约束），或显式 import 自己的卡片组件在模板里引用。'
     ],
     code: toSnippetLines(declarativeBoxVueSnippet),
@@ -478,13 +480,13 @@ const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })),
           data-doc-framework="react"
           @click="framework = 'react'"
         >
-          React（v1.1 预览）
+          React（v1.1 本地包）
         </button>
       </div>
     </div>
 
     <div v-if="framework === 'react'" class="react-preview-banner" role="note">
-      当前为 React v1.1 预览契约：组件包尚未发布，API 形态与 Props / 暴露方法 / 事件 payload 按既定契约展示，Core 插件与主题 CSS 可直接复用。
+      React 薄适配包已在 packages/react 实现并通过测试与 tgz 安装冒烟（npm 尚未发布）：Props / 暴露方法 / 事件 payload 与下方示例一致，Core 插件与主题 CSS 完全共享。
     </div>
 
     <div class="docs-layout">

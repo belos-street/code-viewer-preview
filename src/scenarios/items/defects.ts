@@ -280,7 +280,7 @@ const isDefectList = (value: unknown): value is DefectItem[] =>
   </div>
 </template>`
 
-export const reactDefectUsageSnippet = `// React 适配包目标 v1.1（已确认开发）：与 Vue 共享同一 Core boxData / auto 高度与 LineBoxRenderProps 契约
+export const reactDefectUsageSnippet = `// React 本地包已实现该契约（目标 v1.1，npm 未发布）：与 Vue 共享同一 Core boxData / auto 高度与 LineBoxRenderProps
 import { useMemo } from 'react'
 import { CodeViewer, type LineBoxRenderProps, type RawCodeLine } from '@belos-street/code-viewer-react'
 import {

@@ -60,9 +60,16 @@ div.view-line-content (style = vm.style)
   - DOM 测量封装在 `hooks/use-line-box-measure.ts`：按 lineId 缓存稳定函数 ref 防止每次渲染 unobserve/observe 抖动，`ResizeObserver` 监听尺寸、只上报 `> 0` 高度（跳过 jsdom 0 与 `display:none`），无 RO 时 `onUpdated` 兜底重测，`onBeforeUnmount` `disconnect()` 并清 Map。禁止把 `getBoundingClientRect` 写进 Core。
   - `getCodeSnapshot` 浅快照必须包含 `meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`（引用比较），保证 `boxData` 数组替换触发 `setCode`，同时仍禁止深遍历 VNode。
 
-## 新增其他框架适配层（React v1.1 已确认开发契约）检查清单
+## React 薄壳实现要点（`packages/react` 已落地，改动时保持）与未来新框架契约
 
-新增包 `packages/react`（`@belos-street/code-viewer-react`）时按此对齐：
+`packages/react`（`@belos-street/code-viewer-react`）已实现并通过单测、tgz 安装冒烟与跨框架 DOM 对照测试（文件全 kebab-case：`code-viewer.tsx` / `render-line.tsx` / `click-payload.ts` / `hooks/*`）。维护时遵守：
+
+- **StrictMode 生命周期**：引擎用 `useState(() => createCodeViewerEngine(...))` 每实例创建一次；挂载 `useEffect` cleanup 用 `mountCountRef` 计数 + `queueMicrotask` 延迟 `engine.destroy()`（计数 `> 0` 说明是 StrictMode 模拟卸载重挂载则取消销毁），`setPlugins` 初始 Promise 回调带 `cancelled` 守卫。绝不把裸 `engine.destroy()` 直接放在同步 cleanup 里。
+- **`processVisibleLines` 非幂等**：Core 该方法每次都会 `runProcess()`，严禁放在依赖 `version` 或无 deps 的 effect 里。只在 `visibleIdsKey`（可见行 id 拼接）变化且 `initialReadyRef.current === true` 时调用。
+- **props 同步**：用无依赖数组 effect + `prevPropsRef` 浅比较（`code` 用与 Vue 同字段的 `getCodeSnapshot` 引用/标量快照，`plugins` 按元素引用 `Object.is` 浅比较）触发 `setCode`/`setLanguage`/`setTheme`/`setSize`/`setPlugins`，更新前先把快照写回 `prevPropsRef`，天然避免循环，也不会因动态 `code.length` 变化触发 React 依赖数组长度警告。
+- **其余对齐规则**（包配置 / `useSyncExternalStore` / DOM class / `renderBox` 与测高 / 5 项句柄）见下方清单。下方清单同样适用于新增 Svelte 等其他框架适配层：
+
+**包与薄壳清单**：
 
 1. **包与 CSS**：`dependencies` 为 `@belos-street/code-viewer-core: workspace:*`，`peerDependencies` 为 `react`（与 `react-dom`）；入口 `index`（导出组件并 re-export core 公共 API，不 re-export 内置插件到根）与 `plugin` / `plugins` / `tokenizer` 子路径转发 core 对应子路径；两份 CSS 从 Core 复制。目录与文件名用 kebab-case（如 `code-viewer.tsx` 或 `code-viewer.ts`）。
 2. **组件状态**：内部 `useMemo(() => createCodeViewerEngine(initialOptions), [])` + `useSyncExternalStore(engine.subscribe, engine.getVersion)`（Core 的 `subscribe` / `getVersion` 是箭头函数属性已绑定 this，可直接传入）；`useEffect` 同步 props 到 `engine.setXxx` 与 `engine.processVisibleLines(visibleLines)`；卸载 effect cleanup 调 `engine.destroy()`（注意 StrictMode 双挂载下引擎生命周期设计）。Props 中的 `code` / `plugins` 数组按引用比较同步（用 ref 存最新 props 避免数组引用不稳导致每次渲染全量 `setCode`）。

@@ -24,7 +24,7 @@
     "dev": "vite",
     "build": "pnpm type-check && vite build",
     "build:docs": "node scripts/build-docs.mjs",
-    "build:lib": "pnpm --filter @belos-street/code-viewer-core build && pnpm --filter @belos-street/code-viewer build",
+    "build:lib": "pnpm --filter @belos-street/code-viewer-core build && pnpm --filter @belos-street/code-viewer build && pnpm --filter @belos-street/code-viewer-react build",
     "preview": "vite preview",
     "test:unit": "vitest",
     "build-only": "vite build",
