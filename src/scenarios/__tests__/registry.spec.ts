@@ -95,14 +95,16 @@ describe('场景注册表与 presets / URL query', () => {
       theme: CodeViewerTheme.DraculaDark,
       size: 'large' as const,
       plugins: ['line-number', 'column-highlight'] as Array<'line-number' | 'column-highlight'>,
-      engine: 'wasm' as const
+      engine: 'local' as const
     }
     const parsed = parseSiteQuery(serializeSiteQuery(state))
     expect(parsed).toEqual(state)
 
     const emptyPlugins = parseSiteQuery('?plugins=&view=playground')
     expect(emptyPlugins.plugins).toEqual([])
-    expect(emptyPlugins.engine).toBe('local')
+    expect(emptyPlugins.engine).toBe('wasm')
+    expect(parseSiteQuery('?engine=local').engine).toBe('local')
+    expect(parseSiteQuery('?engine=wasm').engine).toBe('wasm')
   })
 
   it('未知语言 / 主题 / 尺寸 / 视图 / 插件 / 预设 / 引擎参数安全回退或过滤', () => {

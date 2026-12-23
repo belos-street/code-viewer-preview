@@ -179,8 +179,8 @@ import { LineNumberPlugin } from '@belos-street/code-viewer/plugin'
 // A. 同步自定义语言：注册进 tokenizer 缓存体系后直接用内置高亮插件 + language="mylang"
 registerSyncTokenizer('mylang', { create: () => ({ tokenize: (text) => [{ text, className: 'token keyword' }] }) })
 
-// B. 接入 coder-mate-core WASM：先执行 pnpm sync:wasm 把 .wasm 与匹配的 wasm_exec.js 生成到 public/wasm/（不入库）
-//    工厂返回的插件 name 恒为 'syntax-highlight'：替换 :plugins 中的内置 SyntaxHighlightPlugin（同名互斥）
+// B. 接入 coder-mate-core WASM（Playground 默认引擎）：先执行 pnpm sync:wasm 把 .wasm 与匹配的 wasm_exec.js 生成到 public/wasm/（不入库）
+//    工厂返回的插件 name 恒为 'syntax-highlight'：替换 :plugins 中的内置 SyntaxHighlightPlugin（同名互斥）；加载失败自动降级本地 JS
 export const WasmHighlightPlugin = createWasmSyntaxHighlightPlugin({
   wasmUrl: '/code-viewer-preview/wasm/coder-mate.wasm',
   wasmExecUrl: '/code-viewer-preview/wasm/wasm_exec.js',
@@ -432,7 +432,7 @@ const blocks: DocBlock[] = [
     title: '8. 自定义分词与接入 WASM 高亮引擎（Core 通用）',
     paragraphs: [
       '同步自定义语言用 registerTokenizer 注册进分词缓存体系；接入 coder-mate-core WASM 用 createWasmSyntaxHighlightPlugin（也可用 createSyntaxHighlightPlugin 注入任意异步 tokenize），替换掉 :plugins 中的内置 SyntaxHighlightPlugin（同名互斥）。',
-      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：按 context.codeLines 整文档一次分词并按 line.index 切片（保留跨行注释状态），整文档结果按「语言 + 全文 hash」LRU 缓存；加载失败、超时、返回 { error } 时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言，本地 JS 内置 7 种，未支持语言自动降级。Playground 已接入引擎切换与 JS / WASM 耗时对比。'
+      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：按 context.codeLines 整文档一次分词并按 line.index 切片（保留跨行注释状态），整文档结果按「语言 + 全文 hash」LRU 缓存；加载失败、超时、返回 { error } 时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言，本地 JS 内置 7 种，未支持语言自动降级。Playground 默认使用 coder-mate WASM，可切换本地 JS 对比耗时；WASM 缺失或加载失败自动降级本地 JS。'
     ],
     code: toSnippetLines(wasmSnippet),
     height: estimateCodeFrameHeight(wasmSnippet),

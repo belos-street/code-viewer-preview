@@ -14,7 +14,7 @@ const props = withDefaults(
     defectsEnabled?: boolean
   }>(),
   {
-    engine: 'local',
+    engine: 'wasm',
     defectsEnabled: undefined
   }
 )

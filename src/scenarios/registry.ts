@@ -76,7 +76,7 @@ export const DEFAULT_SITE_URL_STATE: SiteUrlState = {
   theme: CodeViewerTheme.VSCode,
   size: 'medium',
   plugins: ['line-number', 'syntax-highlight', 'column-highlight', 'line-bg-color'],
-  engine: 'local'
+  engine: 'wasm'
 }
 
 const THEME_DARK_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {
@@ -130,7 +130,9 @@ export function parseSiteQuery(search: string): SiteUrlState {
   const rawSize = params.get('size')
   const size = rawSize === 'small' || rawSize === 'medium' || rawSize === 'large' ? rawSize : DEFAULT_SITE_URL_STATE.size
 
-  const engine: HighlightEngine = params.get('engine') === 'wasm' ? 'wasm' : 'local'
+  const rawEngine = params.get('engine')
+  const engine: HighlightEngine =
+    rawEngine === 'local' || rawEngine === 'wasm' ? rawEngine : DEFAULT_SITE_URL_STATE.engine
 
   const validPluginNames = BUILT_IN_PLUGIN_OPTIONS.map((item) => item.name)
   let plugins: BuiltInPluginName[] = [...DEFAULT_SITE_URL_STATE.plugins]

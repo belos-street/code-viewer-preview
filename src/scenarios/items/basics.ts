@@ -16,7 +16,7 @@ const code = ref([
 const theme = ref(CodeViewerTheme.VSCodeDark)
 const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 
-// 可选：切换到 coder-mate WASM 引擎（先用 pnpm sync:wasm 生成 public/wasm/ 产物）
+// 推荐：接入 coder-mate WASM 引擎（Playground 默认，先用 pnpm sync:wasm 生成 public/wasm/ 产物）
 // import { createWasmSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
 // const plugins = [LineNumberPlugin, createWasmSyntaxHighlightPlugin({
 //   wasmUrl: '/code-viewer-preview/wasm/coder-mate.wasm',

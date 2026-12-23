@@ -54,7 +54,7 @@ const zhMessages = {
   engineWasmTimeLabel: 'WASM 分词',
   engineJsTimeLabel: '本地 JS 分词',
   engineLangHint:
-    'coder-mate 支持 17 种语言（含 rust、css、json、markdown、bash 等）；本地 JS 内置 7 种语言（javascript / typescript / python / java / go / c / cpp）。WASM 缺失、加载失败或不支持当前语言时会自动降级本地 JS。'
+    'Playground 默认使用 coder-mate WASM；coder-mate 支持 17 种语言（含 rust、css、json、markdown、bash 等），本地 JS 内置 7 种语言（javascript / typescript / python / java / go / c / cpp）。WASM 缺失、加载失败或不支持当前语言时会自动降级本地 JS。'
 }
 
 export type I18nKey = keyof typeof zhMessages
@@ -111,7 +111,7 @@ const enMessages: Record<I18nKey, string> = {
   engineWasmTimeLabel: 'WASM tokenize',
   engineJsTimeLabel: 'Local JS tokenize',
   engineLangHint:
-    'coder-mate supports 17 languages (rust, css, json, markdown, bash and more); local JS ships 7 languages (javascript / typescript / python / java / go / c / cpp). It falls back to local JS when WASM is missing, fails to load or does not support the current language.'
+    'The Playground uses coder-mate WASM by default; coder-mate supports 17 languages (rust, css, json, markdown, bash and more) while local JS ships 7 languages (javascript / typescript / python / java / go / c / cpp). It falls back to local JS when WASM is missing, fails to load or does not support the current language.'
 }
 
 export interface SiteI18n {

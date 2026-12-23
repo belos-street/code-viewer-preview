@@ -351,14 +351,14 @@ const resetWorkbench = () => {
   theme.value = props.initialState.theme
   size.value = 'medium'
   enabledPlugins.value = ['line-number', 'syntax-highlight']
-  engineMode.value = 'local'
+  engineMode.value = 'wasm'
   emit('syncQuery', {
     preset: preset.id,
     lang: preset.language,
     theme: theme.value,
     size: size.value,
     plugins: [...enabledPlugins.value],
-    engine: 'local'
+    engine: 'wasm'
   })
 }
 
