@@ -1,10 +1,10 @@
 # code-viewer v1.0 升级计划：框架无关 Core + Vue 3 组件库
 
-> 状态：执行中 —— V1-P0 / V1-P1 / V1-P2、§10「扩展性、点击交互与文档契约补齐」、§11「AI 协作初始化与代码组织质量优化」及 §12「kebab-case 命名、适配技能精选与声明式行盒子」均已完成（本地提交未 push）；React 适配层（目标 v1.1）已由用户明确确认要开发（契约与技能已就位，代码包待建）；之后待办 V1.1 React 包落地、V1-P3（可选 WASM 本体）或 V1-P4（CI / Pages 发布）
+> 状态：执行中（v1.0.0 发布推进阶段） —— V1-P0 / P1 / P2、§10–§13 与 **§14 V1-P4 纯本地工程收口**均已完成。用户已确认：① 三包（含 React）家族锁步统一升为 **`1.0.0`**；② 单独提交 plan 后执行 `git push`（已授权）；③ 先等远端 CI 与 Pages 跑完并验证线上 Pages，之后再决定是否打 `v1.0.0` tag、建 GitHub Release（**npm 默认不发布**）。当前本地三包版本已为 `1.0.0`，尚未打 tag / Release；可选 V1-P3 WASM 本体未做
 > 基线：v0.1.0（main @ 1c22b4d）
-> 目标版本：v1.0.0（交付 Core + Vue 3；React 适配层排入 v1.1）
+> 目标版本：v1.0.0（交付 Core + Vue 3；React 适配层排入 v1.1，当前本地三包版本暂统一 `0.1.0`）
 > 定位：框架无关的代码查看器 Core（虚拟滚动、插件引擎、语法分词、搜索、主题）+ Vue 3 组件适配层（v1.0），并为 React 适配层（v1.1）预留稳定契约。
-> 最近更新：2026-12-23（完成 §12：全仓源码与组件文件统一 kebab-case；安装精简 `react` 技能并从两份 best-practices 精选 38 篇沉淀项目自有技能；落地声明式行盒子契约 `meta.boxData` + Vue `#line-box` / React `renderBox` + `ResizeObserver` 自动测高，缺陷示例与文档移除 `h()` 写法，详见 §12）
+> 最近更新：2026-12-23（完成 §14 P4 纯本地工程收口：接入 `@vitest/coverage-v8@5.1.2` 与 `pnpm test:coverage`，新增 19 项行为用例使全量达 21 文件 / 160 项全绿，Core 覆盖率 97.71% 语句 / 98.76% 行 / 94.01% 分支 / 100% 函数，门禁阈值 90/90/85/95；新增 `.github/workflows/ci.yml` 与 `pages.yml`（`BASE_URL` 环境变量控制 base）并本地完成 YAML 解析、命令序列与生产 preview 双 base 浏览器实测；补齐 `README.en.md` 与 `packages/core/README.md`，删除 `scripts/build-docs.mjs` 与 `build:docs`；两笔本地提交 `a607260`、`371f846` 均未 push，详见 §14）
 
 ---
 
@@ -996,7 +996,7 @@ P2 纯函数与素材测试清单（随 P2 实现同步编写）：
 
 ## 9. v1.1 React 适配层预留契约（不在 V1-P0 / P1 / v1.0 执行）
 
-本节只固化 Core 已经预留的对接方式，证明 v1.0 的 Core 边界足够支撑 React，**v1.0 阶段不写以下代码、不加以下依赖**。
+本节最初用于固化 Core 预留的对接方式。后续用户已明确确认 React 版本要开发，并已在 §13 于本地提前实现 `packages/react`（未混入 v1.0 npm 发布，npm 仍未发布）。文件名与 `renderBox` 签名以 §13 定稿为准（已同步更新下方文字）。
 
 - **包位置与名称**：`packages/react` → `@belos-street/code-viewer-react`（复用根 `vite.config` / `vitest` workspace 配置或加 React lib 配置）。
 - **依赖声明**：
@@ -1004,9 +1004,9 @@ P2 纯函数与素材测试清单（随 P2 实现同步编写）：
   - `peerDependencies: { "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }`
   - devDependencies（届时才安装）：`react`、`react-dom`、`@types/react`、`@types/react-dom`、`@testing-library/react`、可选 `@vitejs/plugin-react`（lib 构建 JSX 也可用 Vite 自带 esbuild `jsx: 'automatic'`）
 - **组件实现要点（薄壳）**：
-  - `CodeViewer.tsx`（`forwardRef<HTMLDivElement | CodeViewerHandle, CodeViewerProps>`）：内部 `useMemo(() => createCodeViewerEngine(initialOptions), [])`，用 `useSyncExternalStore(engine.subscribe, engine.getVersion)` 订阅版本；props 变化通过 `useEffect` 调 `engine.setCode` / `setLanguage` / `setTheme` / `setSize` / `setPlugins`；`useEffect` 对 `visibleLines` 调 `engine.processVisibleLines`。
+  - `code-viewer.tsx`（`forwardRef<CodeViewerHandle, CodeViewerProps>`，kebab-case 命名）：内部 `useState(() => createCodeViewerEngine(initialOptions))` 每实例创建一次，用 `useSyncExternalStore(engine.subscribe, engine.getVersion)` 订阅版本；props 变化通过无依赖数组浅比较 effect 调 `engine.setCode` / `setLanguage` / `setTheme` / `setSize` / `setPlugins`；按可见行 id key 触发 `engine.processVisibleLines`（Core 该方法非幂等）。
   - React 版 `useVirtualScroll` 薄 hook：复用 Core `computeOffsets` / `getVisibleRange` / `getScrollTopForLine`，只用 React `useState` / `useRef` / `useEffect` 管理 DOM scroll / ResizeObserver / rAF，行为与 Vue hook 对齐。
-  - `renderLine.tsx`：把 `LineViewModel` 与 `Token[]` 渲染为与 Vue 完全相同的 DOM 标签和 class 名（`code-viewer`、`view-line`、`view-line-content`、`line-content`、`line-number`、`column-highlight`、`token ...`），自定义盒子通过 `renderBox?: (line: CodeLine) => ReactNode` 渲染。
+  - `render-line.tsx`：把 `LineViewModel` 与 `Token[]` 渲染为与 Vue 完全相同的 DOM 标签和 class 名（`code-viewer`、`view-line`、`view-line-content`、`line-content`、`line-number`、`column-highlight`、`token ...`），自定义盒子通过 `renderBox?: (props: LineBoxRenderProps) => ReactNode` 声明式渲染（与 Vue `#line-box` 入参一致）。
   - `useImperativeHandle` 暴露与 Vue 完全一致的 5 项：`pluginManager`、`scrollToLine`、`search`、`updateLinesMeta`、`refresh`；点击代码区对应 React 事件 prop `onCodeClick?: (payload: CodeClickPayload) => void`（与 Vue 的 `@code-click` 同一 payload）。
   - `./plugin` 子路径直接 re-export `@belos-street/code-viewer-core/plugin`；CSS 复用 Core 同两份文件（构建复制或直接从 core 包路径导出）。
 - **验收方式（v1.1）**：
@@ -1302,3 +1302,143 @@ export interface CodeClickPayload {
 - `b6bde4e` `style: 修正精选参考文件名中的大写字符为 kebab-case`
 - `e8d2cff` `feat: 新增声明式行盒子与自动测高能力并同步示例文档`
 - 按约定 `upgrade/v1.0/upgrade_plan.md` 未混入上述提交，保留在工作区。
+
+---
+
+## 13. React 薄适配层本地实现与打包冒烟（2026-12-23，用户选择「本地实现 React 适配包」）
+
+### 13.1 交付范围与架构边界
+- 新建发布包 `@belos-street/code-viewer-react`（`packages/react`，版本 `0.1.0` 与 Core/Vue 当前锁步一致，**npm 未发布、未打 tag**）。文件名全部 kebab-case：`src/code-viewer.tsx`、`render-line.tsx`、`click-payload.ts`、`hooks/use-item-size.ts`、`use-virtual-scroll.ts`、`use-line-box-measure.ts`（含 `hooks/index.ts`）、`index.ts`、`plugin.ts` / `plugins.ts` / `tokenizer.ts`；测试位于 `src/__tests__/`（`code-viewer.spec.tsx`、`exports.spec.ts`、`cross-adapter.spec.tsx`、测试专用不发布的 `vue-shims.d.ts`）。
+- 依赖声明：`dependencies` 仅 `@belos-street/code-viewer-core: workspace:*`，`peerDependencies` 为 `react` / `react-dom`（`^18.0.0 || ^19.0.0`）；`devDependencies` 含 `react` / `react-dom`（实测安装 `19.3.1`）、`@types/react` / `@types/react-dom`、`@testing-library/react`（`16.3.3`），全部经 pnpm 供应链冷却检查通过。测试 devDeps 只装在 `packages/react`，根 `package.json` devDeps 保持原有列表不引入 React。
+- 引擎与运行时行为：`useState(() => createCodeViewerEngine(...))` + `useSyncExternalStore(engine.subscribe, engine.getVersion)`；DOM 结构与 class 与 Vue 完全一致（`.code-viewer[data-theme]` → `.code-viewer-content` → `.view-scroll-placeholder` + `.view-lines` → `.view-line[data-line-id]` → `.view-line-content` 与 `.line-box`）；5 项句柄（`pluginManager` / `scrollToLine` / `search` / `updateLinesMeta` / `refresh`）经 `forwardRef` + `useImperativeHandle` 暴露；`onCodeClick` 输出同一 `CodeClickPayload`（内部 `createCodeClickPayload` DOM Range 逻辑在 React 包内实现）。
+- 声明式行盒子与自动测高：`renderBox?: (props: LineBoxRenderProps) => ReactNode`，与 Vue `#line-box` 入参同构；Core `shouldRenderLineBox` / `isAutoBoxHeight` / `getLineHeight` 同源判断，`meta.boxContent` 优先，`boxHeight: 'auto'`（或有 `boxData` 默认）经 React 测高 hook 用 `useLayoutEffect` + `ResizeObserver` + 稳定函数 ref 测量调 `engine.setMeasuredBoxHeight`；DOM 测量全部在适配层。
+- React 特有生命周期防护（已写入 `code-viewer-adapter-patterns` skill）：StrictMode 模拟卸载重挂载用 `mountCountRef` + `queueMicrotask` 延迟 `engine.destroy()`，避免引擎在模拟卸载后被永久销毁；Core `processVisibleLines` 非幂等，仅在 `visibleIdsKey` 变化且初始插件就绪后调用；props 用无依赖数组 effect + 浅快照比较（`plugins` 按元素引用比较）避免重复 `setPlugins` 与动态数组依赖长度告警。
+- **Core 契约零改动**：Engine、`LineViewModel`、`types.ts`、虚拟滚动数学全部 0 改动；Core 源码仅对两个构建/样式出口文件做了独立 bugfix 提交（见 §13.2）。
+
+### 13.2 真实 `pnpm pack` 冒烟抓出并修复的发布级问题（本次最大附加价值）
+常规 `verify-gate.mjs` 只检查 `exports` 文件是否存在，本次严格执行三包 `pnpm pack` 并在全新外部工程安装，抓出三个静态文件检查抓不到的 bug：
+1. **Core `./plugin` 子路径 `.d.ts` 导出类型全丢（连 Vue 包也中招）**：`src/plugin.ts` 写 `export * from './plugins'` / `'./tokenizer'`，编译出的 `dist/plugin.d.ts` 内同名相对引用在 `dist` 下被 TS Bundler 优先解析到 Vite 生成的 **`dist/plugins.js` / `dist/tokenizer.js` 文件**（而非目录 `plugins/index.d.ts`，且其类型文件实际叫 `plugins-entry.d.ts` / `tokenizer-entry.d.ts`）。用 `tsc --traceResolution` 实测定位后，将 `src/plugin.ts` 改为显式转发 `./plugins-entry` 与 `./tokenizer-entry`，产物 `dist/plugin.d.ts` 变为 `export * from './plugins-entry'` 后修复。
+2. **`packages/core/src/` 混入 26 个未跟踪 `.d.ts` 编译残留**：清理后 `Core dist` 由 33 个文件回归干净的 32 个；在 `verify-gate.mjs` 静态门禁新增「Core `src` 目录无 `.d.ts` 残留」检查防复发。
+3. **外部工程 `.code-viewer` `content-box` 溢出遮挡下方元素**：Core `.code-viewer` 写 `height: 100%` + `padding: 12px` + `border: 1px` 但自身未设 `box-sizing`；在没有全局 `* { box-sizing: border-box }` 的外部工程里，`height: 240px` 容器下的 `.code-viewer` 外框变成 `266px` 遮挡下方按钮。给 `.code-viewer` 补 `box-sizing: border-box`（本站全局本就有 border-box，对站内零影响；外部工程实测外框精确为 `240px`）。
+4. **工具链 / 环境踩坑记录**（已沉淀到 `AGENTS.md`、`architecture` / `release-gate` skills）：
+   - Vite 8 转译 JSX 用 `oxc: { jsx: { runtime: 'automatic' } }`（`esbuild.jsx` 在 Vite 8 类型中已移除）。
+   - 各包 `tsconfig.build.json` 必须显式 `"paths": {}` 覆盖开发 paths，否则 tsc emit d.ts 报 TS6059 `rootDir` 或把 Core 源码路径写进产物 d.ts。
+   - 根 `tsconfig.vitest.json` `exclude` 加入 `packages/react/**`（React `.tsx` 源码与测试由 `packages/react` 自带 `tsc --noEmit` 严格检查，已包含在根 `pnpm type-check` 中），避免根 `vue-tsc` 按 Vue tsconfig 误查 `.tsx`。
+   - pnpm 12.3.4 在根 importer 与包子包混装同名带 peer 的包（`@testing-library/react`）时，根 importer 写入无 peer 后缀版本号但 snapshots 只有带后缀键导致根链接悬空且 `--force` / remove+add 均难自愈（仅当出现并行 Edit 覆盖 `package.json` 与根级重复声明时）；解法为测试 devDeps 只留在适配包内并用 `pnpm remove/add` 串行清理根，改依赖后先 `--lockfile-only` 再 `install`。
+   - TS 6 在临时工程缺 `vite/client` 类型时会对 CSS side-effect import 报 TS2882（临时工程补 `src/vite-env.d.ts`）；冒烟临时 HTML 补 `<link rel="icon" href="data:,">` 消除 favicon 404 干扰 console 零错误断言。
+
+### 13.3 出口门禁与测试实测
+- `node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site` 全绿（退出码 0）：`pnpm type-check`（根 `vue-tsc` + Core/Vue/React 三包 `type-check`）、非写入 `pnpm exec eslint .`、20 个测试文件 **141 项用例全过**（上轮 125 → 141，新增 3 个测试文件 16 项：React 组件契约 11 项 + 导出面 2 项 + 跨框架 DOM/点击/句柄对照 3 项）、`pnpm build:lib`、`pnpm build` 全过。
+- 静态门禁：Core `package.json` 与 `dist` 32 个文件零 `vue` / `react` / `pinia`；三包各 11 个 `exports` 目标文件全部存在；React 包 `dependencies` / `peerDependencies` 不含 `vue` / `pinia`；Core `src` 无 `.d.ts` 残留。
+- 包体积（gzip 前 / 后）：Core `index.js` 13.26 kB / 4.09 kB；Vue `index.js` 9.38 kB / 3.68 kB；React `index.js` **9.84 kB / 3.74 kB**（与 Vue 薄壳几乎同量级，React 被 external 未打进包内）；产物 d.ts 全部指向包名 `@belos-street/code-viewer-core`（grep 零 `../core` / `core/src` 泄漏，无测试 d.ts 入 dist）。
+- 站点 `pnpm build`：JS 215.21 kB（gzip 77.15 kB），CSS 38.69 kB（gzip 7.59 kB）。
+
+### 13.4 三 tgz 安装与真实浏览器运行时冒烟
+- 打包 `core` / `vue` / `react` 三个 `0.1.0` tgz 到 `/tmp`（核对 tarball 内 `workspace:*` 已被 pnpm 重写、只含 `dist` 与 `LICENSE` / `package.json`）。
+- **全新外部 React + Vite 工程**：用 `file:` 依赖 React tgz + `pnpm-workspace.yaml` 中 `overrides` 指向本地 Core tgz 安装，`tsc --noEmit` 通过（覆盖根入口、`./plugin`、`./tokenizer`、两份 CSS、`CodeViewerHandle` ref 类型、`renderBox` / `onCodeClick` 类型），`vite build` 通过。
+- **全新外部 Vue + Vite 工程**：同样用本地 tgz + Core override 安装，`vue-tsc --noEmit` 与 `vite build` 通过（确认 Core `plugin.d.ts` 修复后 Vue `./plugin` 类型完整可用）。
+- **Chrome DevTools 真实运行生产构建 React 包**（`vite preview` 端口 4199，包在 `<StrictMode>` 下）：
+  - 正常挂载渲染：`.code-viewer[data-theme="vscode-dark"]` 根字号 14px，2 行代码与行号 `1`、`2`；`.token.keyword` 文本 `const` 且计算样式颜色 `rgb(86, 156, 214)`（证明两份 CSS 从 tgz 正确加载生效）。
+  - 声明式 `renderBox` 自动测高：`[data-testid="smoke-box"]` 文本 `硬编码密钥` 渲染在 `.line-box` 内，`height: auto`；卡片底部与 `.line-box` 底部差 `0px`，下一行 `top` 与上一行 `bottom` 间距 `0px`（零重叠）。
+  - `code-click` 真实点击 `"secret-123"`：`#click-result` 更新为 `CLICK:L1:20:const token = "secret-123"`（行列与内容准确）。
+  - `box-sizing: border-box` 修复后组件外框高度精确 `240px`，紧贴下方的 `search` 按钮不再被遮挡，真实点击后 `ref.current.search({ keyword: 'console' })` 回写 `SEARCH:1`（`forwardRef` 句柄在生产包可用）。
+  - 加 data URI favicon 后全新导航与交互 `list_console_messages(types=['error'])` 为空（0 console error）。
+- **本站回归**：dev 服务（重启在 `http://localhost:5173/code-viewer-preview/`，后台运行）默认页 `.code-viewer` `border-box` 外框高度 438px 完全收在 472px 容器内，6 个声明式盒子 `0` 重叠，`const` 关键字蓝色 `rgb(0, 0, 255)` 正常，桌面无横向溢出，0 console error。
+- 所有临时冒烟服务器进程与 `/tmp/cv-react-smoke`、`/tmp/cv-vue-smoke` 目录均已清理；包根目录无 `.tgz` 残留。
+
+### 13.5 本地提交列表（仅本地 commit，未 push）
+- `1bdbb86` `docs(plan): 回填第11与12章实测记录并确认React适配开发立项`（用户明确要求单独提交 plan 文档，先行提交）
+- `50eaf88` `fix(core): 修复 plugin 子路径声明文件解析与根节点盒模型`
+- `76205e9` `feat(react): 新增 React 薄适配层包并通过跨框架与打包冒烟`（34 文件，+1679 / -44）
+- 本节 §13 回填后的 `upgrade_plan.md` 默认留在工作区未提交（待用户指示是否再单独落库）。
+
+### 13.6 下一步可选项（待用户决定，不自动执行）
+- **P4 本地工程收口（推荐紧接着做）**：Core 覆盖率门禁（`@vitest/coverage-v8`，Core ≥ 70%）+ `.github/workflows/ci.yml` 与 `pages.yml`（本地校验 YAML 与命令，GitHub 实际运行需用户手动 `git push`）+ `README.en.md` + `scripts/build-docs.mjs` 清理 + 决定版本号策略（React 是否随家族一起发布、版本锁步）与 tag。
+- **V1-P3 WASM 高亮**：前置核查已确认隔壁 `/Users/belos/code/personal/coder-mate-core` 有 `cmd/wasm` 工程和 Go `CodeToTokens` 能力，但其当前 WASM JS API 只导出 HTML 字符串（`{ html }`），需先获授权跨到该仓库在 `cmd/wasm` 暴露 token 流导出并编译 `.wasm`，再回本项目接 `Token[]` 插件与降级。
+
+---
+
+## 14. V1-P4 纯本地工程收口（2026-12-23，用户指令「开始 P4 的『纯本地工程收口』」）
+
+### 14.1 范围与明确不做清单
+
+本次只做 P4 中可在本地完成的工程收口，**零远端副作用**：不 `git push` / 不 `git pull` / 不 rebase、不升版本号（三包保持 `0.1.0`）、不打 `v1.0.0` tag、不创建 GitHub Release、不发布 npm。对应地，§3.6 / §4 V1-P4 行 / §5.4 中的「版本升 `1.0.0`」「GitHub Actions 远端跑绿」「GitHub Pages 线上自动更新」「tag 与 Release 发布」「双 tgz 冒烟后正式发版」均**保留未完成状态**，留待用户确认后再执行（计划 §3.6 的本地 `pnpm pack` 冒烟在 V1-P0、P1 与 §13 均已执行并通过，本批又对文档中新增的本地 tgz 安装说明重新实测了 pack 文件名与包内文件清单）。
+
+本地完成的交付项：
+
+1. **Core 覆盖率门禁**：安装 `@vitest/coverage-v8@5.1.2`（与根 `vitest@5.1.2` 精确一致；其发布于 2026-11-02，直接通过 pnpm 供应链冷却检查，无需 `minimumReleaseAgeExclude` 放行）。根 `package.json` 新增 `"test:coverage": "vitest run --coverage"`；`vitest.config.ts` 配置 `test.coverage`（`provider: 'v8'`，`reporter: ['text', 'json-summary']`，`include: ['packages/core/src/**/*.ts']` 且排除 `__tests__`，`skipFull: true`）。Vitest 5 已移除 `coverage.all` 类型字段（`CoverageV8Options` 直接继承 `CoverageOptions`），指定 `include` 后默认把未被任何测试 import 的源文件也计入分母（基线实测未使用的 `utils/debounce.ts` 以 0% 计入总分母，验证属实）。阈值设为**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**（高于 §5.4「Core 语句 ≥ 70%」底线，冲击并稳定超过 80%，同时留足防误伤余量）。`verify-gate.mjs` 将原「单元测试 `pnpm test:unit --run`」升级为「单元测试与 Core 覆盖率门禁 `pnpm test:coverage`」，一次执行全部用例并检查阈值，不在本地门禁与 CI 中重复跑两遍测试；`coverage/` 已在 `.gitignore` 与 eslint `globalIgnores` 中忽略。
+2. **CI 与 Pages 工作流**：新建 `.github/workflows/ci.yml` 与 `.github/workflows/pages.yml`。所有 action 大版本经 `git ls-remote` 和拉取远端 `action.yml` 逐一核对存在性与 input/output 参数，且运行时均为 `node24`（`upload-pages-artifact` 为 `composite`）：`actions/checkout@v6`、`pnpm/action-setup@v6`（显式 `version: 12.3.4`）、`actions/setup-node@v6`（`node-version: '22.22.2'`，匹配根 `engines` 下限与 Vitest engines，开启 `cache: pnpm`）、`actions/configure-pages@v6`、`actions/upload-pages-artifact@v4`、`actions/deploy-pages@v5`。
+   - `ci.yml`：`push`（`main`）、`pull_request`、`workflow_dispatch` 触发，`permissions: contents: read`，`concurrency` 按 ref 取消旧 run。步骤依次为 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（注释注明根 `pnpm lint` 带 `--fix`，CI 禁用）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`（产出根 `dist/`）。
+   - `pages.yml`：`push`（`main`）与 `workflow_dispatch` 触发，`concurrency.group: pages`（`cancel-in-progress: false`），拆 `build` 与 `deploy` 两 job。`build` 通过环境变量传入 `BASE_URL: ${{ vars.PAGES_BASE_URL || '/code-viewer-preview/' }}` 执行 `pnpm build`，随后 `configure-pages`（`enablement: true`）与上传根目录 `dist` artifact；`deploy` 使用 `environment: { name: github-pages, url: ${{ steps.deployment.outputs.page_url }} }` 和最小权限 `contents: read` + `pages: write` + `id-token: write` 调用 `deploy-pages`。
+   - `vite.config.ts` 增加 `BASE_URL` 环境变量支持（补前导 `/` 与尾部 `/`，`./` 原样保留），未设置时默认仍为 `/code-viewer-preview/`，本地 `dev` / `preview` / 既有行为完全不变；`src/app.vue` 的 URL 同步本来就基于 `window.location.pathname`，不绑定写死的子路径，因此根路径自定义域名开箱可用。
+3. **文档与旧构建脚本收口**：
+   - 删除 `scripts/build-docs.mjs`（DeleteFile）与根 `package.json` 的 `build:docs` 脚本（`preview:docs` 在 P0 已不存在），空 `scripts/` 目录已 `rmdir` 清理；`docs/` 目录早已删除且保持 gitignore。
+   - 新增英文 `README.en.md`（完整对齐当前 Core + Vue + React 三包现状：npm 未发布说明与本地 tgz + `pnpm-workspace.yaml` `overrides` 可复现安装步骤、显式两份 CSS、`plugins` / `tokenizer` / `plugin` 子路径表、Vue 与 React 双 30 秒上手、Props / Expose / `code-click`、插件契约与 `container` 合并规则与缓存生命周期、主题 CSS 变量与自定义主题、`code-click` 浮窗 SFC 示例、`registerTokenizer` 与 WASM `createSyntaxHighlightPlugin` 示例、`PluginMeta` 与声明式 `boxData` / `#line-box` / `renderBox` 自动测高、搜索、Vue/React 对照表与纯 Core 用法、CI 与覆盖率门禁、Pages 与 `BASE_URL`/`PAGES_BASE_URL` 说明、浏览器支持、发布状态与 v0.1→v1.0 迁移要点）。与 `README.md` 互相链接。
+   - 新增 `packages/core/README.md`（计划 §3.6 要求）：简述 Core 独立纯 TS 用途、6 个子路径表、最小 Headless `createCodeViewerEngine` 用法、框架适配边界与本地 pack 状态；实测 `pnpm pack` 确认 Core tarball 自动包含 `package/README.md` 与 `package/LICENSE`。
+   - 更新根 `README.md`：顶部加入 English README / 在线 Playground / CI badge 链接，补 Core README 链接、三包本地 tgz + overrides 安装步骤、React 对称子路径与 CSS 说明、`test:coverage` 与只读 eslint 命令说明、CI/Pages/覆盖率门禁、`BASE_URL` / `PAGES_BASE_URL` 自定义域名配置步骤、浏览器支持、发布状态（明确 `0.1.0` 未发布，bump `1.0.0` 与远端动作待确认）。三包内 `package.json` 的 `version` 均未改动。
+   - 扩展 `verify-gate.mjs` 静态门禁：同时检查 `README.md` 与 `README.en.md` 存在且无过时契约字样（沿用 `visibleLines.value`、`ComputedRef`、`from 'code-viewer'`、`lib/core`、`src/example` 黑名单）；检查 `scripts/build-docs.mjs` 不存在且根 `package.json` 无 `build:docs` / `preview:docs`。
+   - 同步 `AGENTS.md`（顶部状态行、`test:coverage` 与 `BASE_URL` 命令说明、CI/Pages 约定段落、P4 发布边界、`README.en.md` 命名例外、`coverage/` 不入库）、`code-viewer-release-gate` SKILL 与脚本（覆盖率门禁说明、`fsModuleCache` 坑、仓库卫生与新静态检查）、`code-viewer-plan-workflow` SKILL（出口门禁说明与 P4 远端/发布动作需单独授权护栏）。未修改 grimoire 托管的外部技能文件。
+
+### 14.2 覆盖率基线与补齐明细
+
+- **补齐前基线**（原 20 文件 / 141 用例）：Core 语句 `648/700 = 92.57%`、分支 `356/418 = 85.16%`、函数 `108/114 = 94.73%`、行 `609/648 = 93.98%`。整体已远超 70%，但 `utils/debounce.ts` 未被任何测试触达（0%），`go.ts`（语句 70.58% / 分支 65.51%）与 `java.ts`（语句 70% / 分支 65.38%）贴着底线，`LineNumberPlugin` 的 `hideLineNumber` 分支（50% 分支）、`createColumnHighlightPlugin` 工厂、`setPlugins` 同名替换实例分支（`engine.ts:192`）、`Engine` 插件异常兜底（`engine.ts:261`）、`subscribe` 在 `destroy` 后空退订函数分支均有真实未覆盖行为。
+- **补齐原则与内容**（只写行为断言，不凑无意义执行次数；每个 `it` 顶层直接含 `expect`，通过 `@vitest/eslint-plugin` 检查）：
+  - 新增 `packages/core/src/__tests__/debounce.spec.ts`（3 项，`vi.useFakeTimers`）：连续触发只执行最后一次且参数最新、触发后重置计时器重新计时、`this` 上下文保留（断言 `mock.contexts[0]`）。
+  - 扩展 5 个既有测试文件共 +16 项：
+    - `tokenizer.spec.ts`（+5）：Go（builtin-type / builtin / 反引号原始字符串 / 单引号字符 / 注释 / 数字 / 运算符 / 标点 / `@` 兜底无类名且 `text` 拼接还原原文）、Java（`@Override` 注解、类名、字符字面量、块注释、小数、`@`/`#` 兜底）、Python（三引号文档字符串按注释、内置函数、标点与 `$` 兜底）、C（`#pragma` 预处理指令、`#custom` 未知指令无类名兜底、字符字面量、语言大小写归一）、`registerTokenizer` 大小写归一与空字符串落入 `generic`（测试末尾恢复原 `GenericTokenizerFactory` 不污染同文件后续用例）。
+    - `syntax-highlight.spec.ts`（+3）：自定义缓存 `maxCacheSize: 0.4` 向下取整并最小钳制为 1（FIFO 淘汰后需重新分词）、`maxCacheSize: NaN` 回退默认容量不提前淘汰、未传 `language` 时默认缓存键归入 `generic` 且同内容只调一次 `tokenize`。
+    - `virtual-scroll.spec.ts`（+2）：`getVisibleRange` 对负值/`NaN`/`Infinity` 的 `scrollTop`/`viewportHeight`/`buffer` 钳制与顶部零视口高度返回 `[0, 0]`、`getScrollTopForLine` 对 `NaN` 行号与视口高度的回退。
+    - `line-processor.spec.ts`（+3）：同批次重复行 id 只处理一次 + 纯 JS 省略 `pluginName` 时 Core 兜底合并空容器项不写入脏字段、`LineNumberPlugin` 尊重 `hideLineNumber` 且 `ColumnHighlightPlugin` 过滤非数组/空数组并浅拷贝 `style`（改结果 style 不改原 `meta`）、`destroy` 后 `updateLinesMeta` 忽略写入。
+    - `engine.spec.ts`（+3）：`setPlugins` 同名不同实例卸载旧实例并装新实例（新实例输出写入 `line-content` 验证来源）、`destroy` 后 `subscribe` 返回空函数可调用且不注册监听、插件 `processedLines` 抛错时引擎捕获 `console.error('Error processing lines:', ...)` 且卸载坏插件后后续处理恢复正常。
+- **补齐后实测**：**21 个测试文件 / 160 项用例全部通过**（141 → 160，+19 项）。Core 覆盖率：
+  - 语句：**97.71%**（`684/700`）
+  - 行：**98.76%**（`640/648`）
+  - 分支：**94.01%**（`393/418`）
+  - 函数：**100%**（`114/114`）
+  - 所有非纯 re-export 运行时代码文件语句覆盖率均在 **90.32% 以上**（最低的 `python.ts` 90.32%，`go.ts` 94.11%，`java.ts` 96.66%，`debounce.ts` 100%，四个内置插件 100%）。
+
+### 14.3 出口门禁与命令实测记录
+
+- **最终全量门禁** `node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site`：退出码 `0`（在批次 1 提交前与批次 2 提交前各跑过一次完整门禁，均 `exit=0`）。输出要点：
+  - `pnpm type-check`（根 `vue-tsc --build` + Core/Vue/React 三包 `tsc`/`vue-tsc --noEmit`）退出码 0。
+  - 非写入 `pnpm exec eslint .` 退出码 0。
+  - `pnpm test:coverage`：21 个文件 160 项通过，`Duration 2.05s`（environment 66%，transform 15%，tests 9%）；覆盖率行 `All files | 97.71 | 94.01 | 100 | 98.76`；10k benchmark：`rows=10000, totalHeight=266499.5px, maxSliceLength=31, buildOffsets=1.40ms, 100k binary lookups=44.62ms, 10k range+scroll queries=10.31ms`（V8 覆盖率插桩下数值，未设毫秒阈值断言）。
+  - 非覆盖率模式 `pnpm test:unit --run` 单独复跑退出码 0：21 文件 160 项全过，`Duration 1.84s`；10k benchmark 非插桩值 `buildOffsets=0.76ms, 100k binary lookups=24.52ms, 10k range+scroll queries=6.63ms`（`maxSliceLength=31`）。
+  - `pnpm build:lib` 通过：Core `index.js` 13.26 kB（gzip 4.09 kB）、Vue `index.js` 9.38 kB（gzip 3.68 kB）、React `index.js` 9.84 kB（gzip 3.74 kB），与 §13 相比运行时零改动体积不变。
+  - 静态检查全 `[PASS]`：Core 依赖与 dist 32 个 JS/d.ts 无 vue/react/pinia；Core `src` 无 `.d.ts` 残留；三包各 11 个 `exports` 目标文件全部存在；React/Vue 依赖边界正确；`README.md` 与 `README.en.md` 均存在且无过时契约残留；无旧 `build-docs.mjs` / `build:docs` 残留。
+  - 站点 `pnpm build` 通过：JS `dist/assets/index-DVRBjtwk.js` 215.21 kB（gzip 77.15 kB），CSS `dist/assets/index-BkCz8Nel.css` 38.69 kB（gzip 7.59 kB），Vite 构建 255ms。
+
+### 14.4 工作流 YAML、命令序列、pack 与双 base 浏览器实测
+
+- **YAML 语法与结构校验**（本机 PyYAML `yaml.BaseLoader`，避免 YAML 1.1 把键名 `on` 解析成布尔值）：
+  - `.github/workflows/ci.yml` 解析为 dict，`triggers=['push', 'pull_request', 'workflow_dispatch']`，`jobs=['verify']`，每个 job 有 `runs-on` 且每个 step 均含 `uses` 或 `run`。
+  - `.github/workflows/pages.yml` 解析为 dict，`triggers=['push', 'workflow_dispatch']`，`jobs=['build', 'deploy']`（`deploy` `needs: build`）。
+  - 从 YAML 实际抽出的 `run` 命令数组与本地逐条跑通的命令完全一致：CI 为 `['pnpm install --frozen-lockfile', 'pnpm type-check', 'pnpm exec eslint .', 'pnpm test:coverage', 'pnpm build:lib', 'pnpm build']`（`pnpm install --frozen-lockfile` 另跑输出 `Lockfile is up to date ... Done in 34ms` 退出码 0）；Pages `build` 为 `['pnpm install --frozen-lockfile', 'pnpm build']`。
+- **文档中的 pack 步骤实测**：按英文/中文 README 写的命令实际打包三包到 `/tmp/cv-pack-name-check`，实测文件名恰为 `belos-street-code-viewer-core-0.1.0.tgz`、`belos-street-code-viewer-0.1.0.tgz`、`belos-street-code-viewer-react-0.1.0.tgz`；解包列表核对 Core 含 `package/dist/**`、`package/LICENSE`、`package/package.json`、`package/README.md`（无 `src/` 残留）；核对后已删除临时目录 `/tmp/cv-pack-name-check`。
+- **两种 `BASE_URL` 构建与生产 preview 浏览器实测（Chrome DevTools MCP，严格每次单条调用）**：
+  - **默认子路径 `BASE_URL=/code-viewer-preview/`**：`dist/index.html` 引用 `src="/code-viewer-preview/assets/index-DVRBjtwk.js"` 与 `href="/code-viewer-preview/assets/index-BkCz8Nel.css"`。`vite preview`（端口 `4178`）打开 `http://localhost:4178/code-viewer-preview/`：
+    - 桌面：`.code-viewer` 存在，渲染行数 `55`，`.line-box` 6 个按真实 `getBoundingClientRect` 排序后重叠数 `0`；`scrollWidth=1425 <= innerWidth=1440`（无横向溢出）；表单控件/按钮未标注计数 `unlabeledControls=0`；Performance resource 确认 JS/CSS 均从 `http://localhost:4178/code-viewer-preview/assets/...` 加载。
+    - 375×812 移动模拟（`viewport: '375x812x2,mobile,touch'`）：`innerWidth=clientWidth=scrollWidth=375`（无横向溢出），6 个盒子重叠 `0`，`unlabeledControls=0`；测后恢复桌面视口。
+    - Docs 视图 `http://localhost:4178/code-viewer-preview/?view=docs`：无横向溢出，正文含 `renderBox` 与 `code-click` 说明，标题数 `11`；随后 `list_console_messages(types=['error'])` 返回 `<no console messages found>`（0 console error）。
+  - **自定义域名根路径 `BASE_URL=/`**：`BASE_URL=/ pnpm build` 后 `dist/index.html` 引用 `src="/assets/index-DVRBjtwk.js"` 与 `href="/assets/index-BkCz8Nel.css"`。`BASE_URL=/ vite preview`（端口 `4179`）打开 `http://localhost:4179/`：`.code-viewer` 正常挂载（55 行、6 个盒子 0 重叠），`scrollWidth=1425 <= innerWidth=1440`，Performance resource 确认资源全部从根 `http://localhost:4179/assets/...` 加载（无 `/code-viewer-preview/` 404），`list_console_messages(types=['error'])` 为 0。
+  - **清理**：两个 preview 进程均已停止（`lsof` 确认 4178、4179 端口已释放），并重新执行不带 `BASE_URL` 的默认 `pnpm build` 恢复本地根 `dist/` 默认子路径产物；仓库根目录与各包目录均无 `.tgz` 残留。
+
+### 14.5 执行中踩坑与修复记录（后续 Agent 防复发）
+
+1. **Vitest 5 新增 `fsModuleCache`（默认 `true`）串用另一份 pnpm peer 后缀的 `vitest` 模块图（本次最隐蔽问题）**：
+   - 现象：安装 `@vitest/coverage-v8` 并新增 `debounce.spec.ts` 后，该文件单独跑或以原配置跑 `vitest run` 必现收集期 `TypeError: Cannot read properties of undefined (reading 'config')`（0 tests，报错位置指向 `describe` 行），但**同样字节内容复制成 `timer-util.spec.ts` 却通过**；改一下 `vitest.config.ts` 内容又能短暂通过，恢复内容后又失败。
+   - 根因：pnpm 为 `@vitest/coverage-v8`（peer `vitest@5.1.2`）生成了带 `_@vitest+coverage-v8@5.1.2_` 后缀的新 `vitest` 目录作为根 `node_modules/vitest` 目标，同时 `.pnpm` 里保留了无 `coverage-v8` 后缀的旧 `vitest` 实例（供 `@vitest/eslint-plugin` 等 peer 上下文使用）。Vitest 5 默认把转换后的 SSR 模块代码持久化到 **`node_modules/.vitest-cache`**（不是 `node_modules/.vite`）：缓存清单把 `debounce.spec.ts` 缓存成了 `import ... from "/node_modules/.pnpm/vitest@5.1.2_..._jsdom.../dist/index.js"`（无后缀实例绝对路径），而 worker 的测试收集器（`clearCollectorContext` 里设置模块内变量 `runner`）运行在有后缀实例里，两套 `run.*.js` 模块变量互相隔离，导致无后缀实例 `runner` 恒为 `undefined` 并在 `runner.config.tags` 抛错；因文件 mtime 与 lockfile hash 未变，坏 manifest 条目一直命中缓存。
+   - 修法：在 `vitest.config.ts` 显式设置 `test.fsModuleCache: false` 并删除一次旧 `node_modules/.vitest-cache`。本仓库 `transform` 仅占总测试时间约 6–8%（关闭缓存后全量 Duration 仍约 1.8s / 2.05s，几乎无感），换来跨 `--coverage` 开关、跨依赖安装与 pnpm peer 后缀变化的 100% 确定性测试。已写入 `AGENTS.md` 与 `code-viewer-release-gate` skill 防复发。
+2. **Vitest 5 类型收紧与运行时契约差异**：`mergeConfig` 报参数不兼容根因是 `coverage` 中写了 Vitest 4 遗留的 `all: true`（Vitest 5 已移除该字段类型），去掉后即通过；`ProcessedItem.pluginName` 在 `types.ts` 为必填（`Plugin['name']`），测试运行时 `??` 兜底分支用单断言 `pluginName: undefined as never` 构造（未使用禁用的 `as unknown as`），并在 `README.en.md` 明确提示 TS 插件应显式传 `plugin.name`。
+3. **本地文档 tgz 安装细节**：pnpm 12 打包 scoped 包文件名不带 `@` 与 `/`（形如 `belos-street-code-viewer-0.1.0.tgz`），且 `package.json` 的 `files: ["dist"]` 不会阻止 pnpm 自动打入根 `README.md` 与 `LICENSE`。已在英文 README 写对准确文件名并实跑验证，避免读者照抄 `file:` 路径 404。
+
+### 14.6 本地提交列表与剩余待用户决策项
+
+- **本地提交（均在本地 `main` 分支，未 push）**：
+  - `a607260` `test(core): 接入 Core 覆盖率门禁并补齐核心模块行为用例`（13 文件，+427 / -16）
+  - `371f846` `ci: 配置 CI 与 Pages 工作流并收口英文文档与旧构建脚本`（12 文件，+916 / -68；含 `.github/` 两工作流、三份 README 变更/新增、`build-docs.mjs` 删除与门禁/技能同步）
+  - 与 §13 一致，`upgrade/v1.0/upgrade_plan.md`（含原 §13 回填与本节 §14）保留在工作区未提交，未混入上述代码/CI commit。
+- **剩余待用户明确决策后再做的事（本次刻意未做）**：
+  1. **版本号策略确认**：三包当前统一 `0.1.0`。发布 v1.0 时需决定 Core 与 Vue 升 `1.0.0` 时，React 包 `@belos-street/code-viewer-react` 是否也随家族锁步升 `1.0.0`，还是维持 `0.x` 待 v1.1 单独发版（默认建议：既然 React 本地包已完整实现且 npm 未发布，可在用户确认「React 提前随 v1.0 一起发」或「v1.0 只发 Core+Vue」后一次性改齐版本与依赖锁步）。
+  2. **`git push` 授权与远端首次实跑**：只有用户明确说「推送」后才执行 `git push`（以及是否单独先提交 `docs(plan)`）。推上 GitHub 后：`ci.yml` 会在 `main` 自动跑完整检查；`pages.yml` 会自动构建 `dist` 并部署到 `https://belos-street.github.io/code-viewer-preview/`（若组织权限限制 `enablement: true`，按 README 指引在 Settings → Pages 选 Source = GitHub Actions 后重跑 Pages 工作流即可）。远端真实跑绿后，§5.4 的「GitHub Actions 在 PR 与 main 上运行全部检查 / main 推送自动部署 GitHub Pages」才算完全闭环。
+  3. **正式发布**：`v1.0.0` tag、GitHub Release notes、是否发 npm（若发 npm 默认仍不发，按 Core → Vue → React 依赖顺序加 `release.yml` + `NPM_TOKEN`）均需用户再次明确确认。
