@@ -56,6 +56,8 @@ export type SiteView = 'playground' | 'examples' | 'docs' | 'api'
 
 export type BuiltInPluginName = 'line-number' | 'syntax-highlight' | 'column-highlight' | 'line-bg-color'
 
+export type HighlightEngine = 'local' | 'wasm'
+
 export interface SiteUrlState {
   view: SiteView
   preset: string
@@ -63,4 +65,5 @@ export interface SiteUrlState {
   theme: CodeViewerTheme
   size: CodeItemSize
   plugins: BuiltInPluginName[]
+  engine: HighlightEngine
 }

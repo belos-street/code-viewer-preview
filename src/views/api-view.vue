@@ -110,6 +110,10 @@ const sections = computed<TableSection[]>(() => {
       headers: ['API / 子路径', '签名 / 导出', '说明'],
       rows: [
         ['createSyntaxHighlightPlugin', '(options?: { tokenize?, cacheKey?, maxCacheSize? }) => Plugin', '注入同步/异步分词函数（接 WASM）；不传则用内置 tokenizeLine；name 为 syntax-highlight'],
+        ['createWasmSyntaxHighlightPlugin', '(options?: { wasmUrl?, wasmExecUrl?, loadWasmExec?, fetchImpl?, loader?, fallbackTokenize?, maxCacheSize?, timeoutMs?, onStatusChange? }) => Plugin', 'coder-mate WASM 专用工厂：整文档分词 + 按行切片、文档级 LRU 缓存、失败自动降级本地 JS；name 同为 syntax-highlight'],
+        ['loadCoderMateWasm', '(options?: CoderMateWasmLoadOptions) => Promise<CoderMateWasmEngine>', '加载匹配 Go 工具链的 wasm_exec.js 与 .wasm（模块级单例 Promise 缓存），返回 coderMate.codeToTokens 调用对象'],
+        ['mapCoderMateScopeToClassName', '(scope?: string) => string | undefined', '把 coder-mate scope 映射为内置 .token.* 类名（主题 CSS 变量换色，切主题不重新分词）'],
+        ['mapCoderMateTokensToLineTokens', '(tokens?, content: string) => Token[]', '剔除行尾换行 token、校验拼接文本与行原文一致后映射纯数据 Token[]，不一致时回退整行纯文本'],
         ['registerTokenizer', '(language: string, factory: TokenizerFactory) => void', '注册/替换语言分词工厂到 tokenizeLine 缓存体系'],
         ['tokenizeLine', '(content: string, language?: LanguageProps) => Token[]', '同步分词（实例复用 + 2000 FIFO 行缓存）'],
         ['@belos-street/code-viewer/plugins', '内置 4 插件 + 高亮工厂', 'Core 对应 /plugins；原 /plugin 子路径保持兼容']

@@ -10,7 +10,7 @@ export default defineConfigWithVueTs(
     files: ['**/*.{ts,mts,tsx,vue}']
   },
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'docs/**', 'src/samples/**']),
+  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'docs/**', 'src/samples/**', 'public/wasm/**']),
 
   pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,

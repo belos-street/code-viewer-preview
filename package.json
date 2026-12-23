@@ -24,6 +24,7 @@
     "dev": "vite",
     "build": "pnpm type-check && vite build",
     "build:lib": "pnpm --filter @belos-street/code-viewer-core build && pnpm --filter @belos-street/code-viewer build && pnpm --filter @belos-street/code-viewer-react build",
+    "sync:wasm": "node scripts/sync-wasm.mjs",
     "preview": "vite preview",
     "test:unit": "vitest",
     "test:coverage": "vitest run --coverage",

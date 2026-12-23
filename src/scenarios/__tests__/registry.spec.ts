@@ -5,6 +5,7 @@ import {
   getScenarioById,
   parseSiteQuery,
   presets,
+  resolveBuiltInPlugins,
   scenarios,
   serializeSiteQuery
 } from '../registry'
@@ -93,24 +94,38 @@ describe('场景注册表与 presets / URL query', () => {
       lang: 'python' as const,
       theme: CodeViewerTheme.DraculaDark,
       size: 'large' as const,
-      plugins: ['line-number', 'column-highlight'] as Array<'line-number' | 'column-highlight'>
+      plugins: ['line-number', 'column-highlight'] as Array<'line-number' | 'column-highlight'>,
+      engine: 'wasm' as const
     }
     const parsed = parseSiteQuery(serializeSiteQuery(state))
     expect(parsed).toEqual(state)
 
     const emptyPlugins = parseSiteQuery('?plugins=&view=playground')
     expect(emptyPlugins.plugins).toEqual([])
+    expect(emptyPlugins.engine).toBe('local')
   })
 
-  it('未知语言 / 主题 / 尺寸 / 视图 / 插件 / 预设参数安全回退或过滤', () => {
+  it('未知语言 / 主题 / 尺寸 / 视图 / 插件 / 预设 / 引擎参数安全回退或过滤', () => {
     const parsed = parseSiteQuery(
-      '?view=hacked&preset=missing-preset&lang=klingon&theme=neon&size=huge&plugins=line-number,evil-plugin,unknown'
+      '?view=hacked&preset=missing-preset&lang=klingon&theme=neon&size=huge&plugins=line-number,evil-plugin,unknown&engine=bogus'
     )
     expect(parsed).toEqual({
       ...DEFAULT_SITE_URL_STATE,
       plugins: ['line-number']
     })
     expect(parseSiteQuery('')).toEqual(DEFAULT_SITE_URL_STATE)
+  })
+
+  it('resolveBuiltInPlugins 支持替换语法高亮插件实例（WASM 引擎），默认返回内置插件', () => {
+    const customSyntaxPlugin = {
+      name: 'syntax-highlight',
+      install() {},
+      uninstall() {},
+      processedLines: () => ({})
+    }
+    const resolved = resolveBuiltInPlugins(['syntax-highlight', 'line-number'], customSyntaxPlugin)
+    expect(resolved.map((plugin) => plugin.name)).toEqual(['syntax-highlight', 'line-number'])
+    expect(resolved[0]).toBe(customSyntaxPlugin)
   })
 
   it('splitMatchSegments 输出纯数据分段且不丢字符（替代 v-html）', () => {

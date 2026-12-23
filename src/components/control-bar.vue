@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CodeItemSize, CodeViewerTheme, LanguageProps } from '@belos-street/code-viewer-core'
 import { BUILT_IN_PLUGIN_OPTIONS, LANGUAGES, THEMES } from '../scenarios/registry'
-import type { BuiltInPluginName } from '../scenarios/types'
+import type { BuiltInPluginName, HighlightEngine } from '../scenarios/types'
 import { useSiteI18n } from '../i18n'
 
 const props = withDefaults(
@@ -10,9 +10,11 @@ const props = withDefaults(
     theme: CodeViewerTheme
     size: CodeItemSize
     enabledPlugins: readonly BuiltInPluginName[]
+    engine?: HighlightEngine
     defectsEnabled?: boolean
   }>(),
   {
+    engine: 'local',
     defectsEnabled: undefined
   }
 )
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   'update:theme': [value: CodeViewerTheme]
   'update:size': [value: CodeItemSize]
   'update:enabledPlugins': [value: BuiltInPluginName[]]
+  'update:engine': [value: HighlightEngine]
   'update:defectsEnabled': [value: boolean]
 }>()
 
@@ -36,6 +39,10 @@ const onLanguageChange = (event: Event) => {
 
 const onThemeChange = (event: Event) => {
   emit('update:theme', (event.target as HTMLSelectElement).value as CodeViewerTheme)
+}
+
+const onEngineChange = (event: Event) => {
+  emit('update:engine', (event.target as HTMLSelectElement).value as HighlightEngine)
 }
 
 const togglePlugin = (name: BuiltInPluginName, checked: boolean) => {
@@ -69,6 +76,14 @@ const onPluginChange = (name: BuiltInPluginName, event: Event) => {
         <optgroup label="暗色 Dark">
           <option v-for="item in darkThemes" :key="item.value" :value="item.value">{{ item.label }}</option>
         </optgroup>
+      </select>
+    </label>
+
+    <label v-if="enabledPlugins.includes('syntax-highlight')" class="ctrl-field">
+      <span class="ctrl-label">{{ t('engineLabel') }}</span>
+      <select class="cv-select" :value="engine" aria-label="选择高亮引擎" @change="onEngineChange">
+        <option value="local">{{ t('engineLocal') }}</option>
+        <option value="wasm">{{ t('engineWasm') }}</option>
       </select>
     </label>
 

@@ -12,7 +12,8 @@ import {
   type Plugin,
   type SearchResult
 } from '@belos-street/code-viewer'
-import { ColumnHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-viewer/plugin'
+import { ColumnHighlightPlugin, LineBgColorPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
+import { createWasmSyntaxHighlightPlugin, type WasmHighlightStatus } from '@belos-street/code-viewer/plugins'
 import CodeEditorPane from '../components/code-editor-pane.vue'
 import ControlBar from '../components/control-bar.vue'
 import SearchBar from '../components/search-bar.vue'
@@ -30,9 +31,10 @@ import {
 import { buildDefectCode, getLineBoxDefects } from '../scenarios/items/defects'
 import { applySearchHighlights } from '../scenarios/items/search'
 import { withLargeCodeBoxes } from '../scenarios/items/large-file'
-import type { BuiltInPluginName, SiteUrlState } from '../scenarios/types'
+import type { BuiltInPluginName, HighlightEngine, SiteUrlState } from '../scenarios/types'
 import { splitSourceToCodeLines } from '../utils/code-lines'
 import { copyTextToClipboard } from '../utils/clipboard'
+import { measureLocalJsTokenizeMs } from '../utils/local-highlight-benchmark'
 import { useSiteI18n } from '../i18n'
 
 const props = defineProps<{
@@ -57,6 +59,15 @@ const language = ref<LanguageProps>(props.initialState.lang)
 const theme = ref<CodeViewerTheme>(props.initialState.theme)
 const size = ref<CodeItemSize>(props.initialState.size)
 const enabledPlugins = ref<BuiltInPluginName[]>([...props.initialState.plugins])
+const engineMode = ref<HighlightEngine>(props.initialState.engine)
+const wasmStatus = ref<WasmHighlightStatus>({ phase: 'idle' })
+const wasmPlugin = createWasmSyntaxHighlightPlugin({
+  wasmUrl: `${import.meta.env.BASE_URL}wasm/coder-mate.wasm`,
+  wasmExecUrl: `${import.meta.env.BASE_URL}wasm/wasm_exec.js`,
+  onStatusChange: (status) => {
+    wasmStatus.value = status
+  }
+})
 const defectsEnabled = ref(initialPreset.id === 'js-buggy-auth')
 const fileName = ref(initialPreset.fileName)
 const source = ref(initialPreset.source)
@@ -105,8 +116,13 @@ const maxResults = ref<number | undefined>(undefined)
 const searchResults = ref<SearchResult[]>([])
 const activeResultIndex = ref(-1)
 
+const syntaxHighlightEnabled = computed(() => enabledPlugins.value.includes('syntax-highlight'))
+
 const viewerPlugins = computed<Plugin[]>(() => {
-  const base = resolveBuiltInPlugins(enabledPlugins.value)
+  const base = resolveBuiltInPlugins(
+    enabledPlugins.value,
+    engineMode.value === 'wasm' ? wasmPlugin : SyntaxHighlightPlugin
+  )
   const names = new Set(base.map((plugin) => plugin.name))
   if (defectsEnabled.value) {
     if (!names.has('column-highlight')) base.push(ColumnHighlightPlugin)
@@ -114,6 +130,28 @@ const viewerPlugins = computed<Plugin[]>(() => {
   }
   return base
 })
+
+const enginePhaseText = computed(() => {
+  if (engineMode.value === 'local') return t('engineLocalActive')
+  if (wasmStatus.value.phase === 'wasm') return t('engineActive')
+  if (wasmStatus.value.phase === 'local-js') {
+    const reason = wasmStatus.value.reason ?? ''
+    return `${t('engineFallback')}：${reason}`
+  }
+  return t('engineLoading')
+})
+
+const localJsMs = ref<number | null>(null)
+let localBenchmarkTimer: ReturnType<typeof setTimeout> | null = null
+const scheduleLocalBenchmark = () => {
+  if (localBenchmarkTimer !== null) clearTimeout(localBenchmarkTimer)
+  localBenchmarkTimer = setTimeout(() => {
+    localBenchmarkTimer = null
+    const contents = viewerBaseLines.value.map((line) => line.content)
+    localJsMs.value = measureLocalJsTokenizeMs(contents, language.value)
+  }, 100)
+}
+watch([viewerBaseLines, language], scheduleLocalBenchmark, { immediate: true })
 
 const viewerCode = computed<CodeLine[]>(() =>
   applySearchHighlights(viewerBaseLines.value, searchResults.value, activeResultIndex.value)
@@ -259,6 +297,11 @@ const onPluginsUpdate = (nextPlugins: BuiltInPluginName[]) => {
   emit('syncQuery', { plugins: nextPlugins })
 }
 
+const onEngineUpdate = (nextEngine: HighlightEngine) => {
+  engineMode.value = nextEngine
+  emit('syncQuery', { engine: nextEngine })
+}
+
 const onDefectsToggle = (enabled: boolean) => {
   defectsEnabled.value = enabled
   if (enabled) clearSearchState()
@@ -308,12 +351,14 @@ const resetWorkbench = () => {
   theme.value = props.initialState.theme
   size.value = 'medium'
   enabledPlugins.value = ['line-number', 'syntax-highlight']
+  engineMode.value = 'local'
   emit('syncQuery', {
     preset: preset.id,
     lang: preset.language,
     theme: theme.value,
     size: size.value,
-    plugins: [...enabledPlugins.value]
+    plugins: [...enabledPlugins.value],
+    engine: 'local'
   })
 }
 
@@ -359,6 +404,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (metricsTimer !== null) clearTimeout(metricsTimer)
+  if (localBenchmarkTimer !== null) clearTimeout(localBenchmarkTimer)
   eventBusCleanup?.()
 })
 </script>
@@ -413,13 +459,49 @@ onBeforeUnmount(() => {
       :theme="theme"
       :size="size"
       :enabled-plugins="enabledPlugins"
+      :engine="engineMode"
       :defects-enabled="defectsEnabled"
       @update:language="onLanguageUpdate"
       @update:theme="onThemeUpdate"
       @update:size="onSizeUpdate"
       @update:enabled-plugins="onPluginsUpdate"
+      @update:engine="onEngineUpdate"
       @update:defects-enabled="onDefectsToggle"
     />
+
+    <div v-if="syntaxHighlightEnabled" class="engine-status cv-card" role="status" data-testid="engine-status">
+      <div class="engine-status-line">
+        <span
+          class="engine-badge"
+          :class="{
+            'engine-badge-wasm': engineMode === 'wasm' && wasmStatus.phase === 'wasm',
+            'engine-badge-fallback': engineMode === 'wasm' && wasmStatus.phase === 'local-js'
+          }"
+          :data-engine-mode="engineMode"
+          :data-engine-phase="engineMode === 'wasm' ? wasmStatus.phase : 'local'"
+        >
+          {{ enginePhaseText }}
+        </span>
+        <span v-if="localJsMs !== null" class="engine-timing" data-metric="js-tokenize-ms">
+          {{ t('engineJsTimeLabel') }}：{{ localJsMs.toFixed(1) }} ms
+        </span>
+        <span
+          v-if="engineMode === 'wasm' && wasmStatus.initDurationMs !== undefined && wasmStatus.phase !== 'loading'"
+          class="engine-timing"
+          data-metric="wasm-init-ms"
+        >
+          {{ t('engineInitLabel') }}：{{ wasmStatus.initDurationMs.toFixed(1) }} ms
+        </span>
+        <span
+          v-if="engineMode === 'wasm' && wasmStatus.phase === 'wasm' && wasmStatus.tokenizeDurationMs !== undefined"
+          class="engine-timing"
+          data-metric="wasm-tokenize-ms"
+        >
+          {{ t('engineWasmTimeLabel') }}：{{ wasmStatus.tokenizeDurationMs.toFixed(1) }} ms
+        </span>
+      </div>
+      <p v-if="engineMode === 'wasm'" class="engine-hint">{{ t('engineLangHint') }}</p>
+    </div>
 
     <SearchBar
       v-model:keyword="keyword"
@@ -616,6 +698,62 @@ onBeforeUnmount(() => {
 
 .reset-btn {
   margin-left: auto;
+}
+
+.engine-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--cv-text-secondary);
+  min-width: 0;
+}
+
+.engine-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.engine-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-surface-muted);
+  color: var(--cv-text);
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.engine-badge-wasm {
+  border-color: var(--cv-brand);
+  background: var(--cv-brand-soft);
+  color: var(--cv-brand);
+}
+
+.engine-badge-fallback {
+  border-color: var(--cv-warning);
+  background: var(--cv-warning-soft);
+  color: var(--cv-warning);
+}
+
+.engine-timing {
+  font-family: var(--cv-font-mono);
+  color: var(--cv-text);
+  white-space: nowrap;
+}
+
+.engine-hint {
+  font-size: 12px;
+  color: var(--cv-text-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .stress-banner {

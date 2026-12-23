@@ -11,7 +11,7 @@ import { searchScenario } from './items/search'
 import { defectsScenario } from './items/defects'
 import { largeFileScenario } from './items/large-file'
 import { customPluginScenario } from './items/custom-plugin'
-import type { BuiltInPluginName, CodeViewerScenario, SiteUrlState, SiteView } from './types'
+import type { BuiltInPluginName, CodeViewerScenario, HighlightEngine, SiteUrlState, SiteView } from './types'
 
 export { presets, getPresetById } from './presets'
 export { basicsScenario, searchScenario, defectsScenario, largeFileScenario, customPluginScenario }
@@ -57,11 +57,14 @@ const BUILT_IN_PLUGIN_MAP: Record<BuiltInPluginName, Plugin> = {
   'line-bg-color': LineBgColorPlugin
 }
 
-export function resolveBuiltInPlugins(names: readonly BuiltInPluginName[]): Plugin[] {
+export function resolveBuiltInPlugins(
+  names: readonly BuiltInPluginName[],
+  syntaxHighlightPlugin: Plugin = SyntaxHighlightPlugin
+): Plugin[] {
   const uniqueNames = Array.from(new Set(names))
   return uniqueNames
     .filter((name) => Object.prototype.hasOwnProperty.call(BUILT_IN_PLUGIN_MAP, name))
-    .map((name) => BUILT_IN_PLUGIN_MAP[name])
+    .map((name) => (name === 'syntax-highlight' ? syntaxHighlightPlugin : BUILT_IN_PLUGIN_MAP[name]))
 }
 
 export const SITE_VIEWS: SiteView[] = ['playground', 'examples', 'docs', 'api']
@@ -72,7 +75,8 @@ export const DEFAULT_SITE_URL_STATE: SiteUrlState = {
   lang: 'javascript',
   theme: CodeViewerTheme.VSCode,
   size: 'medium',
-  plugins: ['line-number', 'syntax-highlight', 'column-highlight', 'line-bg-color']
+  plugins: ['line-number', 'syntax-highlight', 'column-highlight', 'line-bg-color'],
+  engine: 'local'
 }
 
 const THEME_DARK_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {
@@ -126,6 +130,8 @@ export function parseSiteQuery(search: string): SiteUrlState {
   const rawSize = params.get('size')
   const size = rawSize === 'small' || rawSize === 'medium' || rawSize === 'large' ? rawSize : DEFAULT_SITE_URL_STATE.size
 
+  const engine: HighlightEngine = params.get('engine') === 'wasm' ? 'wasm' : 'local'
+
   const validPluginNames = BUILT_IN_PLUGIN_OPTIONS.map((item) => item.name)
   let plugins: BuiltInPluginName[] = [...DEFAULT_SITE_URL_STATE.plugins]
   if (params.has('plugins')) {
@@ -133,7 +139,7 @@ export function parseSiteQuery(search: string): SiteUrlState {
     plugins = Array.from(new Set(tokens.filter((name) => validPluginNames.includes(name))))
   }
 
-  return { view, preset, lang, theme, size, plugins }
+  return { view, preset, lang, theme, size, plugins, engine }
 }
 
 export function serializeSiteQuery(state: SiteUrlState): string {
@@ -144,5 +150,6 @@ export function serializeSiteQuery(state: SiteUrlState): string {
   params.set('theme', state.theme)
   params.set('size', state.size)
   params.set('plugins', state.plugins.join(','))
+  params.set('engine', state.engine)
   return `?${params.toString()}`
 }

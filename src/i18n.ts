@@ -42,7 +42,19 @@ const zhMessages = {
   hideUsage: '收起接入代码',
   copyCode: '复制代码',
   footerText: 'Core 零框架依赖 · Vue 3 / React 适配层共享同一引擎',
-  tagFilterAll: '全部'
+  tagFilterAll: '全部',
+  engineLabel: '高亮引擎',
+  engineLocal: '本地 JS',
+  engineWasm: 'coder-mate WASM',
+  engineLocalActive: '本地 JS 生效',
+  engineLoading: 'coder-mate WASM 初始化中…',
+  engineActive: 'coder-mate WASM 生效',
+  engineFallback: '已降级本地 JS',
+  engineInitLabel: 'WASM 初始化',
+  engineWasmTimeLabel: 'WASM 分词',
+  engineJsTimeLabel: '本地 JS 分词',
+  engineLangHint:
+    'coder-mate 支持 17 种语言（含 rust、css、json、markdown、bash 等）；本地 JS 内置 7 种语言（javascript / typescript / python / java / go / c / cpp）。WASM 缺失、加载失败或不支持当前语言时会自动降级本地 JS。'
 }
 
 export type I18nKey = keyof typeof zhMessages
@@ -86,8 +98,20 @@ const enMessages: Record<I18nKey, string> = {
   viewUsage: 'Show usage snippet',
   hideUsage: 'Hide usage snippet',
   copyCode: 'Copy code',
-  footerText: 'Zero-dependency Core · Vue 3 & future React share one engine',
-  tagFilterAll: 'All'
+  footerText: 'Zero-dependency Core · Vue 3 & React share one engine',
+  tagFilterAll: 'All',
+  engineLabel: 'Highlight engine',
+  engineLocal: 'Local JS',
+  engineWasm: 'coder-mate WASM',
+  engineLocalActive: 'Local JS active',
+  engineLoading: 'Initializing coder-mate WASM…',
+  engineActive: 'coder-mate WASM active',
+  engineFallback: 'Fallback to local JS',
+  engineInitLabel: 'WASM init',
+  engineWasmTimeLabel: 'WASM tokenize',
+  engineJsTimeLabel: 'Local JS tokenize',
+  engineLangHint:
+    'coder-mate supports 17 languages (rust, css, json, markdown, bash and more); local JS ships 7 languages (javascript / typescript / python / java / go / c / cpp). It falls back to local JS when WASM is missing, fails to load or does not support the current language.'
 }
 
 export interface SiteI18n {
