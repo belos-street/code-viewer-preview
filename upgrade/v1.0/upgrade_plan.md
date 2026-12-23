@@ -1,10 +1,10 @@
 # code-viewer v1.0 升级计划：框架无关 Core + Vue 3 组件库
 
-> 状态：执行中 —— V1-P0 / V1-P1 / V1-P2 已完成（本地分批提交未 push；新 Playground 已通过真实 Chrome 浏览器验收并清理旧示例目录）；下一阶段 V1-P3（可选 WASM）或 V1-P4（README / CI / Pages 自动部署）
+> 状态：执行中 —— V1-P0 / V1-P1 / V1-P2、§10「扩展性、点击交互与文档契约补齐」、§11「AI 协作初始化与代码组织质量优化」及 §12「kebab-case 命名、适配技能精选与声明式行盒子」均已完成（本地提交未 push）；React 适配层（目标 v1.1）已由用户明确确认要开发（契约与技能已就位，代码包待建）；之后待办 V1.1 React 包落地、V1-P3（可选 WASM 本体）或 V1-P4（CI / Pages 发布）
 > 基线：v0.1.0（main @ 1c22b4d）
 > 目标版本：v1.0.0（交付 Core + Vue 3；React 适配层排入 v1.1）
 > 定位：框架无关的代码查看器 Core（虚拟滚动、插件引擎、语法分词、搜索、主题）+ Vue 3 组件适配层（v1.0），并为 React 适配层（v1.1）预留稳定契约。
-> 最近更新：2026-12-23（V1-P2 信息架构与视觉方案经用户确认后落地：真实源码样例库 + 场景注册表 + 标注定位器 + 大文件生成器 + 四分区工作台与站点壳，浏览器实测通过后删除 `src/example` 与 `src/code-examples`，详见 §8.6 与 §8.9）
+> 最近更新：2026-12-23（完成 §12：全仓源码与组件文件统一 kebab-case；安装精简 `react` 技能并从两份 best-practices 精选 38 篇沉淀项目自有技能；落地声明式行盒子契约 `meta.boxData` + Vue `#line-box` / React `renderBox` + `ResizeObserver` 自动测高，缺陷示例与文档移除 `h()` 写法，详见 §12）
 
 ---
 
@@ -987,6 +987,11 @@ P2 纯函数与素材测试清单（随 P2 实现同步编写）：
 
 本地浏览入口：dev 服务已在后台运行于 `http://localhost:5173/code-viewer-preview/`（用户可直接实时编辑与压测；GitHub Pages 自动部署属 V1-P4）。
 
+**P2 后体验反馈调整（2026-12-23，本地提交 `2a6a29d`）**：
+- Playground 默认预设改为 `js-buggy-auth`（缺陷认证代码），默认开启缺陷标注与 4 个配套插件（行号/高亮/列高亮/行背景），首屏即展示最丰富的标注与盒子。
+- `DefectBox` 配色改为直接读取 CodeViewer 自身的 `--code-viewer-bg-color` / `--code-viewer-text-color` 并按 `[data-theme$='-dark']` 切换暗色变量（不再只跟站点外壳 `.dark`），解决「代码暗色主题 + 网站浅色外壳」等交叉模式下白盒/对比度问题；卡片高度 item `108 → 68px`、上下留白 `8 → 4px`、间距 `8 → 5px`，去掉 `space-between` 大空隙，单缺陷盒子高度 `124 → 76px`（实测内部无裁切）。
+- 新增 `DefectUsageGuide.vue`（`完整 demo 示例（Vue SFC）` / `数据结构定义（TS 类型）` 两个 Tab + 高亮代码块与复制按钮，demo 仅使用包公开 API）：在 Playground 开启缺陷标注时以及示例页缺陷卡片下方展示；缺陷示例卡的 `usageSnippet` 同步升级为完整 SFC 调用示例。复跑 `type-check` / `lint` / `test:unit`（89 通过）/ `build` 全绿，浏览器实测暗色卡片与 375px 无溢出、0 console error。
+
 ---
 
 ## 9. v1.1 React 适配层预留契约（不在 V1-P0 / P1 / v1.0 执行）
@@ -1002,10 +1007,298 @@ P2 纯函数与素材测试清单（随 P2 实现同步编写）：
   - `CodeViewer.tsx`（`forwardRef<HTMLDivElement | CodeViewerHandle, CodeViewerProps>`）：内部 `useMemo(() => createCodeViewerEngine(initialOptions), [])`，用 `useSyncExternalStore(engine.subscribe, engine.getVersion)` 订阅版本；props 变化通过 `useEffect` 调 `engine.setCode` / `setLanguage` / `setTheme` / `setSize` / `setPlugins`；`useEffect` 对 `visibleLines` 调 `engine.processVisibleLines`。
   - React 版 `useVirtualScroll` 薄 hook：复用 Core `computeOffsets` / `getVisibleRange` / `getScrollTopForLine`，只用 React `useState` / `useRef` / `useEffect` 管理 DOM scroll / ResizeObserver / rAF，行为与 Vue hook 对齐。
   - `renderLine.tsx`：把 `LineViewModel` 与 `Token[]` 渲染为与 Vue 完全相同的 DOM 标签和 class 名（`code-viewer`、`view-line`、`view-line-content`、`line-content`、`line-number`、`column-highlight`、`token ...`），自定义盒子通过 `renderBox?: (line: CodeLine) => ReactNode` 渲染。
-  - `useImperativeHandle` 暴露与 Vue 完全一致的 5 项：`pluginManager`、`scrollToLine`、`search`、`updateLinesMeta`、`refresh`。
+  - `useImperativeHandle` 暴露与 Vue 完全一致的 5 项：`pluginManager`、`scrollToLine`、`search`、`updateLinesMeta`、`refresh`；点击代码区对应 React 事件 prop `onCodeClick?: (payload: CodeClickPayload) => void`（与 Vue 的 `@code-click` 同一 payload）。
   - `./plugin` 子路径直接 re-export `@belos-street/code-viewer-core/plugin`；CSS 复用 Core 同两份文件（构建复制或直接从 core 包路径导出）。
 - **验收方式（v1.1）**：
   - React Testing Library 镜像执行 §5.2 全部核心场景用例。
   - 同一组固定 `code` + 插件配置下，对比 Vue 适配层与 React 适配层渲染出的 DOM 结构（class、data-line-id、行号文本、token 文本与类名）一致。
   - React 包 `pnpm pack`（同样配合本地 Core tgz override）在全新 React + Vite 工程安装渲染通过；Core 源码零改动或仅有纯 bugfix。
   - 可选：在 Playground 增加「Vue / React 切换预览同一配置」演示，直观展示跨框架能力。
+
+---
+
+## 10. 扩展性、点击交互与文档契约补齐（用户 2026-12-23 确认「先落地到 plan 再依次实现」）
+
+### 10.1 背景与范围边界
+
+源于用户对 6 个问题的评审反馈：tokenizer 与 WASM 接入解耦度、内置插件放哪、自定义插件/主题文档现状、Vue/React 文档分层、SAST/SCA 插件生态方向、点击列词弹自定义浮窗。
+
+**本批目标（做）**：
+1. 交互闭环：Vue 组件新增原生 `code-click` 事件（带行列号、命中区间、坐标、meta）；`Token` 支持 `style` 与 `data-*` 属性透传。
+2. WASM / 自定义高亮铺路：`LanguageProps` 与 `theme` 类型放宽支持自定义字符串；新增 `createSyntaxHighlightPlugin({ tokenize, cacheKey, maxCacheSize })` 支持注入同步/异步分词函数（WASM 引擎只需包成该函数即可接入，无需改 Core 异步链路）；新增 `registerTokenizer`；理顺 `./plugins`、`./tokenizer` 导出子路径（保留 `./plugin` 完全兼容）。
+3. 文档纠错与补全：立即修正根 `README.md` 全部 v0.1 过时内容；补齐插件合并规则、自定义主题、自定义分词/高亮引擎、`code-click` 浮窗示例文档；站内 Docs/API 页加 `Vue 3 | React` 切换（React 标注 v1.1 预览契约）；Playground 提供可现场体验的 `code-click` 浮窗演示。
+
+**本批非目标（不做，避免跨阶段膨胀）**：
+- 不接入 WASM 二进制本体与 `coder-mate-core` 依赖（属 V1-P3 另行确认后实施；本批只保证接口层可正常承接）。
+- 不实现 React 包代码、不拆第三个内置插件 npm 包（内置插件继续放 Core `./plugins` 子路径分发，重型 WASM/业务插件由外部独立包或用户侧承载）。
+- 不做版本号 bump `1.0.0`、GitHub Actions / Pages 自动部署、npm 发布与英文 README（属 V1-P4）；本批只提前修 P4 中根 `README.md` 的错误与契约文档缺口。
+
+### 10.2 类型与数据契约（Core `types.ts` / `event-bus.ts` / `engine.ts`）
+
+```ts
+export type BuiltInLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 'go' | 'c' | 'cpp'
+export type LanguageProps = BuiltInLanguage | (string & {}) // 保留 7 种补全，同时允许任意已注册语言 / WASM 语言 ID
+
+export type CodeViewerThemeValue = CodeViewerTheme | (string & {}) // 放宽 theme 类型，兼容自定义 data-theme
+
+export type Token = {
+  text: string
+  className?: string
+  style?: CSSProperties                 // 可选内联样式，render-line.ts 透传到 span style
+  data?: Record<string, string>         // 可选业务属性，render-line.ts 映射为 data-<key> DOM 属性
+}
+
+export interface CodeClickPayload {
+  lineId: string
+  lineNumber: number                    // 1-based 行号
+  column: number                        // 0-based 行内字符列偏移
+  content: string                       // 该行原始文本 line.content
+  matchedRange?: { startColumn: number; endColumn: number } // 命中的列高亮区间（startColumn <= col < endColumn）
+  position: { x: number; y: number }    // 视口 clientX / clientY，可直接用于 fixed 浮窗定位
+  meta?: Partial<PluginMeta>            // 行 meta 原样透传（使用者可在 meta 中携带 findingId / 业务对象）
+}
+```
+- `PluginContext.theme`、`PluginManagerOptions.theme`、`EventPayloads[EventName.THEME_CHANGED]`、`CodeViewerEngineOptions.theme`、`CodeViewerEngine.setTheme/getTheme`、Vue `props.theme` 统一改用 `CodeViewerThemeValue`（默认 `CodeViewerTheme.VSCode` 不变，现有枚举赋值与测试完全兼容）。
+- Core 事件总线 `EventPayloads` 仍只保留 5 个 `EventName` 内置键（mitt 强类型禁止 emit 任意未声明字符串）；`code-click` 走框架组件事件层（Vue `emit('code-click', payload)`），不进 Core `eventBus`，避免 DOM 坐标类语义污染 Core 插件总线。
+
+### 10.3 `code-click` 事件实现规则（Vue 适配层）
+- 事件名：`code-click`，文档与模板写法 `<CodeViewer @code-click="onCodeClick" />`；React v1.1 对应 prop 约定 `onCodeClick?: (payload: CodeClickPayload) => void`（同步补记到 §9 React 契约，未来 React 包直接对齐）。
+- 触发区域：点击目标在 `.line-content` 内部（点在行号、留白或下方盒子区域不触发，避免无意义列偏移）。
+- 列号计算（纯 Vue 适配层 DOM 逻辑，Core 只定义纯数据类型，保持 Core 零 DOM 依赖可测）：
+  - 优先 `document.caretRangeFromPoint?.(clientX, clientY)`；兼容 `caretPositionFromPoint` 转 Range 或缺失时回退；
+  - 校验 `caret` 节点属于当前 `.line-content`，用 `Range.selectNodeContents(lineContentEl)` 后 `setEnd(caret.startContainer, caret.startOffset)`，`range.toString().length` 得精确字符列（不受绝对定位且 `pointer-events: none` 的 `.column-highlight` span 干扰）。
+- `matchedRange`：优先从 `engine.getLineViewModel(line.id)?.columnHighlights`（含插件合并结果）取首个覆盖 `column` 的区间，回退 `line.meta?.columnHighlights`；未命中则 `undefined`（字段缺省，不带 `undefined` 冗余属性）。
+- `codeViewerRef` 现有 `defineExpose` 5 项保持不变。
+
+### 10.4 高亮引擎注入与分词器注册（Core）
+- `createSyntaxHighlightPlugin(options?: CreateSyntaxHighlightPluginOptions): Plugin`：
+  ```ts
+  export type SyntaxHighlightTokenizeFn = (content: string, language?: LanguageProps) => Token[] | Promise<Token[]>
+  export interface CreateSyntaxHighlightPluginOptions {
+    tokenize?: SyntaxHighlightTokenizeFn // 自定义/异步（WASM）分词函数；不传默认用内置 tokenizeLine
+    cacheKey?: (content: string, language?: LanguageProps) => string // 自定义缓存 key（默认 `${language ?? 'generic'}\0${content}`）；有前文状态的 WASM 引擎可拼入文档版本号
+    maxCacheSize?: number                 // 注入自定义 tokenize 时的插件级 FIFO 缓存容量，默认 2000
+  }
+  ```
+  - 无参 `createSyntaxHighlightPlugin()` 与现有 `SyntaxHighlightPlugin` 行为一致（`name` 恒为 `'syntax-highlight'`，内部直接调 `tokenizeLine` 复用全局实例与缓存；`SyntaxHighlightPlugin` 常量本身改为由该工厂无参创建）。
+  - 注入自定义 `tokenize` 时启用闭包级 `Map<string, Token[]>` FIFO 缓存（各插件实例隔离），`processedLines` 变为 `async`，支持 `Promise<Token[]>`；命中缓存复用数组引用。
+  - 保留 `line.meta?.disableSyntaxHighlight` 跳过逻辑；`uninstall` 清空插件级缓存。
+- `registerTokenizer(language: string, factory: TokenizerFactory): void`（`tokenizer/index.ts`）：注册/替换 `tokenizerMap[lang]`，同时清理 `tokenizerInstances` 与 `lineTokenCache` 避免旧引擎缓存串数据。`tokenizeLine` 已注册语言直接使用，未注册语言回退 `generic`。
+
+### 10.5 包子路径导出与工程配置
+- **Core**：新增入口文件 `src/plugins-entry.ts`（`export * from './plugins/index'`）与 `src/tokenizer-entry.ts`（`export * from './tokenizer/index'`），刻意避开与同名目录 `./plugins` / `./tokenizer` 的模块解析冲突。
+  - `packages/core/vite.config.ts` `lib.entry` 增加 `plugins`、`tokenizer` 两个入口（产物 `dist/plugins.js` / `dist/tokenizer.js` + `.d.ts`）。
+  - `packages/core/package.json` `exports` 新增 `"./plugins"` 与 `"./tokenizer"`（types + import）；`"./plugin"` 保持导出 `plugins + tokenizer` 不变（向后兼容）。
+- **Vue**：新增 `src/plugins.ts`（`export * from '@belos-street/code-viewer-core/plugins'`）与 `src/tokenizer.ts`（`export * from '@belos-street/code-viewer-core/tokenizer'`）；`vite.config.ts` 与 `package.json` 同样加 `./plugins`、`./tokenizer` 映射（产物 `dist/plugins.js` / `dist/tokenizer.js`）。
+- **源码别名**：根 `vite.config.ts` alias、根 `tsconfig.app.json` paths、`packages/vue/tsconfig.json` paths 同步补齐 `/plugins` 与 `/tokenizer` 子路径（本地开发、Vitest、type-check 直接走源码）。
+- 包入口测试（`packages/core/src/__tests__/exports.spec.ts`、`packages/vue/src/__tests__/exports.spec.ts`）补充新子路径断言。
+
+### 10.6 文档与站内演示
+- **根 `README.md` 全面修订**（不改动版本发布信息，只修错与补契约）：
+  - 包名全部统一 `@belos-street/code-viewer` 与 `@belos-street/code-viewer/plugin`（及新增 `/plugins`、`/tokenizer`）；显式引入 `style.css` 与 `plugin/style.css`。
+  - 插件章节重写为新契约：`PluginContext` 纯数组 `readonly CodeLine[]`（删除 `Ref` / `ComputedRef` / `.value`）、`ProcessedItem.content?: string | Token[]`（删除 `VNode[]`）、`pluginName` 合并兜底、三种 `container` 合并优先级规则表（`view-line-content` 合并 style、`line-number` 写文本、`line-content` 仅在 `content !== undefined` 时覆盖内容、`columnHighlights` 非空时更新）、`processedLines` 支持 Promise 异步与按行缓存失效规则、`eventBus` 仅 5 个 `EventName` 严格事件键（删除 `emit('custom-event')` 错误示例，改为推荐插件工厂闭包回调通信）。
+  - 项目结构章节改为 pnpm Monorepo（`packages/core`、`packages/vue`、`src/` Playground）并附 `pnpm dev` / `pnpm build:lib` / `pnpm test:unit --run` 命令；删除 `lib/`、`src/example/*` 描述。
+  - 新增章节：完整 Props / Expose（含 `pluginManager`、`refresh`）/ `PluginMeta`（含 `boxHeight`）表；自定义主题两种方式（覆盖内置主题 CSS 变量——外壳 `--code-viewer-*` + token `--keyword-color` 等完整变量清单表；自定义字符串 `data-theme`）；`code-click` 点击词弹自定义浮窗完整可复制 SFC 示例；高亮引擎注入（`createSyntaxHighlightPlugin` 接 WASM/自定义分词）与 `registerTokenizer` 自定义语言示例；「Vue 3（当前）与 React（v1.1 规划）契约对照」小节。
+  - 验收断言：README 不再出现 `'code-viewer'` 包名导入、`visibleLines.value`、`ComputedRef`、`VNode[]`（在迁移说明语境里提及除外则避免直接代码示例使用）或 `lib/core`。
+- **站内 `DocsView.vue` 与 `ApiView.vue`**：
+  - 两页顶部加 `Vue 3` / `React（v1.1 预览）` 切换按钮组（共享一个局部或各自的框架状态；Docs 与 Api 各自独立 state 即可）。
+  - `DocsView` 新增 3 个章节：「代码点击 `code-click` 与自定义浮窗」（完整事件 payload 表 + 可复制 SFC 示例代码块）、「自定义主题」（CSS 变量表 + CSS 覆盖代码块）、「自定义分词与 WASM 高亮引擎接入」（`createSyntaxHighlightPlugin` + `registerTokenizer` 代码示例）；`Vue 3 / React` 切换控制安装命令代码块与上手示例代码块（React 片段写 §9 约定的 `CodeViewer.tsx` `useRef` / `onCodeClick` 用法并注明 v1.1 规划）。
+  - `ApiView` 新增 `CodeClickPayload` 表与 `Token` 字段表，`Events` 区补充组件事件 `code-click`（Vue emit / React 对应 `onCodeClick`），Expose 表随框架切换显示 Vue `ref` 与 React `useRef` 访问说明。
+- **Playground `code-click` 浮窗演示**：
+  - 在 Playground 预览区支持原生 `code-click` 浮窗演示（默认开启，仅点击代码文本区时弹出）：浮窗显示行号 `L{lineNumber}`、列区间（命中 `matchedRange` 时高亮区间，否则显示点击列 `column`）、点击位置所在词（按 `/[\w$-]/` 向两侧扩展取词）、若行 meta 带信息一并展示；提供「复制该行」与「关闭」按钮；滚动预览区（`EventName.SCROLL`）、按 `Esc` 或点击页面空白处时自动关闭；在 `onBeforeUnmount` 完整清理监听。浮窗用 `Teleport to="body"` + `position: fixed` 按 `payload.position` 定位并做视口右/下边界简单防溢出钳制。
+
+### 10.7 测试、出口门禁与本地提交批次
+- **新增 / 更新单测**：
+  - Core（随对应代码提交）：
+    - `tokenizer.spec.ts` 追加：`registerTokenizer` 注册新语言（如 `'rust'`）后 `tokenizeLine` 正确调用新 factory 实例且不落到 generic；重复注册同语言替换实例且旧行缓存被清空；清空缓存函数不破坏已注册 map 条目语义明确。
+    - 新增 `plugins/syntax-highlight` 单测文件（或并入 `exports.spec` 同级 `syntax-highlight.spec.ts`）：默认插件行为与原一致且尊重 `disableSyntaxHighlight`；注入同步 `tokenize` 被调用并缓存（第二次同行不重复调）；注入异步 `tokenize` 返回 `Promise<Token[]>` 正常 await 合并；自定义 `cacheKey`（带版本号）使同 content 不同版本重新分词；`uninstall` 后插件缓存清空。
+    - `engine.spec.ts` 追加：`setTheme` 接受自定义字符串主题并 emit `THEME_CHANGED` 携带该字符串、不失效行缓存。
+    - `exports.spec.ts` 追加 `./plugins` 与 `./tokenizer` 子路径导出断言。
+  - Vue：
+    - 新增 `render-line` 相关断言或并入 `code-viewer.spec.ts`：`Token` 带 `style` 与 `data` 时真实 DOM span 的 `style` 与 `data-<key>` 属性存在。
+    - `code-viewer.spec.ts` 追加：`code-click` 事件——mock `document.caretRangeFromPoint` 指向目标文本节点指定 offset，触发 `.line-content` 点击，断言 emit payload 的 `lineId`、`lineNumber`、`column`、`content`、`matchedRange`、`position`、`meta` 精确正确；点在 `.line-number` 或行外不 emit；`theme` 传自定义字符串 `'my-theme'` 时根元素 `data-theme="my-theme"` 正常渲染。
+    - `exports.spec.ts` 补充 Vue `/plugins`、`/tokenizer` 子路径断言。
+- **出口门禁（全部在仓库根目录执行）**：`pnpm type-check`、`pnpm lint`、`pnpm test:unit --run`、`pnpm build:lib`、`pnpm build` 全部退出码 0；Core `dist` 继续 grep 无 `vue` / `react` / `pinia` 依赖；`README.md` 无过时契约残留 grep 校验。
+- **浏览器实测（Chrome DevTools MCP，localhost 5173 / 4173）**：默认页点击代码行文本弹出浮窗并显示正确行号列号与词、滚动/Esc 关闭；Docs/API 页 `Vue 3 / React` 切换正常显示对应代码与 API 说明；新子路径在 Vite 构建与 type-check 下消费正常；375px 无横向溢出、0 console error。
+- **提交批次（本地 commit，不 push，`upgrade/` 不纳入代码提交）**：
+  1. `feat(core): 支持高亮引擎注入与自定义语言主题类型`
+  2. `feat(vue): 增加 code-click 事件与 Token 样式数据透传`
+  3. `docs: 修正 README 过时契约并补齐扩展与主题说明`
+  4. `feat(demo): 增加代码点击浮窗演示与文档框架切换`
+- **执行状态**：
+  - [x] §10 方案已落地到 plan 文档（先写 plan 后写代码）
+  - [x] Core：类型放宽、`Token` 扩展、`CodeClickPayload`、`createSyntaxHighlightPlugin`、`registerTokenizer`、子路径与 Core 单测
+  - [x] Vue：`code-click` 事件、`render-line` 透传、Vue 子路径与 Vue 单测
+  - [x] 文档：根 `README.md` 全面修订、`DocsView.vue` / `ApiView.vue` 补章节与 `Vue 3 | React` 切换
+  - [x] Playground `code-click` 浮窗演示 + 五项出口检查 + 浏览器实测 + 本地分批 commit + 回填实测记录
+
+### 10.8 §10 出口实测记录（2026-12-23）
+
+本地提交（未 push，按 4 个批次提交）：
+- `91cb79e` `feat(core): 支持高亮引擎注入与自定义语言主题类型`
+- `a67e443` `feat(vue): 增加 code-click 事件与 Token 样式数据透传`
+- `a9a402b` `docs: 修正 README 过时契约并补齐扩展与主题说明`
+- `a43599b` `feat(demo): 增加代码点击浮窗演示与文档框架切换`
+
+出口命令结果（仓库根目录依次执行，退出码全部 0）：
+- `pnpm type-check`：`vue-tsc --build` + core `tsc` + vue `vue-tsc` 全部 0 error。
+- `pnpm lint`：`eslint . --fix` 0 error。
+- `pnpm test:unit --run`：14 个测试文件、101 个用例全过（较 §10 前 89 用例新增 12 个：`createSyntaxHighlightPlugin` 5 个、`registerTokenizer` 2 个、子路径导出断言扩充、`code-click` / `Token.style+data` / 自定义主题字符串等 3 个新 Vue 用例与引擎自定义主题断言；Duration 1.24s）。
+- `pnpm build:lib`：通过。多入口构建（`index`、`plugin`、`plugins`、`tokenizer`）采用 Vite 自动抽取共享 chunk（`tokenizer-*.js`、`column-highlight-*.js` 等共享代码块与 map 正常产出）；已用 Node ESM 直接 import 两包 `dist/plugins.js` 与 `dist/tokenizer.js` 验证运行正常，并用脚本逐一检查两个 `package.json` 的所有 `exports` 映射目标（JS 与 `types` 声明文件，含 `plugins-entry.d.ts` / `tokenizer-entry.d.ts`）在 `dist` 全部存在。
+- `pnpm build`：退出码 0（type-check 全绿 + Vite 8 built in 250ms，单主包 `197.96 kB` / gzip `71.75 kB`，CSS `37.75 kB`）。
+- Core 纯净性：Core `dist` 根与入口无 `vue` / `react` / `pinia` 依赖；`README.md` grep `visibleLines.value` / `ComputedRef` / `'code-viewer'` / `lib/core` / `src/example` / `custom-event` 零残留。
+
+实现细节补充（均在 plan §10 契约内明确）：
+- `Token.data` 的 key 在 `render-line.ts` 中经 `toKebabCase` 转换后拼成 `data-<key>`（如 `findingId` → `data-finding-id`），避免直接写驼峰被 HTML 属性小写化（已由真实 DOM 单测覆盖 `data-finding-id`）。
+- 内置 `SyntaxHighlightPlugin` 无参工厂走同步快路径直接复用 `tokenizeLine`；只有注入自定义 `tokenize` 时才启用插件实例闭包内的独立 FIFO 缓存，不同实例缓存隔离、`uninstall` 清空、`cacheKey` 可带文档版本号。
+- SFC 内嵌展示用的 SFC 代码示例字符串里的 `</script>` 写成 `<\/script>` 转义，避免 SFC 编译器提前闭合 `<script setup>` 块（运行时字符串不变）。
+
+真实浏览器验收记录（Chrome DevTools MCP，`http://localhost:5173/code-viewer-preview/`）：
+- 点击预览第 3 行 `'admin123'` token 中心（真实鼠标 click）：弹出浮窗 `[data-testid="code-click-popup"]`，精确显示 `L3 : 26`（点击字符列 25 → 1-based 26）、词 `admin123`、命中列高亮区间 `[20, 30)`，fixed 定位在鼠标右下方，带「复制该行」与关闭按钮；右上角「点击浮窗」勾选框可开关；按 `Escape` 后浮窗消失（`popupStillExists: false`）。截图目检布局干净。
+- Docs 页 `Vue 3（当前） / React（v1.1 预览）` 切换：React 模式下显示 v1.1 预览提示横幅、`@belos-street/code-viewer-react` 安装预览与 `onCodeClick` 片段，`Core 通用` 标记保留 4 处，页面无横向溢出；API 页切换 React 后 Expose 提示切到 `useImperativeHandle`、显示 `onCodeClick` prop 说明，共 9 张表（新增 `CodeClickPayload`、`Plugin/Token`、`高亮引擎注入 API` 表）。
+- 全程 `list_console_messages(types=['error'])` 返回无错误（0 console error）；dev 服务继续在后台运行于 `http://localhost:5173/code-viewer-preview/` 供直接浏览。
+
+---
+
+## 11. AI 协作体系初始化与代码组织质量优化（2026-12-23，用户确认执行）
+
+### 11.1 AI 协作初始化（参考 `/Users/belos/code/personal/stock-analytics-skill`）
+- 参考项目结构为「根 `AGENTS.md`（环境自检 Bootstrap、命令、Skill 列表与场景路由表、工作流）+ 各目录 `SKILL.md`」。初始落地时按 Trae 原生技能目录放在 `.agents/skills/`；随后于 2026-12-23 按用户要求迁移到跨工具通用目录 `.agents/skills/`（与 grimoire 默认安装目标一致，详见 §11.4），采用**技能文件只存一份放 `.agents/skills/`、根 `AGENTS.md` 写 Skill 列表与场景路由表直接链接**的方案（不用重复副本或符号链接）。
+- 根 `AGENTS.md` 章节：概述与当前状态 / 环境自检与 Bootstrap（Node engines、pnpm 12 的 `pnpm-workspace.yaml` `allowBuilds` 与 `overrides` 约定）/ 仓库命令速查 / 架构铁律（Core 零框架依赖、包依赖方向、CSS 显式引入、子路径 exports 一致性、DOM class 契约）/ Skill 列表与场景路由表 / 编码与测试约定 / Git 与提交边界 / 验收与浏览器实测规范。
+- 5 个项目级 skills（frontmatter 只写 `name` 与单行无引号 `description`，不含 `: `、`<`、`>`，name 与目录名一致）：
+  1. `code-viewer-architecture`：包分层与放置决策（何时放 Core / Vue / src；新增子路径的完整配置步骤；DOM class 与 CSS 契约）。
+  2. `code-viewer-plugin-authoring`：插件编写、`container` 合并规则、缓存失效与异步防竞态、WASM/自定义分词接入（`createSyntaxHighlightPlugin` / `registerTokenizer`）、SAST/SCA 常见插件模式。
+  3. `code-viewer-adapter-patterns`：Vue 薄适配层写法、`engine.subscribe/getVersion` 消费模型、虚拟滚动 hook、Token 渲染与 `code-click` / 5 项 expose 对齐（未来 React 适配层照此对齐）。
+  4. `code-viewer-release-gate`：出口门禁与打包冒烟流程，附确定性脚本 `scripts/verify-gate.mjs`（无第三方依赖，跑 type-check、非写入式 eslint、test:unit --run、build:lib、可选 `--site` build + Core 纯净 grep + 两包 `package.json` exports 文件存在校验 + README 过时契约检查）。脚本必须实际执行一次通过。
+  5. `code-viewer-plan-workflow`：按 `upgrade/v1.0/upgrade_plan.md` 推进阶段（门禁确认 → 落码与单测 → 出口实测回填 → 本地分批 commit 不 push、`upgrade_plan.md` 提交遵守用户当次要求）。
+- AI 协作文件单独一个本地 commit 提交（`AGENTS.md` + `.agents/skills/**`），`upgrade_plan.md` 本身不混入代码提交。
+
+### 11.2 代码组织与质量优化清单（依据新 AGENTS 与 skills 规则执行）
+1. **Core tokenizer 修复与去重**（实测确认的真实缺陷）：
+   - `generic.ts` 正则 `/[\\w$]+/` 中双反斜杠在正则字面量里只匹配反斜杠字符或 `w`，导致普通英文标识符被拆成单字符碎片 → 改为 `[\w$]+`。
+   - `javascript.ts` 与 `c.ts` 的 `keywords` 私有数组不支持子类扩展，导致 `TypeScriptTokenizer` / `CppTokenizer` 只是空调 `super.tokenize`（TS 的 `interface/type/enum/implements`、C++ 的 `class/namespace/template` 无 keyword 高亮）→ 两基类构造函数接收可选 `extraKeywords: string[] = []`，keyword 判断为 `this.keywords.includes(text) || this.extraKeywords.includes(text)`；`typescript.ts` / `cpp.ts` 传各自语言额外关键字数组给 `super(...)` 并删除无意义的 `tokenize` 重写（Factory 保持原类名导出与无参创建兼容）。
+   - `c.ts` 正则中 `\b[\w]+\b` 放在字符串规则之前，导致双引号字符串内单词被当标识符吃掉、字符串拼不成 `token string` → 调整正则分支顺序（预处理 `#`、注释、字符串/字符、数字、标识符、标点/运算符、空白、兜底），标识符分支利用 `content.slice(regex.lastIndex)` 紧跟 `(` 判断函数名输出 `token function`（原代码 lookahead `(?=\s*\()` 写在已切好的纯词 `text` 上永远不命中）。
+   - 单测追加覆盖以上 4 点，保持原有 roundtrip 与关键 token 断言全绿。
+2. **Vue 薄壳瘦身**：把 `code-viewer.vue` 里的 `getClickColumn` 与 `handleContentClick` 数据组装抽到 `packages/vue/src/click-payload.ts` 纯函数 `createCodeClickPayload(line, viewModel, lineContentEl, event)`，SFC 只保留事件转发 `emit('code-click', payload)`；新增 `packages/vue/src/__tests__/click-payload.spec.ts` 单测边界（caret 缺失/越界、setEnd 异常回退、viewModel 高亮优先于 meta 高亮）。
+3. **`src/` 公共工具去重**：新建 `src/utils/code-lines.ts`（`splitSourceToCodeLines`、`toSnippetLines`、`estimateCodeFrameHeight`、`extractWordAt`）与 `src/utils/clipboard.ts`（`copyTextToClipboard` 返回 boolean），替换 `PlaygroundView`、`ScenarioCard`、`DefectUsageGuide`、`DocsView` 等处的重复实现；新建 `src/utils/__tests__/code-lines.spec.ts`。
+4. **示例页组件拆分降耦合**：把 `ExamplesView.vue` 中 5 层嵌套三元 prop 绑定拆为 `src/views/examples/` 下 5 个独立场景卡片组件（`BasicsScenarioCard.vue`、`SearchScenarioCard.vue`、`DefectsScenarioCard.vue`、`LargeFileScenarioCard.vue`、`CustomPluginScenarioCard.vue`），各自管理本地 state 与 `siteDark` 主题联动；`ExamplesView.vue` 仅保留标签筛选与卡片列表渲染，标签筛选用 `v-show` 保持已挂载卡片内部状态（顺便修复筛选切换导致卡片内部输入/滚动状态丢失的小问题）。
+5. **浮窗组件化**：新建自包含 `src/components/CodeClickPopup.vue`（`v-model` 控制显隐 + `payload` prop 展示词/区间/行内容复制 + 内部 Esc/外部点击监听自清理），`PlaygroundView` 只保留 `codeClickPayload` 与 SCROLL 关闭回调，去掉散落的弹窗 DOM 监听逻辑。
+6. **验证与提交**：跑全部出口检查 + `verify-gate.mjs --site` + 浏览器回归（默认页点击浮窗、示例页筛选/5 张卡交互、Docs 切换、C/TS/C++ 高亮效果、375px 无溢出、0 console error），然后按 3 个逻辑批次本地 commit（不 push），回填 §11 结果并在最终汇报中给出对 v0.1 架构的客观评价。
+
+### 11.3 实测与提交回填（2026-12-23）
+
+#### 完成清单核对
+- [x] §11.1 根 `AGENTS.md` + `.agents/skills/` 5 个 skill（frontmatter 合规）+ `verify-gate.mjs` 确定性门禁脚本（支持默认、`--site`、`--static-only`），实跑通过后单独本地提交。
+- [x] §11.2-1 Core tokenizer 修复（`generic.ts` 正则 `[\w$]+`、`javascript.ts`/`c.ts` 构造函数 `extraKeywords` 与 `super([...])` 传参、TS/C++ 删除空 `tokenize` 重写、`c.ts` 正则分支顺序与后随 `(` 函数名识别）+ 4 项新增单测。
+- [x] §11.2-2 Vue 薄壳瘦身（`packages/vue/src/click-payload.ts` 导出 `createCodeClickPayload`，SFC 只负责定位行与 `emit`；新增 `click-payload.spec.ts` 6 个用例覆盖 caret 容器内外、缺失、`setEnd` 异常回退、`viewModel` 高亮优先与空数组覆盖、坐标/meta 透传）。
+- [x] §11.2-3 `src/utils/code-lines.ts`（`splitSourceToCodeLines` / `toSnippetLines` / `estimateCodeFrameHeight` / `extractWordAt`）与 `src/utils/clipboard.ts`（`copyTextToClipboard` 返回 boolean），替换 `ScenarioCard`、`DefectUsageGuide`、`PlaygroundView`、`DocsView`、`App.vue` 重复实现；新增 `code-lines.spec.ts`（4 项）与 `clipboard.spec.ts`（2 项）。
+- [x] §11.2-4 `ExamplesView.vue` 拆为 `src/views/examples/` 下 5 个独立场景卡组件（各自管理本地状态、`siteDark` 主题映射与 scoped CSS），父视图只保留标签筛选 + `<component :is>` + `v-show` 列表渲染，消除 5 层嵌套三元 prop 绑定并保留筛选时卡片内部状态。
+- [x] §11.2-5 自包含 `src/components/CodeClickPopup.vue`（`v-model` + `payload`，内部 Esc/外部 `pointerdown` 监听随显隐挂载与卸载清理），`PlaygroundView` 只保留 `codeClickPayload`、显隐布尔值与 SCROLL 关闭回调。
+
+#### 行数与规模变化（对比 `a43599b`）
+- `src/views/ExamplesView.vue`：730 行 → 103 行（-85.9%），模板嵌套三元全部消除；5 个子卡片各 129～208 行自包含。
+- `packages/vue/src/code-viewer.vue`：257 行 → 205 行（新增 63 行 `click-payload.ts` 独立承载 DOM Range 逻辑）。
+- `src/views/PlaygroundView.vue`：922 行 → 782 行（内联浮窗状态/DOM 监听/样式移除，逻辑迁入 164 行 `CodeClickPopup.vue`）。
+
+#### 提交列表（仅本地 commit，未 push）
+- `5708ffe` `chore: 初始化 AI 协作 AGENTS 指南与项目级 skills`（7 文件，+567 行）
+- `830d36f` `fix(core): 修复通用与 C 分词边界并补齐 TS 与 C++ 关键字`（7 文件）
+- `6f8b992` `refactor(vue): 抽取代码点击负载构造函数保持组件薄壳`（3 文件）
+- `8c3337d` `refactor(demo): 拆分场景卡片组件并抽取公共工具降低耦合`（16 文件，+1215 / -871）
+- 按约定 `upgrade/v1.0/upgrade_plan.md` 未混入上述代码提交，修改保留在工作区。
+
+#### 出口门禁实测（`node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site`，退出码 0）
+- `pnpm type-check`：退出码 0（根 `vue-tsc --build` + Core `tsc` + Vue `vue-tsc`）。
+- `pnpm exec eslint .`（非写入）：退出码 0。
+- `pnpm test:unit --run`：17 个测试文件全部通过，117 项用例通过（基线 14 文件 / 101 用例 → +3 文件 / +16 用例），Duration 1.31s；10k benchmark：`rows=10000, totalHeight=266499.5px, maxSliceLength=31, buildOffsets=0.71ms, 100k binary lookups=24.76ms, 10k range+scroll queries=6.75ms`。
+- `pnpm build:lib`：Core 与 Vue 均构建成功（Core `index.js` 12.23 kB / gzip 3.76 kB，Vue `index.js` 7.57 kB / gzip 3.07 kB）。
+- 静态门禁：Core `package.json` 与 `dist` 33 个 JS/d.ts 文件均无 vue/react/pinia 依赖或导入；两包各 11 个 `exports` 目标文件存在；Vue 包无 pinia/react 依赖；README 无过时契约。
+- `pnpm build`（站点生产构建）：退出码 0，`dist/assets/index-*.js` 200.26 kB（gzip 72.49 kB），CSS 38.62 kB（gzip 7.56 kB），Vite 构建 262ms。
+
+#### 浏览器实测证据（Chrome DevTools MCP，`http://localhost:5173/code-viewer-preview/`）
+- **默认页与点击浮窗**：默认加载 `JavaScript · 缺陷认证代码`（模板 `缺陷标注与自定义盒子`），点击第 3 行 `'admin123'` 弹出 `[data-testid="code-click-popup"]`，词 `admin123`、区间文案 `命中列高亮区间 [20, 30)`、标题 `L3 : 26`；`Escape` 关闭成功；取消勾选 `点击浮窗` 后点击代码不弹窗，重新勾选后点击代码弹窗、点击浮窗外部区域关闭成功。
+- **C / C++ / TS 高亮**：C 预设 `strings` 命中 `"\"%s\""` 整体字符串、`functions` 命中 `queue_init/queue_push/snprintf/queue_pop`、`preprocessors` 命中 `#include/#define`；C++ 预设 `class/public/operator/bool` 命中 `token keyword`；TS 预设 `type/private/readonly` 命中 `token keyword`（`interface/namespace` 等未在预设源码中出现的词由 Core 单测覆盖断言）。
+- **示例页 5 卡与筛选状态保留**：初始挂载且可见 `.scenario-card` 均为 5；首条缺陷状态 `已命中 9 条缺陷标注...首条 L3 列区间 [20, 30)`；筛选「搜索」后可见卡片 1 张、隐藏 4 张（仍在 DOM）；恢复「全部」后基础卡主题仍为 `dracula`（`data-theme="dracula"`）、搜索框仍为 `TaskQueue`，证明 `v-show` 保留内部状态。
+- **自定义插件与大文件交互**：点击注册 TODO 插件 → `状态：已注册` 且预览出现 1 行内联样式标记，再点击卸载 → `状态：未注册` 且内联样式行数回到 `0`（无残留）；大文件切 `10k 行` 并 `跳到中部` → 总行数 `10,000`、首个可见行 `data-line-id="line-4990"`、DOM `.view-line` 实测 36 行。缺陷卡 `改掉硬编码令牌文本` → `defect-unresolved` 显示 `当前代码中有 1 条标注未命中目标文本：硬编码管理员令牌`，`恢复示例代码` 恢复 `defect-resolved`。
+- **暗色与文档切换**：开启站点暗色后 5 张卡片 `data-theme` 依次为 `dracula-dark / github-dark / vscode-dark / vscode-dark / github-dark`，暗色缺陷盒子配色与间距正常；文档页切到 `React（v1.1 预览）` 后预览横幅出现，30 秒上手代码切换为 `code-viewer-react` 片段，代码框高度 `511px`（23 行 × 21 + 28）与实际高度一致。
+- **移动端与控制台**：375×812（mobile/touch）模拟下，Docs、Examples、Playground 三页在布局稳定后均为 `documentElement.scrollWidth = clientWidth = innerWidth = 375`（无横向溢出），`main` 内表单控件无标签数量为 0；全程 `list_console_messages(types=['error'], includePreservedMessages=true)` 为空。
+
+#### 过程中发现并修复的问题
+- 门禁在 type-check 阶段拦截了 3 处子卡片将 `CodeViewerTheme` 以 `import type` 导入却当值使用 `CodeViewerTheme.VSCodeDark` 的问题，改为值导入后通过。
+- `extractWordAt` 新单测首跑偏移量越过空格落在 `=` 上，核对函数行为正确后修正测试边界断言（紧邻词尾回溯词、跨空白分隔符返回空串）。
+- 浏览器移动端实测发现既有 `DefectUsageGuide.vue` 的 `.guide-tabs` 两个按钮不换行，在 375px 下把布局撑到 403px；补上 `flex-wrap: wrap` 与 `min-width: 0` 后三页移动端均严格 `scrollWidth = 375`，修复包含在 `8c3337d` 中。
+
+### 11.4 技能目录迁移（`.trae/skills` → `.agents/skills`，2026-12-23，用户要求）
+
+- 用户决策：`.agents` 命名比 `.trae` 更通用，且与用户的 `@belos-street/grimoire`（`skill-kit` 仓库）CLI 默认安装目录 `.agents/skills` 完全一致，后续可直接用 grimoire 安装、同步与检查外部技能。
+- 迁移内容：用 `git mv .trae .agents` 整体迁移已跟踪的 5 个项目自有 skill（含 `verify-gate.mjs`），保留 git rename 记录；同步更新根 `AGENTS.md` 的 Skill 表、场景路由说明、门禁脚本路径，以及 `code-viewer-release-gate`、`code-viewer-plan-workflow` 两个 skill 内的路径引用与本节命令路径。
+- 加载机制：改为通过根 `AGENTS.md` 路由表显式加载（入口可能是项目自有的 `SKILL.md`，也可能是 grimoire 技能的小写 `skill.md`）；项目规则冲突时一律以根 `AGENTS.md` 为准（grimoire 个人默认习惯如 Bun/oxfmt 不作为本项目硬约束）。
+
+### 11.5 接入 grimoire 外部通用技能（belos-street + vue，2026-12-23，用户确认）
+
+- 背景：`/Users/belos/code/personal/skill-kit` 即 `@belos-street/grimoire` v1.0.0，默认安装目标就是 `.agents/skills` 并写 `.grimoire.json` 清单。候选 11 个技能先经 `grimoire lint --json` 全部验证 `0 error / 0 warning`，结合本仓库技术栈与架构铁律筛选（排除 pinia / vue-router / ant-design-vue / bun / 强触发的 vue-best-practices / 含分支推送与 worktree 流程的 superpowers / 会重建规则目录的 ai-collab-system-bootstrap 等）。
+- 用户确认安装组合：`belos-street` + `vue`（均 copy 模式，非 `--link` 软链，保证仓库自包含）。执行 `grimoire add belos-street vue --to .agents/skills` 生成 `belos-street/skill.md` + `reference/`（13 篇）、`vue/skill.md` + `references/`（3 篇）与 `.agents/skills/.grimoire.json`。
+- 冲突防呆：在根 `AGENTS.md` 新增「外部通用 skill 适用边界与本项目覆盖规则」（优先级：根 `AGENTS.md` > 项目自有 `code-viewer-*` > 外部 skill），明确覆盖 Bun / oxfmt / oxlint / `.vue` 强制 kebab-case / Pinia 与 Vue Router / `main+dev+push` Git 流 / zod 依赖与显式降级不算吞错 / E2E 比例，并把两个外部 skill 登记进 Skill 表与场景路由表。
+- 实测结果：`grimoire lint belos-street vue --json` 返回 `ok: true, errorCount: 0, warningCount: 0`；`grimoire status --to .agents/skills --json` 返回 `ok: true`，`belos-street` 与 `vue` 均为 `ok`（`copy` 模式），5 个手写 `code-viewer-*` 在 `untracked` 列表中属预期（`sync` 只处理清单内技能）；`node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only` 通过；`AGENTS.md` 中 7 个 `.agents/skills/*.md` 链接全部存在。
+- 提交记录（本地未 push）：`ecca873 chore: 将项目技能目录迁移到通用 .agents/skills`（先于本批安装提交，纯 rename 保留历史）+ `89fa4f7 chore: 通过 grimoire 接入 belos-street 与 vue 通用技能`；`upgrade_plan.md` 按约定不混入代码提交。
+
+---
+
+## 12. kebab-case 统一、适配层技能精选与声明式缺陷标注（2026-12-23，用户确认执行）
+
+> 本节为用户三项新要求的落地记录：① 全仓 kebab-case 命名；② 从 `skill-kit` 的 `react-best-practices` / `vue-best-practices` 选入适合内容，并明确 React 版本要开发；③ 缺陷标注支持声明式写法，Vue 与 React 同理。前文 §1～§11 中提到的 `PlaygroundView.vue` / `ExamplesView.vue` / `ScenarioCard.vue` / `DefectBox.vue` 等 PascalCase 文件名均已在本次改名为 kebab-case，以仓库当前文件为准。
+
+### 12.1 全仓源码与组件 kebab-case（commit `f7822c7`）
+
+- `git mv` 重命名 17 个 `.vue` 文件：`src/App.vue` → `src/app.vue`（两步避开 macOS 大小写不敏感临时冲突）；`src/components/` 下 7 个组件改为 `code-click-popup.vue` / `code-editor-pane.vue` / `control-bar.vue` / `defect-box.vue` / `defect-usage-guide.vue` / `scenario-card.vue` / `search-bar.vue`；`src/views/` 4 个视图改为 `api-view.vue` / `docs-view.vue` / `examples-view.vue` / `playground-view.vue`；`src/views/examples/` 5 张场景卡改为 `basics-scenario-card.vue` 等 5 个 kebab-case 文件。
+- 代码内 import 变量与模板组件标签保持 PascalCase（如 `import ScenarioCard from '../../components/scenario-card.vue'` + `<ScenarioCard />`），与 belos-street `naming-conventions.md` 示例完全一致。同时更新 `src/scenarios/items/defects.ts` 示例字符串中的组件路径、`AGENTS.md` 与 skill 内路径引用；清理遗留空目录 `src/example` 与 3 个游离 `.DS_Store`。
+- 保留的命名例外（已写进 `AGENTS.md`）：标准元文件（`README.md`、`AGENTS.md`、`LICENSE`）、skill 规范入口 `SKILL.md`（grimoire 外部技能自带的小写 `skill.md` 原样保留）、`src/samples/**` 真实源码样例（Java public class 语言规定文件名须与类名一致，如 `JobQueue.java`）。
+- `AGENTS.md` 覆盖规则 #3 由「`src/` 保留 PascalCase」改为与 belos-street 一致的**全仓 kebab-case**，并在「编码与测试约定」写明命名规则。`verify-gate.mjs --site` 全绿（改名批量替换时后缀子串 `ScenarioCard.vue` 曾把 `BasicsScenarioCard.vue` 替换坏，被门禁 type-check 当场拦截并修正，未流入提交）。
+
+### 12.2 React 明确开发立项与最佳实践精选（commit `5a0c8c7`、`b6bde4e`）
+
+- 用 grimoire CLI 以 copy 模式安装精简 `react`（3 篇参考，含 `useSyncExternalStore`、`forwardRef`、Portals），记入 `.agents/skills/.grimoire.json`（`grimoire status` 中 `belos-street` / `vue` / `react` 三个均为 `ok`）。
+- 未整包照搬 1.2M / 180 篇的 `vue-best-practices` 和 632K / 62 篇的 `react-best-practices`（它们强触发词覆盖 Pinia / Vue Router / SSR / Next.js / Redux 等本项目无关场景），而是新建项目自有技能 `.agents/skills/code-viewer-component-practices/`：
+  - 精选 `references/vue/` 16 篇（`shallowRef` / `markRaw` / 外部状态源接入 Vue / 深 watch 性能 / props 解构 watch / computed 副作用与原地排序 / `v-html` XSS / `v-if`+`v-for` / `v-if` vs `v-show` / scoped CSS 插槽归属 / 模板 ref 与 emits 类型等）与 `references/react/` 22 篇（Props TS 类型 / 不可变与默认 props 引用 / 批处理与函数式更新 / `useEffect` 清理、漏依赖、async 模式、空依赖、布局时机 / `useMemo` 取舍与引用稳定 / `useCallback` deps / `useRef` DOM、forwardRef、持久化最新回调 / memo 与虚拟化 / 事件清理）。
+  - 保留原文未改动，附带两份上游 MIT `LICENSE.md`（置于 `licenses/`）与来源说明，自写干净无强触发的 `SKILL.md` 索引与「Core 禁用框架 API」边界。
+  - 其中 3 篇上游原名 `useRef-*.md` 含大写 `R`，在 `b6bde4e` 单独改为 `use-ref-*.md` 以符合 kebab-case 规范。
+- `AGENTS.md` 概述与路由表明确更新：**React 适配层（`packages/react`）已确认要开发**（目标 v1.1），登记 `react` 与 `code-viewer-component-practices` 并给出具体场景路由。
+
+### 12.3 声明式行盒子 / 缺陷标注与自动高度测量（commit `e8d2cff`）
+
+**契约设计（Core 纯 TS、框架无关，Vue 与 React 同源）**
+- `PluginMeta` 新增/扩展：`boxData?: unknown`（声明式纯数据载荷，如缺陷数组）、`boxHeight?: number | 'auto'`、`boxEstimatedHeight?: number`（auto 首帧估算高度，默认 `defaultHeight × 3`）；保留 `boxContent?: unknown`（VNode / ReactNode，优先级高于插槽 / `renderBox`）与 `boxHeightMultiplier`。
+- 新增 Core 类型 `LineBoxRenderProps = { line: CodeLine; meta: Partial<PluginMeta>; viewModel?: LineViewModel }`（Vue `#line-box` 插槽 props 与 React `renderBox` 入参同构）。
+- Core 纯函数（`virtual-scroll.ts` 导出，经根入口与 Vue 包自动 re-export，无需新增子路径）：`shouldRenderLineBox(line, hasBoxRenderer)`、`isAutoBoxHeight(meta)`、`getBoxExtraHeight(meta, defaultHeight, measuredBoxHeight?)`、`getLineHeight(line, defaultHeight, measuredBoxHeight?)`。额外高度优先级：显式固定数字 `boxHeight` > auto 实测高度 > auto 估算高度 > `boxHeightMultiplier`。
+- Engine 新增 `setMeasuredBoxHeight(lineId, height)` / `getMeasuredBoxHeight(lineId)`：0.1px 取整 + 0.5px 死区去抖，仅在值变化时写 Map 并 `notify()` 递增 version；`setCode` 清理已删除行的测量项，`destroy` 清空。DOM 测量不进 Core。
+- 渲染优先级：`meta.boxContent` 真值优先渲染节点；否则有 `boxData !== undefined`（或有插槽且显式写了 `boxHeight`）时渲染盒子区域交给插槽 / `renderBox`。
+
+**Vue 适配层实现**
+- `packages/vue/src/hooks/use-line-box-measure.ts`：按 `lineId` 缓存稳定函数 ref（避免每次渲染 unobserve/observe 抖动），`ResizeObserver` 监听尺寸变化（内容增减、容器变窄换行都会触发），只上报 `> 0` 高度（跳过 jsdom 0 与 `v-show` 隐藏状态），卸载 `disconnect()` 并清理 Map，无 `ResizeObserver` 时在 `onUpdated` 兜底重测。
+- `code-viewer.vue` 新增 `defineSlots` 的 `'line-box'` 插槽；传 `getItemHeight` 给 `useVirtualScroll` 结合 `engine.getMeasuredBoxHeight`；auto 行 `.line-box` style 为 `{ height: 'auto' }`，代码行 `.view-line-content` 用 `cloneVNode` 固定默认行高 `height` 与 `flexShrink: 0` 防首帧挤压；`getCodeSnapshot` 补 `boxData` / `boxEstimatedHeight` 引用比较；Core CSS `.line-box` 补 `flex-shrink: 0`。`defineExpose` 仍严格保持原 5 项不变。
+
+**示例、文档与 React 同源契约**
+- `defects.ts` 删除 `import { h } from 'vue'` 与 `DefectBox` import，`buildDefectCode` 只产出纯数据 `meta.boxData = lineDefects`、`meta.boxHeight = 'auto'` 与估算初值 `boxEstimatedHeight`，成为零 Vue 依赖纯数据模块；新增 `getLineBoxDefects` 纯函数类型守卫。
+- `playground-view.vue` 直接在 `<CodeViewer>` 写 `<template #line-box="{ meta }"><DefectBox :defects="getLineBoxDefects(meta)" /></template>`；`scenario-card.vue` 通用转发 `#line-box` 插槽，`defects-scenario-card.vue` 同样在插槽中声明式渲染 `<DefectBox>`。`defect-box.vue` 条目改 `min-height`、容器 `height: auto`，支持自然高度变化。
+- `defect-usage-guide.vue` 改为三 tab：「Vue 声明式（SFC）」（`demo`）「React 声明式（JSX）」（`react`）「数据结构定义（TS 类型）」（`types`），全部无 `h()` / `React.createElement`。
+- `docs-view.vue` 新增第 5 章「声明式行盒子与缺陷标注（免 h()、自动测高）」（Vue / React 代码片段随框架开关切换），后续章节编号顺延为 6～10；`api-view.vue` 新增行盒子渲染契约表并更新 `PluginMeta` 行；`README.md` 修正 `boxHeight` 类型、`renderBox` 旧签名 `(line: CodeLine)` 为 `LineBoxRenderProps` 并把 React 状态改为「已确认开发」。
+- `.agents/skills/code-viewer-adapter-patterns/SKILL.md` 补充 Vue 自动测高不变量与 React `renderBox?: (props: LineBoxRenderProps) => ReactNode` 实现契约（`useSyncExternalStore` 订阅同一 Engine、`useLayoutEffect` + `ResizeObserver` 调同一 `engine.setMeasuredBoxHeight`、共用 `shouldRenderLineBox` 与 DOM class）；`code-viewer-plugin-authoring` 改为优先声明式 `boxData` 并更新缺陷场景描述。React 包本体 `packages/react` 排入已确认的 v1.1 开发任务（本次已完成其声明式契约、Core 底层能力与技能准备）。
+
+#### 出口门禁实测（`verify-gate.mjs --site`，退出码 0）
+- `pnpm type-check`、非写入 `pnpm exec eslint .` 均退出码 0。
+- `pnpm test:unit --run`：17 个测试文件、**125 项用例**全部通过（较上轮 117 项 +8：Core 虚拟滚动 +3、Engine +1、Vue 组件 +3、场景注册表 +1），Duration 1.24s；10k benchmark `maxSliceLength=31`、切片上界断言通过。
+- `pnpm build:lib` 通过：Core `index.js` 13.26 kB（gzip 4.09 kB）、Vue `index.js` 9.38 kB（gzip 3.68 kB）；Core `dist` 33 个 JS/d.ts 无 vue/react/pinia 导入；两包各 11 个 exports 文件齐全；README 契约检查通过。
+- `pnpm build` 通过：`dist/assets/index-*.js` 214.94 kB（gzip 77.11 kB），Vite 构建 259ms。
+
+#### 浏览器实测证据（Chrome DevTools MCP，dev `http://localhost:5173/code-viewer-preview/`）
+- **默认 Playground 声明式缺陷盒子**：可见 19 行中 `.line-box` 6 个，内部均为 `[data-testid="defect-box"]`（6/6），`.line-box` inline style 全部为 `height: auto`；按真实 `getBoundingClientRect()` 排序后**相邻行重叠数 `0`、最小间距 `minGapPx = 0`**，卡片超出所属行底部计数 `0`；用法指南出现 `demo` / `react` / `types` 三个 tab，切 React tab 后片段包含 `@belos-street/code-viewer-react` 且无 `import { h }`。
+- **压测 VNode 盒子与插槽共存**：点击 `10k` 压测 → 总行数 `10,000`、DOM 渲染 30 行（有界），`.line-box` 1 个且为固定像素 `px` 高度（VNode `boxContent` 优先于插槽），内部缺陷卡数量 `0`（无插槽串扰），行重叠 `0`。
+- **示例页插槽转发与动态增删**：缺陷卡「顶部插入注释行」后首条缺陷从 L3 移到 **L4**（`data-line-number="4"`、`[20, 30)` 区间保持），可见盒子重叠 `0`；关闭「详情盒子」后 `.line-box` 数量 `0`、总占位高度精确回到 `903px`（43 行 × 21px，无残留）；重新开启后 7 个可见盒子的 `.line-box` 高度与内部卡片真实 DOM 高度最大差值 **`0px`**，重叠 `0`。
+- **文档与移动端**：Docs 出现第 5 章声明式章节，目录编号 1～10 连续；切到 React 后片段首屏含 `renderBox` / `LineBoxRenderProps` 且无 Vue `<script setup>`；375×812 移动视口下默认 Playground（6 个盒子 0 重叠）与 Examples（5 张卡挂载）均 `scrollWidth = clientWidth = 375`（无横向溢出）；恢复桌面与全新导航后 `list_console_messages(types=['error'])` 为空（0 console error）。
+
+#### 本地提交列表（均未 push）
+- `f7822c7` `style: 统一全仓库源码与组件文件为 kebab-case 命名`
+- `5a0c8c7` `chore: 预装 react 技能并精选沉淀适配层最佳实践参考`
+- `b6bde4e` `style: 修正精选参考文件名中的大写字符为 kebab-case`
+- `e8d2cff` `feat: 新增声明式行盒子与自动测高能力并同步示例文档`
+- 按约定 `upgrade/v1.0/upgrade_plan.md` 未混入上述提交，保留在工作区。
