@@ -23,6 +23,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      - name: Checkout coder-mate-core (WASM engine source)
+        uses: actions/checkout@v6
+        with:
+          repository: belos-street/coder-mate-core
+          # 固定提交保证线上 WASM 可复现；升级 coder-mate-core 导出时同步更新该 SHA
+          ref: a816ad11fce7d006ab1776852e8f0002f82a5d83
+          path: coder-mate-core
+
+      - name: Setup Go (must match wasm_exec.js toolchain)
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.1'
+          cache: false
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
@@ -36,6 +50,10 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Sync coder-mate WASM assets
+        # 编译 coder-mate.wasm 并复制匹配 Go 工具链的 wasm_exec.js 到 public/wasm/（gitignored，随 vite build 进入 dist/wasm/）
+        run: pnpm sync:wasm --core ./coder-mate-core
 
       - name: Build site into dist
         env:

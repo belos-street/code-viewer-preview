@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI / Pages 无 WASM 时自动降级本地 JS）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
 
 ## 概述
 
@@ -58,14 +58,14 @@ pnpm test:unit --run
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库）；`base` 默认 `/code-viewer-preview/`，可用 `BASE_URL=/ pnpm build` 覆盖为根路径 |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
 | 本地生产预览 | `pnpm preview` | 默认端口 4173，访问路径同样带 `/code-viewer-preview/` |
-| 同步 coder-mate WASM 产物（可选） | `pnpm sync:wasm` | 从同级 `../coder-mate-core`（可用 `--core` / `CODER_MATE_CORE_DIR` 覆盖）编译 `coder-mate.wasm` 并复制匹配 Go 工具链的 `wasm_exec.js` 到 `public/wasm/`；生成物已 gitignore 不入库，CI / Pages 不依赖；Playground 默认引擎为 coder-mate WASM，缺失/加载失败时自动降级本地 JS |
+| 同步 coder-mate WASM 产物（可选） | `pnpm sync:wasm` | 从同级 `../coder-mate-core`（可用 `--core` / `CODER_MATE_CORE_DIR` 覆盖）编译 `coder-mate.wasm` 并复制匹配 Go 工具链的 `wasm_exec.js` 到 `public/wasm/`；生成物已 gitignore 不入库，CI 不依赖；Pages 工作流构建前会 checkout coder-mate-core（固定提交）+ setup-go 1.26.1 并执行本脚本；Playground 默认引擎为 coder-mate WASM，缺失/加载失败时自动降级本地 JS |
 
 注意：删除源文件后若 `vue-tsc --build` 报 `TS6053` 找不到已删除文件，是 `node_modules/.tmp/*.tsbuildinfo` 增量缓存残留，删除该目录下 `.tsbuildinfo` 后重跑即可。
 
 CI 与 Pages 约定（`.github/workflows/`）：
 
 - `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
-- `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流**不执行 `pnpm sync:wasm`**，线上没有 `.wasm` / `wasm_exec.js`，Playground 默认引擎会尝试 WASM 后自动降级本地 JS 并展示原因；若要让线上跑真 WASM，需显式在 `pages.yml` 增加 checkout `belos-street/coder-mate-core` + `actions/setup-go` + `pnpm sync:wasm`（默认未启用）。
+- `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流在 `pnpm build` 前会 checkout `belos-street/coder-mate-core`（固定提交 SHA）、通过 `actions/setup-go@v6` 安装 Go `1.26.1`（与 `wasm_exec.js` 匹配）+ 执行 `pnpm sync:wasm --core ./coder-mate-core`，把 WASM 产物随 `dist/wasm/` 一起部署，线上默认引擎即真实 WASM；`ci.yml` 不依赖 Go / WASM。升级 coder-mate-core 导出或 Go 版本时需同步更新 `pages.yml` 中固定的 SHA / Go 版本；本地缺 WASM 产物时仍自动降级本地 JS。
 - P4 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行（默认**不发 npm**，走 GitHub Pages + GitHub Release）。当前用户已确认三包家族锁步升 `1.0.0`（含 React）并授权先 `git push` 跑 CI / Pages；tag 与 Release 须等 CI / Pages 远端跑绿后再经确认执行。
 
 ## 架构铁律（违反即返工）
