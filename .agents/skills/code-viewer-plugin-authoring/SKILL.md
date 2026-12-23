@@ -53,7 +53,7 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
    - `tokenize(content, language)` 返回 `Token[]` 或 `Promise<Token[]>`；把 WASM 初始化做成模块级单例 Promise 在 `tokenize` 内 `await`，避免每行重复加载 wasm。
    - 未自定义 `tokenize` 时插件直接走 `tokenizeLine` 同步快路径；注入自定义 `tokenize` 时插件内部用闭包 `Map` 做 FIFO 缓存（默认 2000），所以实例缓存要按插件实例隔离。
    - 依赖跨行状态的引擎：在 `cacheKey(content, language)` 中拼入文档版本号（代码变更递增版本号），避免同文本行在新上下文里命中旧 token。
-   - `Token.className` 映射到现有类名（`token keyword`、`token string`、`token comment`、`token number`、`token function`、`token class-name`、`token identifier` 等）即可自动适配 8 套主题。记得处理 `line.meta?.disableSyntaxHighlight`（若自行写插件而非用工厂，工厂已内置处理）。
+   - `Token.className` 映射到现有类名（`token keyword`、`token string`、`token comment`、`token number`、`token function`、`token class-name`、`token identifier` 等）即可自动适配 18 套主题（8 套通用 + 10 套 coder-mate 配套主题）。记得处理 `line.meta?.disableSyntaxHighlight`（若自行写插件而非用工厂，工厂已内置处理）。
 3. **coder-mate-core WASM（跨行 FSM 状态，内置适配）**：直接用 `/plugins` 导出的 `createWasmSyntaxHighlightPlugin({ wasmUrl, wasmExecUrl, loader?, fallbackTokenize?, maxCacheSize?, timeoutMs?, onStatusChange? })`，同样替换 `SyntaxHighlightPlugin`。
    - coder-mate WASM 契约：`coderMate.codeToTokens(code, lang)` 返回 `{ tokens: rows }`（按行分组的 `{ text, scope, line, col }`，行尾保留独立 `\n` / `\r\n` token，`col` 为 UTF-8 字节偏移）或 `{ error }`；WASM 入口在 `coder-mate-core/cmd/wasm`。
    - 该引擎有跨行状态，工厂按 `context.codeLines` 整文档拼接 `\n` 后一次分词，再按 `line.index - 1` 切片映射到 `visibleLines`；整文档缓存 key 为「语言 + 全文 hash」（有上限 LRU，默认 8 个文档），**不能**再用逐行 `createSyntaxHighlightPlugin` 包裹。

@@ -73,7 +73,7 @@ Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override
      node -e "const fs=require('fs'),path=require('path'),{createRequire}=require('module');const a=fs.realpathSync('node_modules/@belos-street/code-viewer');const r=createRequire(path.join(a,'package.json'));const p=r.resolve('@belos-street/code-viewer-core/package.json');console.log(p, JSON.parse(fs.readFileSync(p,'utf8')).version);if(!p.includes('file+'))process.exit(1)" 
      ```
      （React 冒烟把适配包目录换成 `node_modules/@belos-street/code-viewer-react`。）
-4. 写最小 SFC：挂载 `CodeViewer` + 4 个内置插件、两份 CSS（`style.css` 与 `plugin/style.css`）显式 import；测试：① 切换 `:code`、`:language`、`:theme`、`:size`；② 不装高亮插件时切换 8 套 `theme` 外壳变量仍生效；③ `code-click` / `scrollToLine` / `search` / `pluginManager` 调用类型检查。
+4. 写最小 SFC：挂载 `CodeViewer` + 4 个内置插件、两份 CSS（`style.css` 与 `plugin/style.css`）显式 import；测试：① 切换 `:code`、`:language`、`:theme`、`:size`；② 不装高亮插件时切换 18 套 `theme` 外壳变量仍生效；③ `code-click` / `scrollToLine` / `search` / `pluginManager` 调用类型检查。
 5. 在临时工程依次跑通：`pnpm exec vue-tsc --noEmit`（Vue）或 `pnpm exec tsc --noEmit`（React）、`pnpm exec vite build`、浏览器挂载冒烟（断言 `.line-number`、`.token.keyword` 计算色、声明式盒子 `height: auto` 且与下一行无重叠、`code-click` 点击与 `ref` / `defineExpose` 句柄 `search` 可用、`list_console_messages` 无 error）。
    - React 临时工程若不开 `@vitejs/plugin-react`（减少依赖），Vite 8 直接用 `oxc: { jsx: { runtime: 'automatic' } }`。
    - TypeScript 6 严格 side-effect 导入检查：临时工程 `src/` 里放 `vite-env.d.ts`（`/// <reference types="vite/client" />`），否则 CSS `import '@belos-street/.../style.css'` 会报 TS2882（属于使用方 tsconfig 缺 Vite 环境类型，非包问题）。

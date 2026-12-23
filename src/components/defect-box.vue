@@ -76,7 +76,18 @@ const itemHeightStyle = (item: ResolvedDefect) => ({
   line-height: 1.3;
 }
 
-.code-viewer[data-theme$='-dark'] .defect-box {
+.code-viewer:is(
+    [data-theme$='-dark'],
+    [data-theme='cm-dark-plus'],
+    [data-theme='cm-dracula'],
+    [data-theme='cm-one-dark-pro'],
+    [data-theme='cm-nord'],
+    [data-theme='cm-monokai'],
+    [data-theme='cm-material-ocean'],
+    [data-theme='cm-tokyo-night'],
+    [data-theme='cm-solarized-dark']
+  )
+  .defect-box {
   --defect-surface: color-mix(in srgb, var(--code-viewer-bg-color, #1e1e1e), #ffffff 9%);
   --defect-muted: color-mix(in srgb, var(--code-viewer-text-color, #d4d4d4) 74%, transparent);
   --defect-border: color-mix(in srgb, var(--code-viewer-text-color, #d4d4d4) 20%, transparent);

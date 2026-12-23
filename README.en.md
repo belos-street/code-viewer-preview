@@ -6,7 +6,7 @@
 
 A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.0.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; the default release channel is **GitHub Pages + GitHub Release**, and **they are not published to npm**.
 
-Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 8 built-in themes plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`). The companion Go FSM engine [coder-mate-core](https://github.com/belos-street/coder-mate-core) can be plugged in as an optional WASM highlighting backend (`createWasmSyntaxHighlightPlugin`) with automatic fallback to local JS.
+Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 18 built-in themes (8 general + 10 coder-mate palettes) plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`). The companion Go FSM engine [coder-mate-core](https://github.com/belos-street/coder-mate-core) can be plugged in as an optional WASM highlighting backend (`createWasmSyntaxHighlightPlugin`) with automatic fallback to local JS.
 
 ## Packages and local development
 
@@ -87,7 +87,7 @@ The `file:` filenames above match the current `1.0.0` versions; always check the
 
 The JavaScript runtime never injects CSS. Import both stylesheets explicitly:
 
-- `.../style.css`: shell CSS variables, 8 theme background/border/text palettes, virtual-scroll layout and scrollbars.
+- `.../style.css`: shell CSS variables, 18 theme background/border/text palettes, virtual-scroll layout and scrollbars.
 - `.../plugin/style.css`: syntax token color variables, line numbers, line backgrounds and column highlight styles (import when using syntax highlighting, line numbers, or column highlights).
 
 For Vue use `@belos-street/code-viewer/style.css` and `@belos-street/code-viewer/plugin/style.css`; for React replace the package prefix with `@belos-street/code-viewer-react`; for pure Core with `@belos-street/code-viewer-core`. The CSS files are byte-for-byte identical across adapters.
@@ -173,7 +173,7 @@ export function Demo() {
 | `code` | `RawCodeLine[]` (`{ id, content, meta? }`) | `[]` | Controlled code lines; the engine rebuilds 1-based `index`. Replacing the array or editing line objects in place is supported |
 | `plugins` | `Plugin[]` | `[]` | Enabled plugins; adding, removing or reordering takes effect immediately with clean uninstall |
 | `language` | `LanguageProps` (7 local built-ins or any custom string) | `undefined` (`generic`) | Highlight language; changing it invalidates line caches and re-tokenizes. coder-mate WASM adds 10 more languages; the Playground select and presets list all 17 |
-| `theme` | `CodeViewerThemeValue` (8 enum values or custom string) | `CodeViewerTheme.VSCode` | Written to root `data-theme`; switching themes only swaps CSS variables and does **not** re-tokenize |
+| `theme` | `CodeViewerThemeValue` (18 enum values or custom string) | `CodeViewerTheme.VSCode` | Written to root `data-theme`; switching themes only swaps CSS variables and does **not** re-tokenize |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | Font size / default line height: small 12/18, medium 14/21, large 16/24 |
 
 ### Instance handle (template `ref` / `forwardRef`)
@@ -311,7 +311,7 @@ If you also output `content: Token[]` in `line-content`, concatenate all `token.
 
 ## Themes and custom themes
 
-Built-in `CodeViewerTheme` values (8): `vscode` (`VSCode`), `dracula` (`Dracula`), `eva` (`Eva`), `github` (`Github`), plus dark variants `vscode-dark` (`VSCodeDark`), `dracula-dark` (`DraculaDark`), `eva-dark` (`EvaDark`), `github-dark` (`GithubDark`).
+Built-in `CodeViewerTheme` values (18): 8 general themes `vscode` (`VSCode`), `dracula` (`Dracula`), `eva` (`Eva`), `github` (`Github`), plus dark variants `vscode-dark` (`VSCodeDark`), `dracula-dark` (`DraculaDark`), `eva-dark` (`EvaDark`), `github-dark` (`GithubDark`); plus 10 coder-mate-core-aligned themes prefixed with `cm-`: `CoderMateDarkPlus` (`cm-dark-plus`), `CoderMateGithubLight` (`cm-github-light`), `CoderMateDracula` (`cm-dracula`), `CoderMateOneDarkPro` (`cm-one-dark-pro`), `CoderMateNord` (`cm-nord`), `CoderMateMonokai` (`cm-monokai`), `CoderMateMaterialOcean` (`cm-material-ocean`), `CoderMateTokyoNight` (`cm-tokyo-night`), `CoderMateSolarizedDark` (`cm-solarized-dark`), `CoderMateSolarizedLight` (`cm-solarized-light`). The Playground theme select groups all 18 under light / dark / coder-mate themes.
 
 Themes are driven entirely by CSS variables, so **switching `theme` never re-runs tokenization**:
 
@@ -533,7 +533,7 @@ const plugins = [LineNumberPlugin, wasmHighlightPlugin]
 Behavior contract:
 
 - **Cross-line state**: joins `context.codeLines` with `\n` and calls `codeToTokens` once per document, then slices rows by `line.index - 1` for `visibleLines` (multi-line comments and template strings keep FSM state). Whole-document results are cached in a bounded LRU keyed by language + full-text hash (`maxCacheSize` defaults to 8 documents); only uncached visible lines produce `ProcessedResult`. `install` never blocks on loading; `uninstall` clears caches and invalidates in-flight async results.
-- **Line alignment and scope mapping**: strips a trailing standalone newline token (`\n` / `\r\n`) per row and verifies token text joins back to `line.content`; mismatches (missing blank-line data, CRLF edge cases) safely fall back to one plain token so column highlights and click columns stay aligned. Scopes map to built-in `.token.*` classes plus `data: { scope }` (no inline colors), so switching themes never re-tokenizes. `Token.col` is a 1-based inclusive **UTF-8 byte range**; rendering concatenates `text` in order and does not rely on column math.
+- **Line alignment and scope mapping**: strips a trailing standalone newline token (`\n` / `\r\n`) per row and verifies token text joins back to `line.content`; mismatches (missing blank-line data, CRLF edge cases) safely fall back to one plain token so column highlights and click columns stay aligned. Scopes map to built-in `.token.*` classes plus `data: { scope }` (no inline colors), so switching among the 18 themes (including the 10 coder-mate palettes) never re-tokenizes. `Token.col` is a 1-based inclusive **UTF-8 byte range**; rendering concatenates `text` in order and does not rely on column math.
 - **Fallback**: load failures, timeouts (`timeoutMs` default 15000), `{ error }` results, thrown exceptions or missing `tokens` automatically fall back to local `tokenizeLine` (override via `fallbackTokenize`) and report `local-js` plus a reason through `onStatusChange`. Load failures and per-language errors are remembered per plugin instance/language and retried after reinstall; no console errors are emitted.
 - **Language support**: coder-mate ships 17 languages (javascript / typescript / python / java / go / c / cpp / bash / csharp / css / html / json / markdown / php / rust / sql / yaml), 7 of which are also built into local JS. The Playground language select and presets list all 17 (7 local JS + 10 coder-mate WASM extensions) and highlight all of them through WASM; changing the language select on an unmodified preset loads that language's preset and updates the editor file name and language tag, while custom edited/uploaded code only changes the highlight language and keeps its content; switching to local JS shows a hint and falls back to `generic` for non-built-in languages. Languages unsupported by coder-mate or omitted fall back to local JS / `generic` with a visible reason.
 - **Custom loading**: inject a `loader` returning a custom `CoderMateWasmEngine` (tests, non-browser environments, custom wrappers), or call `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })` directly. It caches a module-level singleton Promise per URL pair, prefers `WebAssembly.instantiateStreaming` (falls back to `arrayBuffer` + `WebAssembly.instantiate` for non-`application/wasm` MIME or stream failure), and clears the cache on failure so the next call can retry.
@@ -614,7 +614,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main`, pull re
 
 Core coverage gate (`@vitest/coverage-v8`, exact same version as `vitest`): `include` covers all `packages/core/src/**/*.ts` runtime files (excluding tests, including files not imported by tests). Thresholds exceed the v1.0 plan floor of ≥70% statements:
 
-- Statements ≥ **90%**, Lines ≥ **90%**, Branches ≥ **85%**, Functions ≥ **95%** (current measured Core baseline: ~97.53% statements / ~98.87% lines / ~91.88% branches / ~98.71% functions).
+- Statements ≥ **90%**, Lines ≥ **90%**, Branches ≥ **85%**, Functions ≥ **95%** (current measured Core baseline: ~97.56% statements / ~98.88% lines / ~91.88% branches / ~98.71% functions).
 - `fsModuleCache` is disabled in `vitest.config.ts` so pnpm peer-suffix changes or toggling `--coverage` never reuse a stale module graph.
 
 Before committing locally you can run the full deterministic release gate script (Core purity, subpath `exports` target existence, no `.d.ts` leftovers in `core/src`, README contract checks):

@@ -45,6 +45,6 @@ Core、Vue、React 三包均支持 `.`、`./plugin`（兼容聚合）、`./plugi
 
 ## CSS 与样式边界
 
-- 两份 CSS 的职责：`style.css` = `var.css`（8 套外壳与滚动条变量）+ `scroll.css` + `index.css`；`plugin/style.css` = `syntax-highlight.css` + `line-number.css` + `column-highlight.css`。由 Core `vite.config.ts` 的 `emitCssPlugin` 拼接复制到 Core `dist`，Vue 与 React 各自的 `copyCoreCssPlugin` 再复制到各自 `dist`（所以根脚本 `pnpm build:lib` 顺序固定为 Core → Vue → React；改了 Core CSS 必须重跑 `build:lib` 再重打 Vue/React tgz 才会带上新 CSS）。
+- 两份 CSS 的职责：`style.css` = `var.css`（18 套外壳与滚动条变量：8 套通用 + 10 套 `cm-*` coder-mate 配套主题）+ `scroll.css` + `index.css`；`plugin/style.css` = `syntax-highlight.css` + `line-number.css` + `column-highlight.css`。由 Core `vite.config.ts` 的 `emitCssPlugin` 拼接复制到 Core `dist`，Vue 与 React 各自的 `copyCoreCssPlugin` 再复制到各自 `dist`（所以根脚本 `pnpm build:lib` 顺序固定为 Core → Vue → React；改了 Core CSS 必须重跑 `build:lib` 再重打 Vue/React tgz 才会带上新 CSS）。
 - 新增 token 颜色类：在 `syntax-highlight.css` 补 `.token.xxx { color: var(--xxx-color) }` 并在各主题 `.token` 块定义 `--xxx-color`；不要写死单一颜色，否则暗色主题失效。
 - 行内卡片（如缺陷盒子）若渲染在 `.code-viewer` 内，配色应跟随 `var(--code-viewer-bg-color)` / `var(--code-viewer-text-color)` 与 `[data-theme$='-dark']`，不要只绑站点级 `.dark` 变量（代码暗色与网站浅色可独立组合）。

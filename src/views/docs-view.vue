@@ -310,7 +310,17 @@ const themes = [
   { value: 'vscode-dark', label: 'VS Code Dark', mode: '暗色' },
   { value: 'dracula-dark', label: 'Dracula Dark', mode: '暗色' },
   { value: 'eva-dark', label: 'Eva Dark', mode: '暗色' },
-  { value: 'github-dark', label: 'GitHub Dark', mode: '暗色' }
+  { value: 'github-dark', label: 'GitHub Dark', mode: '暗色' },
+  { value: 'cm-dark-plus', label: 'Dark+ (coder-mate)', mode: '暗色' },
+  { value: 'cm-github-light', label: 'GitHub Light (coder-mate)', mode: '浅色' },
+  { value: 'cm-dracula', label: 'Dracula (coder-mate)', mode: '暗色' },
+  { value: 'cm-one-dark-pro', label: 'One Dark Pro (coder-mate)', mode: '暗色' },
+  { value: 'cm-nord', label: 'Nord (coder-mate)', mode: '暗色' },
+  { value: 'cm-monokai', label: 'Monokai (coder-mate)', mode: '暗色' },
+  { value: 'cm-material-ocean', label: 'Material Ocean (coder-mate)', mode: '暗色' },
+  { value: 'cm-tokyo-night', label: 'Tokyo Night (coder-mate)', mode: '暗色' },
+  { value: 'cm-solarized-dark', label: 'Solarized Dark (coder-mate)', mode: '暗色' },
+  { value: 'cm-solarized-light', label: 'Solarized Light (coder-mate)', mode: '浅色' }
 ]
 
 const migrationPoints = [
@@ -339,7 +349,7 @@ const blocks: DocBlock[] = [
     id: 'install',
     title: '1. 安装与样式引入',
     paragraphs: [
-      'Vue 3 使用 @belos-street/code-viewer（自动带入 Core 依赖），并显式引入 style.css（外壳与 8 套主题变量、虚拟滚动样式）和 plugin/style.css（token 配色、行号、列高亮）。',
+      'Vue 3 使用 @belos-street/code-viewer（自动带入 Core 依赖），并显式引入 style.css（外壳与 18 套主题变量、虚拟滚动样式）和 plugin/style.css（token 配色、行号、列高亮）。',
       '子路径：/plugins 导出 4 个内置插件与 createSyntaxHighlightPlugin；/tokenizer 导出 tokenizeLine 与 registerTokenizer；/plugin 保留兼容同时导出两者。'
     ],
     code: installCode,
@@ -453,7 +463,7 @@ const scrollToDoc = (id: string) => {
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })), { id: 'themes', title: '9. 内置主题（8 套）' }, { id: 'migration', title: '10. v0.1 → v1.0 迁移说明' }]
+const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })), { id: 'themes', title: '9. 内置主题（18 套）' }, { id: 'migration', title: '10. v0.1 → v1.0 迁移说明' }]
 </script>
 
 <template>
@@ -520,9 +530,9 @@ const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })),
         </section>
 
         <section id="themes" class="doc-section cv-card">
-          <h2 class="doc-heading">9. 内置主题（8 套）</h2>
+          <h2 class="doc-heading">9. 内置主题（18 套：8 套通用 + 10 套 coder-mate 配套主题）</h2>
           <p class="doc-p">
-            通过 theme 传入 CodeViewerTheme 枚举或字符串值。外壳变量已收口到 Core style.css，即使不安装 SyntaxHighlightPlugin，切换 8 套主题外壳背景、边框与文字色仍然正确。
+            通过 theme 传入 CodeViewerTheme 枚举或字符串值。外壳变量已收口到 Core style.css，即使不安装 SyntaxHighlightPlugin，切换 18 套主题外壳背景、边框与文字色仍然正确。其中 10 套 coder-mate 配套主题（data-theme 以 cm- 前缀，与 coder-mate-core 调色板对齐）在 WASM 与本地 JS 引擎下均生效。
           </p>
           <div class="theme-grid">
             <div v-for="item in themes" :key="item.value" class="theme-chip">

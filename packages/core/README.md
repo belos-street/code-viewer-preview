@@ -21,7 +21,7 @@
 | `@belos-street/code-viewer-core/plugins` | 4 个内置插件、`createSyntaxHighlightPlugin`、`createWasmSyntaxHighlightPlugin`、`loadCoderMateWasm`、`mapCoderMateScopeToClassName`、`mapCoderMateTokensToLineTokens` 与相关类型 |
 | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、`clearTokenizeCache` 与各语言 `TokenizerFactory` |
 | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：等价合并导出 `plugins` 与 `tokenizer` 的全部内容 |
-| `@belos-street/code-viewer-core/style.css` | 外壳与 8 套内置主题 CSS 变量（需显式 import） |
+| `@belos-street/code-viewer-core/style.css` | 外壳与 18 套主题（8 套通用 + 10 套 coder-mate 配套主题）CSS 变量（需显式 import） |
 | `@belos-street/code-viewer-core/plugin/style.css` | Token、行号与列高亮 CSS（需显式 import） |
 
 ## 最小 Headless 用法

@@ -47,15 +47,27 @@ export const WASM_ONLY_LANGUAGES: LanguageProps[] = [
 
 export const LANGUAGES: LanguageProps[] = [...LOCAL_LANGUAGES, ...WASM_ONLY_LANGUAGES]
 
-export const THEMES: Array<{ value: CodeViewerTheme; label: string; dark: boolean }> = [
-  { value: CodeViewerTheme.VSCode, label: 'VS Code', dark: false },
-  { value: CodeViewerTheme.Dracula, label: 'Dracula', dark: false },
-  { value: CodeViewerTheme.Eva, label: 'Eva', dark: false },
-  { value: CodeViewerTheme.Github, label: 'GitHub', dark: false },
-  { value: CodeViewerTheme.VSCodeDark, label: 'VS Code Dark', dark: true },
-  { value: CodeViewerTheme.DraculaDark, label: 'Dracula Dark', dark: true },
-  { value: CodeViewerTheme.EvaDark, label: 'Eva Dark', dark: true },
-  { value: CodeViewerTheme.GithubDark, label: 'GitHub Dark', dark: true }
+export type ThemeGroup = 'builtin' | 'coder-mate'
+
+export const THEMES: Array<{ value: CodeViewerTheme; label: string; dark: boolean; group: ThemeGroup }> = [
+  { value: CodeViewerTheme.VSCode, label: 'VS Code', dark: false, group: 'builtin' },
+  { value: CodeViewerTheme.Dracula, label: 'Dracula', dark: false, group: 'builtin' },
+  { value: CodeViewerTheme.Eva, label: 'Eva', dark: false, group: 'builtin' },
+  { value: CodeViewerTheme.Github, label: 'GitHub', dark: false, group: 'builtin' },
+  { value: CodeViewerTheme.VSCodeDark, label: 'VS Code Dark', dark: true, group: 'builtin' },
+  { value: CodeViewerTheme.DraculaDark, label: 'Dracula Dark', dark: true, group: 'builtin' },
+  { value: CodeViewerTheme.EvaDark, label: 'Eva Dark', dark: true, group: 'builtin' },
+  { value: CodeViewerTheme.GithubDark, label: 'GitHub Dark', dark: true, group: 'builtin' },
+  { value: CodeViewerTheme.CoderMateDarkPlus, label: 'Dark+ (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateGithubLight, label: 'GitHub Light (coder-mate)', dark: false, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateDracula, label: 'Dracula (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateOneDarkPro, label: 'One Dark Pro (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateNord, label: 'Nord (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateMonokai, label: 'Monokai (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateMaterialOcean, label: 'Material Ocean (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateTokyoNight, label: 'Tokyo Night (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateSolarizedDark, label: 'Solarized Dark (coder-mate)', dark: true, group: 'coder-mate' },
+  { value: CodeViewerTheme.CoderMateSolarizedLight, label: 'Solarized Light (coder-mate)', dark: false, group: 'coder-mate' }
 ]
 
 export const BUILT_IN_PLUGIN_OPTIONS: Array<{ name: BuiltInPluginName; label: string }> = [
@@ -102,7 +114,17 @@ const THEME_DARK_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {
   [CodeViewerTheme.VSCodeDark]: CodeViewerTheme.VSCodeDark,
   [CodeViewerTheme.DraculaDark]: CodeViewerTheme.DraculaDark,
   [CodeViewerTheme.EvaDark]: CodeViewerTheme.EvaDark,
-  [CodeViewerTheme.GithubDark]: CodeViewerTheme.GithubDark
+  [CodeViewerTheme.GithubDark]: CodeViewerTheme.GithubDark,
+  [CodeViewerTheme.CoderMateDarkPlus]: CodeViewerTheme.CoderMateDarkPlus,
+  [CodeViewerTheme.CoderMateGithubLight]: CodeViewerTheme.CoderMateDarkPlus,
+  [CodeViewerTheme.CoderMateDracula]: CodeViewerTheme.CoderMateDracula,
+  [CodeViewerTheme.CoderMateOneDarkPro]: CodeViewerTheme.CoderMateOneDarkPro,
+  [CodeViewerTheme.CoderMateNord]: CodeViewerTheme.CoderMateNord,
+  [CodeViewerTheme.CoderMateMonokai]: CodeViewerTheme.CoderMateMonokai,
+  [CodeViewerTheme.CoderMateMaterialOcean]: CodeViewerTheme.CoderMateMaterialOcean,
+  [CodeViewerTheme.CoderMateTokyoNight]: CodeViewerTheme.CoderMateTokyoNight,
+  [CodeViewerTheme.CoderMateSolarizedDark]: CodeViewerTheme.CoderMateSolarizedDark,
+  [CodeViewerTheme.CoderMateSolarizedLight]: CodeViewerTheme.CoderMateSolarizedDark
 }
 
 const THEME_LIGHT_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {
@@ -113,7 +135,17 @@ const THEME_LIGHT_COUNTERPART: Record<CodeViewerTheme, CodeViewerTheme> = {
   [CodeViewerTheme.VSCodeDark]: CodeViewerTheme.VSCode,
   [CodeViewerTheme.DraculaDark]: CodeViewerTheme.Dracula,
   [CodeViewerTheme.EvaDark]: CodeViewerTheme.Eva,
-  [CodeViewerTheme.GithubDark]: CodeViewerTheme.Github
+  [CodeViewerTheme.GithubDark]: CodeViewerTheme.Github,
+  [CodeViewerTheme.CoderMateDarkPlus]: CodeViewerTheme.CoderMateGithubLight,
+  [CodeViewerTheme.CoderMateGithubLight]: CodeViewerTheme.CoderMateGithubLight,
+  [CodeViewerTheme.CoderMateDracula]: CodeViewerTheme.CoderMateDracula,
+  [CodeViewerTheme.CoderMateOneDarkPro]: CodeViewerTheme.CoderMateOneDarkPro,
+  [CodeViewerTheme.CoderMateNord]: CodeViewerTheme.CoderMateNord,
+  [CodeViewerTheme.CoderMateMonokai]: CodeViewerTheme.CoderMateMonokai,
+  [CodeViewerTheme.CoderMateMaterialOcean]: CodeViewerTheme.CoderMateMaterialOcean,
+  [CodeViewerTheme.CoderMateTokyoNight]: CodeViewerTheme.CoderMateTokyoNight,
+  [CodeViewerTheme.CoderMateSolarizedDark]: CodeViewerTheme.CoderMateSolarizedLight,
+  [CodeViewerTheme.CoderMateSolarizedLight]: CodeViewerTheme.CoderMateSolarizedLight
 }
 
 export function mapThemeForDarkMode(theme: CodeViewerTheme, dark: boolean): CodeViewerTheme {

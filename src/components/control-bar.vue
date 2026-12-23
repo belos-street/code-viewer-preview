@@ -29,8 +29,9 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useSiteI18n()
-const lightThemes = THEMES.filter((item) => !item.dark)
-const darkThemes = THEMES.filter((item) => item.dark)
+const lightThemes = THEMES.filter((item) => item.group === 'builtin' && !item.dark)
+const darkThemes = THEMES.filter((item) => item.group === 'builtin' && item.dark)
+const coderMateThemes = THEMES.filter((item) => item.group === 'coder-mate')
 const sizeOptions: CodeItemSize[] = ['small', 'medium', 'large']
 
 const onLanguageChange = (event: Event) => {
@@ -80,6 +81,9 @@ const onPluginChange = (name: BuiltInPluginName, event: Event) => {
         </optgroup>
         <optgroup label="暗色 Dark">
           <option v-for="item in darkThemes" :key="item.value" :value="item.value">{{ item.label }}</option>
+        </optgroup>
+        <optgroup label="coder-mate 主题">
+          <option v-for="item in coderMateThemes" :key="item.value" :value="item.value">{{ item.label }}</option>
         </optgroup>
       </select>
     </label>

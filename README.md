@@ -6,7 +6,7 @@
 
 一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Core（`@belos-street/code-viewer-core`）、Vue 3 组件包（`@belos-street/code-viewer`）与 React 薄适配包（`@belos-street/code-viewer-react`），三包版本统一锁步为 **`1.0.0`**；Core 引擎与插件契约不依赖任何框架。
 
-内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。配套的 Go FSM 高亮引擎 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 可作为可选 WASM 高亮后端接入（`createWasmSyntaxHighlightPlugin`），加载失败自动降级本地 JS。
+内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、18 套主题（8 套通用 + 10 套 coder-mate 配套主题，支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。配套的 Go FSM 高亮引擎 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 可作为可选 WASM 高亮后端接入（`createWasmSyntaxHighlightPlugin`），加载失败自动降级本地 JS。
 
 ## 本地开发与预览
 
@@ -75,7 +75,7 @@ overrides:
 
 两份 CSS 需要显式引入（库不会自动注入 CSS）：
 
-- `@belos-street/code-viewer/style.css`：外壳变量、8 套主题背景/边框/文字色、虚拟滚动布局与滚动条。
+- `@belos-street/code-viewer/style.css`：外壳变量、18 套主题背景/边框/文字色、虚拟滚动布局与滚动条。
 - `@belos-street/code-viewer/plugin/style.css`：语法高亮 token 配色变量、行号与列高亮样式（使用语法高亮、行号、列高亮插件时引入）。
 
 React 包把前缀换成 `@belos-street/code-viewer-react`（`style.css` 与 `plugin/style.css`），纯 Core 用法换成 `@belos-street/code-viewer-core`，三个包的两份 CSS 内容完全一致。
@@ -133,7 +133,7 @@ const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
 | `code` | `RawCodeLine[]`（`{ id, content, meta? }`） | `[]` | 受控代码行数组；组件内部重建 1-based `index`。支持替换数组或就地编辑行内容 |
 | `plugins` | `Plugin[]` | `[]` | 启用的插件列表，动态增删即时生效，卸载无残留 |
 | `language` | `LanguageProps`（本地内置 7 种或任意字符串） | `undefined`（generic） | 当前高亮语言，切换后失效行缓存重算；coder-mate WASM 另支持 10 种扩展语言，Playground 下拉与预设已列出全部 17 种 |
-| `theme` | `CodeViewerThemeValue`（`CodeViewerTheme` 8 套或自定义字符串） | `CodeViewerTheme.VSCode` | 写入根元素 `data-theme`；切换主题不失效分词行缓存（CSS 变量换色，不重新分词） |
+| `theme` | `CodeViewerThemeValue`（`CodeViewerTheme` 18 套或自定义字符串） | `CodeViewerTheme.VSCode` | 写入根元素 `data-theme`；切换主题不失效分词行缓存（CSS 变量换色，不重新分词） |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 字号 / 默认行高：small 12/18、medium 14/21、large 16/24 |
 
 ### 实例 Expose（通过模板 ref 访问）
@@ -277,7 +277,7 @@ const tokens: Token[] = [
 
 ## 主题与自定义主题
 
-内置 8 套主题枚举（`CodeViewerTheme`）：`VSCode`（`vscode`）、`Dracula`（`dracula`）、`Eva`（`eva`）、`Github`（`github`）及对应 `-dark` 后缀暗色（`VSCodeDark`、`DraculaDark`、`EvaDark`、`GithubDark`）。
+内置 18 套主题枚举（`CodeViewerTheme`）：8 套通用主题 `VSCode`（`vscode`）、`Dracula`（`dracula`）、`Eva`（`eva`）、`Github`（`github`）及对应 `-dark` 后缀暗色（`VSCodeDark`、`DraculaDark`、`EvaDark`、`GithubDark`）；另加 10 套与 coder-mate-core 调色板对齐的配套主题（`data-theme` 以 `cm-` 前缀避免冲突）：`CoderMateDarkPlus`（`cm-dark-plus`）、`CoderMateGithubLight`（`cm-github-light`）、`CoderMateDracula`（`cm-dracula`）、`CoderMateOneDarkPro`（`cm-one-dark-pro`）、`CoderMateNord`（`cm-nord`）、`CoderMateMonokai`（`cm-monokai`）、`CoderMateMaterialOcean`（`cm-material-ocean`）、`CoderMateTokyoNight`（`cm-tokyo-night`）、`CoderMateSolarizedDark`（`cm-solarized-dark`）、`CoderMateSolarizedLight`（`cm-solarized-light`）。Playground 主题下拉按「浅色 / 暗色 / coder-mate 主题」分组列出全部 18 套。
 
 Core CSS 变量分两层，自定义主题只需写 CSS 即可，**切换主题不重新分词**：
 
@@ -501,7 +501,7 @@ const plugins = [LineNumberPlugin, wasmHighlightPlugin]
 行为约定：
 
 - **跨行状态**：按 `context.codeLines` 以 `\n` 拼接整文档一次调用 `codeToTokens`，再按 `line.index - 1` 切片映射到 `visibleLines`，多行注释 / 跨行模板字符串等 FSM 跨行状态正确；整文档结果按「语言 + 全文 hash」做有上限 LRU 缓存（`maxCacheSize` 默认 8 个文档），只对未缓存行生成 `ProcessedResult`。`install` 不会阻塞等待加载，`uninstall` 清空文档缓存并失效在途异步结果。
-- **行对齐与 Scope 映射**：每行剔除末尾独立换行 token（`\n` / `\r\n`）并校验 token 拼接与 `line.content` 完全一致，不一致（如空行缺失数据、CRLF 边界差异）安全回退整行纯文本 token，避免列高亮与点击列错位；`scope` 映射到内置 `.token.*` 类名并附 `data: { scope }`，不写内联色，8 套主题切换零重分词。`Token.col` 是 1 起始双端闭合的 **UTF-8 字节偏移**，渲染只按顺序拼接 `text`，不使用列号换算。
+- **行对齐与 Scope 映射**：每行剔除末尾独立换行 token（`\n` / `\r\n`）并校验 token 拼接与 `line.content` 完全一致，不一致（如空行缺失数据、CRLF 边界差异）安全回退整行纯文本 token，避免列高亮与点击列错位；`scope` 映射到内置 `.token.*` 类名并附 `data: { scope }`，不写内联色，18 套主题（含 10 套 coder-mate 配套调色板）切换零重分词。`Token.col` 是 1 起始双端闭合的 **UTF-8 字节偏移**，渲染只按顺序拼接 `text`，不使用列号换算。
 - **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。
 - **语言支持**：coder-mate 支持 17 种语言（javascript / typescript / python / java / go / c / cpp / bash / csharp / css / html / json / markdown / php / rust / sql / yaml），本地 JS 内置其中 7 种。Playground 的语言下拉与预设已列出全部 17 种（7 种本地 JS + 10 种 coder-mate WASM 扩展），WASM 引擎下全部可高亮；在未修改的预设示例上切换语言下拉会自动加载对应语言预设并同步编辑器文件名与语言标签，手动编辑/上传自定义代码后切换语言只改变高亮语言并保留内容；切到本地 JS 时，非内置语种会提示已回退 `generic`。coder-mate 不支持或未指定语言时优先降级本地 JS / `generic`，状态栏给出降级原因。
 - **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
@@ -587,7 +587,7 @@ GitHub Actions CI（`.github/workflows/ci.yml`）在 `main` 推送、任意 PR �
 
 Core 覆盖率门禁使用 `@vitest/coverage-v8`（与根 `vitest` 版本严格一致，`5.1.2`），`include` 统计 `packages/core/src/**/*.ts`（排除测试文件；Vitest 5 指定 `include` 后未被测试 import 的源文件也计入分母）：
 
-- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.53% 语句 / 98.87% 行 / 91.88% 分支 / 98.71% 函数**。
+- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.56% 语句 / 98.88% 行 / 91.88% 分支 / 98.71% 函数**。
 - 报告输出到已 gitignore 的 `coverage/`（终端 text 摘要 + `json-summary`）。
 - `vitest.config.ts` 关闭了 Vitest 5 的 `fsModuleCache`：本仓库 transform 占比很小，避免 pnpm peer 后缀变化或在开关 `--coverage` 之间切换时复用旧模块图导致 `vitest` 双实例。
 

@@ -4,11 +4,13 @@ import {
   getPresetById,
   getPresetByLanguage,
   getScenarioById,
+  mapThemeForDarkMode,
   parseSiteQuery,
   presets,
   resolveBuiltInPlugins,
   scenarios,
-  serializeSiteQuery
+  serializeSiteQuery,
+  THEMES
 } from '../registry'
 import { LANGUAGES } from '../registry'
 import { buildDefectCode, defectSpecs, getLineBoxDefects } from '../items/defects'
@@ -132,6 +134,17 @@ describe('场景注册表与 presets / URL query', () => {
       plugins: ['line-number']
     })
     expect(parseSiteQuery('')).toEqual(DEFAULT_SITE_URL_STATE)
+  })
+
+  it('主题注册表包含 8 套通用主题与 10 套 coder-mate 配套主题，暗色切换映射与 URL 解析正确', () => {
+    expect(THEMES).toHaveLength(18)
+    expect(THEMES.filter((item) => item.group === 'coder-mate')).toHaveLength(10)
+    expect(THEMES.some((item) => item.value === CodeViewerTheme.CoderMateMonokai)).toBe(true)
+    expect(mapThemeForDarkMode(CodeViewerTheme.CoderMateGithubLight, true)).toBe(CodeViewerTheme.CoderMateDarkPlus)
+    expect(mapThemeForDarkMode(CodeViewerTheme.CoderMateSolarizedDark, false)).toBe(CodeViewerTheme.CoderMateSolarizedLight)
+    expect(mapThemeForDarkMode(CodeViewerTheme.CoderMateMonokai, false)).toBe(CodeViewerTheme.CoderMateMonokai)
+    expect(parseSiteQuery('?theme=cm-monokai').theme).toBe(CodeViewerTheme.CoderMateMonokai)
+    expect(parseSiteQuery('?theme=cm-solarized-light').theme).toBe(CodeViewerTheme.CoderMateSolarizedLight)
   })
 
   it('resolveBuiltInPlugins 支持替换语法高亮插件实例（WASM 引擎），默认返回内置插件', () => {

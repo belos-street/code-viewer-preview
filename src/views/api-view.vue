@@ -159,7 +159,17 @@ const themes = [
   ['CodeViewerTheme.VSCodeDark', "'vscode-dark'"],
   ['CodeViewerTheme.DraculaDark', "'dracula-dark'"],
   ['CodeViewerTheme.EvaDark', "'eva-dark'"],
-  ['CodeViewerTheme.GithubDark', "'github-dark'"]
+  ['CodeViewerTheme.GithubDark', "'github-dark'"],
+  ['CodeViewerTheme.CoderMateDarkPlus', "'cm-dark-plus'"],
+  ['CodeViewerTheme.CoderMateGithubLight', "'cm-github-light'"],
+  ['CodeViewerTheme.CoderMateDracula', "'cm-dracula'"],
+  ['CodeViewerTheme.CoderMateOneDarkPro', "'cm-one-dark-pro'"],
+  ['CodeViewerTheme.CoderMateNord', "'cm-nord'"],
+  ['CodeViewerTheme.CoderMateMonokai', "'cm-monokai'"],
+  ['CodeViewerTheme.CoderMateMaterialOcean', "'cm-material-ocean'"],
+  ['CodeViewerTheme.CoderMateTokyoNight', "'cm-tokyo-night'"],
+  ['CodeViewerTheme.CoderMateSolarizedDark', "'cm-solarized-dark'"],
+  ['CodeViewerTheme.CoderMateSolarizedLight', "'cm-solarized-light'"]
 ]
 </script>
 
@@ -214,7 +224,7 @@ const themes = [
     </section>
 
     <section class="api-section cv-card">
-      <h2 class="api-heading">CodeViewerTheme 枚举（8 套内置主题）</h2>
+      <h2 class="api-heading">CodeViewerTheme 枚举（18 套主题：8 套通用 + 10 套 coder-mate 配套主题）</h2>
       <div class="api-table-scroll">
         <table class="api-table">
           <thead>
