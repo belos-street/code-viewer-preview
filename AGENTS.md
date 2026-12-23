@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），语言下拉与预设覆盖 coder-mate 全部 17 种语言（本地 JS 仅 7 种，扩展语种会提示回退 generic），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
 
 ## 概述
 
