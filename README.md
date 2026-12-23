@@ -1,5 +1,9 @@
 # code-viewer
 
+[English README](./README.en.md) · [在线 Playground](https://belos-street.github.io/code-viewer-preview/) · [CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
+
+[![CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
+
 一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Vue 3 组件包与 React 薄适配层（本地包均已实现），Core 引擎与插件契约不依赖任何框架。
 
 内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、8 套主题（支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。
@@ -14,6 +18,8 @@ packages/vue     @belos-street/code-viewer       Vue 3 薄适配层组件 CodeVi
 packages/react   @belos-street/code-viewer-react React 18/19 薄适配层 CodeViewer、renderBox 与句柄
 src/             Playground 站点（工作台、场景示例、文档与 API 页，基于 Vue）
 ```
+
+Core 作为独立纯 TS 引擎的子路径、Headless 用法与适配边界另见 [`packages/core/README.md`](./packages/core/README.md)。
 
 常用命令（在仓库根目录执行）：
 
@@ -30,24 +36,54 @@ pnpm build            # 构建 Playground 站点到根 dist/
 
 ## 安装与样式引入
 
-发布到 npm 后的安装方式（Core 会作为依赖自动带入）：
+发布到 npm 后的安装方式（Core 会作为依赖自动带入；**当前三个包 npm 均未发布**，本地联调请用下一小节）：
 
 ```bash
+# Vue 3
 pnpm add @belos-street/code-viewer
+
+# React 18 / 19
+pnpm add @belos-street/code-viewer-react
 ```
+
+### 未发 npm 前的本地 tgz 联调
+
+Core 未发 npm，外部工程只装 Vue / React tgz 会去 registry 拉 Core 而失败。先在本仓库打出三个本地 tgz：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build:lib
+mkdir -p /tmp/cv-packs
+pnpm --filter @belos-street/code-viewer-core pack --pack-destination /tmp/cv-packs
+pnpm --filter @belos-street/code-viewer pack --pack-destination /tmp/cv-packs
+pnpm --filter @belos-street/code-viewer-react pack --pack-destination /tmp/cv-packs
+```
+
+然后在你的外部 pnpm 工程 `package.json` 声明所需适配包的 `file:` 依赖（如 `"@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-0.1.0.tgz"`，React 同理），并在**外部工程的 `pnpm-workspace.yaml`**（pnpm 12 忽略 `package.json` 的 `pnpm` 字段）写入 Core override：
+
+```yaml
+overrides:
+  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-0.1.0.tgz
+```
+
+随后在外部工程执行 `pnpm install` 即可。tgz 文件名中的 `0.1.0` 以实际打包版本为准。
+
+### 显式引入两份 CSS
 
 两份 CSS 需要显式引入（库不会自动注入 CSS）：
 
 - `@belos-street/code-viewer/style.css`：外壳变量、8 套主题背景/边框/文字色、虚拟滚动布局与滚动条。
 - `@belos-street/code-viewer/plugin/style.css`：语法高亮 token 配色变量、行号与列高亮样式（使用语法高亮、行号、列高亮插件时引入）。
 
+React 包把前缀换成 `@belos-street/code-viewer-react`（`style.css` 与 `plugin/style.css`），纯 Core 用法换成 `@belos-street/code-viewer-core`，三个包的两份 CSS 内容完全一致。
+
 ## 包入口与子路径
 
-Vue 包与 Core 包提供对应子路径，均可独立 tree-shake：
+三个包提供对称子路径，均可独立 tree-shake。下表以 Vue / Core 为例；React 将前缀换成 `@belos-street/code-viewer-react` 即可（根入口导出 React 版 `CodeViewer`，其余类型、函数与插件完全一致）：
 
 | Vue 包子路径 | Core 包子路径 | 导出内容 |
 |---|---|---|
-| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、事件总线（Core 根入口不含内置插件与分词器） |
+| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无，React 包为 React 组件）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、事件总线（Core 根入口不含内置插件与分词器） |
 | `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | 4 个内置插件与工厂：`SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin`、`LineNumberPlugin`、`ColumnHighlightPlugin`、`LineBgColorPlugin` |
 | `@belos-street/code-viewer/tokenizer` | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、各语言 `TokenizerFactory` 类与分词接口类型 |
 | `@belos-street/code-viewer/plugin` | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：同时导出上面的 `plugins` 与 `tokenizer` 内容 |
@@ -494,6 +530,46 @@ await engine.processVisibleLines(engine.getCodeLines())
 - 插件上下文里的代码行与可见行由响应式 Ref 包装改为**纯数组快照**（直接遍历，去掉 `.value` 访问）。
 - 行内容输出改为 `string | Token[]` 纯数据；自定义行下方组件推荐纯数据 `meta.boxData` 搭配声明式 `#line-box` / `renderBox` 自动测高，也兼容 `meta.boxContent` 配合固定像素 `boxHeight`；`CodeLine` 不再携带渲染节点字段。
 - 事件总线收敛为 5 个内置 `EventName` 事件；组件新增 `code-click` 组件事件与完整的 5 项实例暴露。
+
+## CI、覆盖率门禁与 GitHub Pages
+
+### CI 与本地出口门禁
+
+GitHub Actions CI（`.github/workflows/ci.yml`）在 `main` 推送、任意 PR 与手动触发（`workflow_dispatch`）时运行，环境为 Node `22.22.2` + pnpm `12.3.4`（满足根 `engines` 与 Vitest 版本要求），依次执行：
+
+1. `pnpm install --frozen-lockfile`
+2. `pnpm type-check`
+3. `pnpm exec eslint .`（非写入检查；根脚本 `pnpm lint` 带 `--fix`，不在 CI 中作为验收门禁）
+4. `pnpm test:coverage`（一次运行全部 Vitest 用例并检查 Core 覆盖率阈值）
+5. `pnpm build:lib`
+6. `pnpm build`（构建 Playground 到根 `dist/`）
+
+Core 覆盖率门禁使用 `@vitest/coverage-v8`（与根 `vitest` 版本严格一致，`5.1.2`），`include` 统计 `packages/core/src/**/*.ts`（排除测试文件；Vitest 5 指定 `include` 后未被测试 import 的源文件也计入分母）：
+
+- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.71% 语句 / 98.76% 行 / 94.01% 分支 / 100% 函数**。
+- 报告输出到已 gitignore 的 `coverage/`（终端 text 摘要 + `json-summary`）。
+- `vitest.config.ts` 关闭了 Vitest 5 的 `fsModuleCache`：本仓库 transform 占比很小，避免 pnpm peer 后缀变化或在开关 `--coverage` 之间切换时复用旧模块图导致 `vitest` 双实例。
+
+本地提交前可直接跑确定性门禁脚本（额外检查 Core 纯净性、Core `src` 无 `.d.ts` 残留、三包 `exports` 文件存在、中英文 README 无过时契约）：
+
+```bash
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs                # 库门禁
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site         # 加跑站点 pnpm build
+node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only  # 秒级静态检查
+```
+
+### GitHub Pages 自动部署
+
+`.github/workflows/pages.yml` 在 `main` 推送或手动触发时构建并发布 GitHub Pages（上传 `dist` artifact，权限 `pages: write` + `id-token: write`）：
+
+- 产物只取 `vite build` 的根 `dist/`，**不生成也不提交 `docs/`**（旧的 `scripts/build-docs.mjs` 与 `build:docs` 脚本已删除）。
+- 部署 `base` 由构建时的 `BASE_URL` 环境变量控制：默认 `/code-viewer-preview/`；绑定自定义域名需要在仓库根路径部署时，在 GitHub 仓库 **Settings → Secrets and variables → Actions → Variables** 新增 `PAGES_BASE_URL=/` 即可（无需改代码）。本地也可用 `BASE_URL=/ pnpm build` 验证根路径构建。
+- 工作流内 `configure-pages` 配置了 `enablement: true`；若组织策略限制 token 开启 Pages，可在首次推送后到仓库 **Settings → Pages → Build and deployment** 手动将 Source 选为 **GitHub Actions**，再重新运行 Pages 工作流。
+
+## 浏览器支持与发布状态
+
+- **浏览器支持**：支持 ES2022 与 `ResizeObserver` 的现代桌面与移动浏览器（当前 Chrome、Edge、Firefox、Safari 主版本）；`scrollToLine` 平滑滚动遵循系统 `prefers-reduced-motion`。
+- **版本与发布状态**：三个包当前版本均为 `0.1.0`，npm 尚未发布。本阶段只做纯本地工程收口（覆盖率门禁、CI / Pages 工作流、中英文文档与旧构建脚本清理），**不包含 `git push`、版本号升 `1.0.0`、git tag、GitHub Release 与 npm 发布**。推送 `main` 后 CI 与 Pages 工作流会自动在 GitHub 上首次实跑；`1.0.0` 锁步版本（React 是随家族一起升 `1.0.0` 还是按 v1.1 发布）与正式发布动作留待维护者最终确认后执行。
 
 ## 许可证
 

@@ -5,9 +5,14 @@ import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import UnoCSS from 'unocss/vite'
 
+// Pages 子路径或自定义域名根路径可通过 BASE_URL 环境变量覆盖，本地默认保持 /code-viewer-preview/
+const rawBase = process.env.BASE_URL || '/code-viewer-preview/'
+const baseWithSlash = rawBase === './' || rawBase.startsWith('/') ? rawBase : `/${rawBase}`
+const base = baseWithSlash.endsWith('/') ? baseWithSlash : `${baseWithSlash}/`
+
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/code-viewer-preview/',
+  base,
   plugins: [vue(), ...(!process.env.VITEST ? [vueDevTools()] : []), UnoCSS()],
   oxc: {
     jsx: {

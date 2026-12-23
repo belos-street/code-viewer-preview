@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐与 §11–§13 优化批次；React 薄适配包 `@belos-street/code-viewer-react` 本地代码已实现并通过单测与 tgz 冒烟（npm 未发布，目标 v1.1），后续待办 V1-P3 可选 WASM 本体、V1-P4 CI/Pages 发布）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（当前处于 v1.0 演进中，已完成 V1-P0、P1、P2、§10 契约补齐、§11–§13 优化与 React 薄适配包本地实现（npm 未发布，目标 v1.1），以及 §14 P4 纯本地工程收口：Core 覆盖率门禁、CI/Pages 工作流、英文 README 与旧 `build:docs` 清理均已本地落地。未 push、未发 npm、版本仍为 `0.1.0`、未打 tag；后续待办为远端推送与 `1.0.0` 版本/tag/发布确认，以及可选 V1-P3 WASM 本体）。
 
 ## 概述
 
@@ -55,11 +55,17 @@ pnpm test:unit --run
 | 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
 | 单测 + Core 覆盖率门禁 | `pnpm test:coverage` | `@vitest/coverage-v8` 按 `include` 统计 `packages/core/src` 全部源文件（含未导入文件），阈值语句/行 ≥90%、分支 ≥85%、函数 ≥95%（高于计划 ≥70% 底线）；`fsModuleCache: false` 防脏缓存串模块图 |
 | 构建库产物 | `pnpm build:lib` | 先 Core 再 Vue 再 React；各自 `vite build` + `tsc/vue-tsc` emit d.ts（React/Vue 复制 Core 两份 CSS） |
-| 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库） |
+| 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库）；`base` 默认 `/code-viewer-preview/`，可用 `BASE_URL=/ pnpm build` 覆盖为根路径 |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
 | 本地生产预览 | `pnpm preview` | 默认端口 4173，访问路径同样带 `/code-viewer-preview/` |
 
 注意：删除源文件后若 `vue-tsc --build` 报 `TS6053` 找不到已删除文件，是 `node_modules/.tmp/*.tsbuildinfo` 增量缓存残留，删除该目录下 `.tsbuildinfo` 后重跑即可。
+
+CI 与 Pages 约定（`.github/workflows/`）：
+
+- `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
+- `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。
+- P4 发布边界：本地工程收口**不包含** `git push`、版本升 `1.0.0`、打 tag、Release 或 npm 发布，均需用户明确确认后单独执行。
 
 ## 架构铁律（违反即返工）
 
@@ -124,7 +130,7 @@ pnpm test:unit --run
 ## 编码与测试约定
 
 - **语言与风格**：代码注释、提交说明、面向用户文档用中文（标识符与 API 名保持英文）；UI 文案与文档不使用 emoji（除非用户明确要求）。代码风格遵循 ESLint 9/10 flat config（无需手动跑 Prettier 覆盖风格，运行 `pnpm lint` 即可）。
-- **文件与目录命名（统一 kebab-case）**：源码文件、`.vue` 组件文件、测试文件与目录一律使用 kebab-case（如 `src/components/scenario-card.vue`、`src/views/playground-view.vue`、`line-processor.ts`）。代码内 import 变量与模板组件标签仍用 PascalCase（`import ScenarioCard from './scenario-card.vue'` + `<ScenarioCard />`），与 belos-street 示例一致。标准例外：元文件（`README.md`、`AGENTS.md`、`LICENSE`）、skill 规范入口 `SKILL.md`（grimoire 外部技能的 `skill.md` 保持原样）、以及 `src/samples/**` 真实源码样例（遵循各自语言生态命名，如 Java public class 必须同名 `JobQueue.java`）。
+- **文件与目录命名（统一 kebab-case）**：源码文件、`.vue` 组件文件、测试文件与目录一律使用 kebab-case（如 `src/components/scenario-card.vue`、`src/views/playground-view.vue`、`line-processor.ts`）。代码内 import 变量与模板组件标签仍用 PascalCase（`import ScenarioCard from './scenario-card.vue'` + `<ScenarioCard />`），与 belos-street 示例一致。标准例外：元文件（`README.md`、`README.en.md`、`AGENTS.md`、`LICENSE`）、skill 规范入口 `SKILL.md`（grimoire 外部技能的 `skill.md` 保持原样）、以及 `src/samples/**` 真实源码样例（遵循各自语言生态命名，如 Java public class 必须同名 `JobQueue.java`）。
 - **可读性优先于技巧**：使用显式命名的中间变量，不写多层嵌套三元、复杂链式调用或一行塞多个副作用的表达式；模板 `:prop` 不写多层条件三元（拆成 computed 或独立子组件）。最小实现，不提前造假想需求的抽象层与配置项。
 - **类型与 `as` 纪律**：TS strict；`as` 只用于 DOM 事件目标、浏览器新 API 兼容或明确的边界收窄；优先 `type` 收窄函数、`Partial` / `Record` 与泛型约束。避免用 `any` 绕过公共类型设计（`PluginMeta` 等显式声明 `[key: string]: any` 的扩展点除外）。
 - **不过度防御**：内部契约保证的数据不做层层兜底；只在系统边界（用户输入、正则构造、文件上传、WASM 外部输入）做必要校验。异步插件处理必须考虑代次失效与 `destroy` 后不再写入。
@@ -140,7 +146,7 @@ pnpm test:unit --run
 - **不 push**：默认只做本地 commit，绝不 `git push`（除非用户明确说推送）。不 amend 已有提交、不 force 操作、不改写历史。
 - **按逻辑分批提交**：阶段收尾全部出口检查通过后再提交；用 `git reset -q` 清空暂存区后，逐批 `git add -A -- <明确文件路径>` 再 `git commit`，禁止 `git add -A` 不带路径一把梭。
 - **不主动提交的内容**：
-  - `.trae-html-share-packages/`、本地临时打包 `.tgz`、根 `dist/`、各包 `dist/`（均已 ignore 或属本地产物）。
+  - `.trae-html-share-packages/`、本地临时打包 `.tgz`、根 `dist/`、各包 `dist/`、`coverage/` 覆盖率报告（均已 ignore 或属本地产物）。
   - `upgrade/` 计划文档默认不混入代码提交（仅当用户明确要求提交 plan 文档时单独提交）。
   - 本机临时测试脚本、截图临时目录放在 `/tmp` 或工作区外并清理干净，不留在仓库里。
 - 若工作区已有用户未提交改动，先 `git status --short` 识别并避开，不要回滚或顺手提交别人的改动。

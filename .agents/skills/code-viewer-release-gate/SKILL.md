@@ -18,7 +18,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs
 # 涉及站点改动时加上站点构建 pnpm build
 node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
 
-# 只想快速检查 Core 纯净性、package.json exports 目标文件是否存在、README 过时契约（秒级，不跑构建）
+# 只想快速检查 Core 纯净性、package.json exports 目标文件是否存在、中英文 README 过时契约与旧 build-docs 残留（秒级，不跑构建）
 node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only
 ```
 
@@ -43,7 +43,7 @@ pnpm build
 - **Core 纯净性**：`packages/core/package.json` 的 dependencies / devDependencies / peerDependencies 不含 `vue`、`react`、`pinia`；`packages/core/dist` 的 `.js` 和 `.d.ts` 中 grep `from 'vue'`、`from 'react'`、`from 'pinia'` 零匹配。
 - **包元数据**：Vue `package.json` 的 `peerDependencies` 含 `vue`、React 包 `peerDependencies` 含 `react` / `react-dom`，两者 `dependencies` 均只含 `@belos-street/code-viewer-core`（Vue 不含 `pinia` / `react`，React 不含 `pinia` / `vue`）；三包均无 `"private": true` 阻塞发布（版本号 bump 属 P4）。
 - **exports 与产物**：三包 `package.json` `exports` 中声明的每个 `types` 和 `import` 路径在对应 `dist/` 下真实存在（脚本 `verify-gate.mjs` 已对三包逐项检查）；用 Node ESM 实际 import 一次 `dist/index.js`、`dist/plugin.js`、`dist/plugins.js`、`dist/tokenizer.js`（多入口共享 chunk 由相对路径互相 import 属正常产物结构，包内相对导入不受 exports 限制）。
-- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/` 未被 git 跟踪；`src/example` 与 `src/code-examples` 已删除不得恢复；`packages/core/src/` 无任何 `.d.ts` 编译残留（脚本 `verify-gate.mjs` 已强制检查，防止 `.d.ts` 旁路污染源码类型解析）。
+- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/`、`coverage/` 未被 git 跟踪且不入库；`src/example` 与 `src/code-examples` 已删除不得恢复；`packages/core/src/` 无任何 `.d.ts` 编译残留（脚本 `verify-gate.mjs` 已强制检查，防止 `.d.ts` 旁路污染源码类型解析）。P4 起旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除（Pages 工作流直接上传 `pnpm build` 的根 `dist/`，`base` 由 `BASE_URL` 环境变量控制），脚本 `verify-gate.mjs` 会检查这些文件与脚本名不回流，并同时校验 `README.md` 与 `README.en.md` 无过时契约字样。CI 对齐 `.github/workflows/ci.yml`：只读 `pnpm exec eslint .`（禁跑带 `--fix` 的 `pnpm lint`）+ `pnpm test:coverage` + `pnpm build:lib` + `pnpm build`。
 - **为什么必须真跑 tgz 冒烟而不只查 exports 文件存在**：exports 文件存在不代表 `.d.ts` 内部相对引用解析正确。实测曾出现 `core/dist/plugin.d.ts` 写 `./plugins` 被 TS 解析到同名打包产物 `dist/plugins.js` 导致 `LineNumberPlugin` 类型全部消失，以及外部工程无全局 CSS reset 时 `.code-viewer` `content-box` 溢出父容器遮挡下方按钮——这类问题只有全新临时工程 `pnpm install` + `tsc`/`vue-tsc` + `vite build` + 浏览器真实点击才能抓到。
 
 ## 三包（或双包）tgz `pnpm pack` 冒烟（对外安装消费验证必做）

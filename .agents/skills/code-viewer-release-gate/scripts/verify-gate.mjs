@@ -3,7 +3,7 @@
 // 用法：
 //   node verify-gate.mjs                # 跑命令门禁（含 Core 覆盖率阈值） + 静态门禁
 //   node verify-gate.mjs --site         # 额外执行 pnpm build（站点构建）
-//   node verify-gate.mjs --static-only  # 只跑静态检查（Core 纯净、exports 文件存在、README 过时契约）
+//   node verify-gate.mjs --static-only  # 只跑静态检查（Core 纯净、exports 文件存在、中英文 README 与旧构建脚本残留）
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -144,13 +144,31 @@ function runStaticChecks() {
     pass('Vue 包 dependencies 与 peerDependencies 不含 pinia / react')
   }
 
-  const readme = readFileSync(path.join(repoRoot, 'README.md'), 'utf8')
   const staleTokens = ['visibleLines.value', 'ComputedRef', "from 'code-viewer'", 'from "code-viewer"', 'lib/core', 'src/example']
-  const staleHits = staleTokens.filter((token) => readme.includes(token))
-  if (staleHits.length > 0) {
-    fail(`README 含过时契约字样：${staleHits.join(', ')}`)
+  for (const docName of ['README.md', 'README.en.md']) {
+    const docPath = path.join(repoRoot, docName)
+    if (!existsSync(docPath)) {
+      fail(`${docName} 不存在`)
+      continue
+    }
+    const content = readFileSync(docPath, 'utf8')
+    const staleHits = staleTokens.filter((token) => content.includes(token))
+    if (staleHits.length > 0) {
+      fail(`${docName} 含过时契约字样：${staleHits.join(', ')}`)
+    } else {
+      pass(`${docName} 存在且无过时契约残留`)
+    }
+  }
+
+  const rootScripts = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).scripts || {}
+  if (
+    existsSync(path.join(repoRoot, 'scripts/build-docs.mjs')) ||
+    'build:docs' in rootScripts ||
+    'preview:docs' in rootScripts
+  ) {
+    fail('旧的 build-docs.mjs / build:docs / preview:docs 仍然存在（Pages 应直接用 pnpm build 产出的 dist/）')
   } else {
-    pass('README 无过时契约残留')
+    pass('无旧 build-docs.mjs / build:docs 残留（Pages 统一走 vite build 的 dist/）')
   }
 }
 
