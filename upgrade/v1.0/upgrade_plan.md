@@ -1546,3 +1546,9 @@ export interface CodeClickPayload {
 
 - 用户在 CI / Pages 全绿后选择：先将含 §15 的 `upgrade_plan.md` 单独提交 `docs(plan)` 并推送 `main`，待该最新提交的 CI 通过后打 **`v1.0.0`** annotated tag 推送并创建 **GitHub Release**（**不发 npm**）。
 - 执行顺序与核对项：① `docs(plan): 回填第15章远端 CI 与 Pages 实测记录` 提交并 `git push`；② `gh run watch --exit-status` 等待新 SHA 对应的 CI（与 Pages）跑绿；③ 显式 `git tag -a v1.0.0 <新SHA>` 并 `git push origin v1.0.0`（仅推送该 tag，不使用 `--tags` 通配；`ci.yml` / `pages.yml` 仅监听 `branches: [main]`，tag 推送不会重复触发工作流）；④ `gh release create v1.0.0 --title "v1.0.0" --notes-file ...` 发布 Release notes（含跨框架架构亮点、声明式行盒子与 `code-click`、WASM/自定义分词注入、子路径与 CSS 契约、v0.1→v1.0 迁移要点、安装方式与 npm 未发布说明、验证数据与线上 Playground 链接），并用 `gh release view v1.0.0` 核验非草稿状态。
+
+**实际执行结果（已全部核验）**：
+- `docs(plan)` 提交：`891c8f6ccafdf134ac1e0fd4a2734fe693dbfb3a`（`docs(plan): 回填第15章远端 CI 与 Pages 实测记录`），已推送 `main`（`3962fcc..891c8f6`）。该提交上的 CI run `51368159745`（`conclusion: success`）与 Pages run `51368159478`（`conclusion: success`，`deploy` job `158706087248`）均跑绿（CI 观察中遇到一次本机到 GitHub API 的 TLS 握手瞬时超时，改用容错轮询确认远端 CI 状态为 `success`）。
+- Annotated tag：`v1.0.0`（tag 对象 `0259f040cdeb06dbf6870a7dd081f121c4ad2929`，`^{}` 解引用精确指向提交 `891c8f6ccafdf134ac1e0fd4a2734fe693dbfb3a`），已通过 `git push origin refs/tags/v1.0.0` 推送（仅推送该 tag，未使用 `--tags`）。
+- GitHub Release：<https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0>，`gh release view` 核验 `isDraft: false`、`isPrerelease: false`、`tagName: "v1.0.0"`、`publishedAt: 2026-12-23T15:26:24Z`，Release notes 正文 6181 字完整上传；源码归档 `https://github.com/belos-street/code-viewer-preview/archive/refs/tags/v1.0.0.tar.gz` `curl` 跟随重定向返回 **HTTP 200** 可下载。
+- 发布后状态：本地与远端 `main` 工作区干净，本状态说明收尾提交不改变 `v1.0.0` tag 指向（tag 固定在已验证发布提交 `891c8f6`）；**npm 未发布、未打其他 tag**。v1.0.0 发布目标至此全部达成。

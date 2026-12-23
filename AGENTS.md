@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§13（含 React 薄适配包本地实现）与 §14 P4 纯本地工程收口。经用户确认，Core / Vue / React 三包家族锁步统一升至 **`1.0.0`**，发布渠道为 GitHub Pages + GitHub Release（默认**不发 npm**）。当前按用户授权先 `git push` 让远端 CI / Pages 跑完并验证线上 Pages；`v1.0.0` tag 与 GitHub Release 待 CI/Pages 全绿后再经用户确认执行；可选 V1-P3 WASM 本体未做）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。可选 V1-P3 WASM 本体未做）。
 
 ## 概述
 
