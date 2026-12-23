@@ -23,6 +23,7 @@ import CodeClickPopup from '../components/code-click-popup.vue'
 import { generateLargeCode } from '../fixtures/large-code'
 import {
   getPresetById,
+  getPresetByLanguage,
   LOCAL_LANGUAGES,
   mapThemeForDarkMode,
   presets,
@@ -238,7 +239,7 @@ const applyPreset = (presetId: string) => {
   clearSearchState()
 
   const matchedScenario = templateOptions.find((item) => item.presetId === preset.id)
-  if (matchedScenario) selectedTemplateId.value = matchedScenario.id
+  selectedTemplateId.value = matchedScenario ? matchedScenario.id : ''
 
   emit('syncQuery', { preset: preset.id, lang: preset.language })
 }
@@ -284,7 +285,21 @@ const onTemplateChange = (event: Event) => {
   applyTemplate((event.target as HTMLSelectElement).value)
 }
 
+/** 当前处于未修改的预设示例时切换语言应同时切换到该语言的演示预设，避免编辑器仍显示旧语言样例 */
+const isUsingUnmodifiedPreset = (): boolean => {
+  if (stressLines.value) return false
+  const preset = getPresetById(currentPresetId.value)
+  return preset !== undefined && preset.source === source.value
+}
+
 const onLanguageUpdate = (nextLang: LanguageProps) => {
+  if (isUsingUnmodifiedPreset()) {
+    const matchedPreset = getPresetByLanguage(nextLang)
+    if (matchedPreset) {
+      applyPreset(matchedPreset.id)
+      return
+    }
+  }
   language.value = nextLang
   emit('syncQuery', { lang: nextLang })
 }

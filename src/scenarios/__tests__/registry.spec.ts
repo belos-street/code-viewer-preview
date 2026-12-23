@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_SITE_URL_STATE,
   getPresetById,
+  getPresetByLanguage,
   getScenarioById,
   parseSiteQuery,
   presets,
@@ -96,6 +97,9 @@ describe('场景注册表与 presets / URL query', () => {
     expect(getScenarioById(undefined)).toBeUndefined()
     expect(getPresetById('js-queue')?.language).toBe('javascript')
     expect(getPresetById('missing')).toBeUndefined()
+    expect(getPresetByLanguage('javascript')?.id).toBe('js-queue')
+    expect(getPresetByLanguage('rust')?.fileName).toBe('queue.rs')
+    expect(getPresetByLanguage('unknown')).toBeUndefined()
   })
 
   it('URL query 解析对合法参数正确恢复，往返序列化保持一致', () => {

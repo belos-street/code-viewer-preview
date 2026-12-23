@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { CodeViewerTheme, type LanguageProps } from '@belos-street/code-viewer'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer/plugin'
 import ScenarioCard from '../../components/scenario-card.vue'
-import { LANGUAGES, THEMES, getPresetById, mapThemeForDarkMode, presets } from '../../scenarios/registry'
+import { LANGUAGES, THEMES, getPresetById, getPresetByLanguage, mapThemeForDarkMode } from '../../scenarios/registry'
 import { basicsScenario } from '../../scenarios/items/basics'
 import type { CodePreset } from '../../scenarios/types'
 import { splitSourceToCodeLines } from '../../utils/code-lines'
@@ -37,7 +37,7 @@ const onThemeChange = (event: Event) => {
 }
 
 const selectLanguage = (lang: LanguageProps) => {
-  const matched = presets.find((item) => item.language === lang && item.id !== 'js-buggy-auth')
+  const matched = getPresetByLanguage(lang)
   if (matched) presetId.value = matched.id
 }
 

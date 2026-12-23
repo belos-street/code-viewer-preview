@@ -73,6 +73,7 @@ const handleFileChange = async (event: Event) => {
       <div class="editor-file-info">
         <span class="editor-dot" aria-hidden="true" />
         <strong class="editor-file-name">{{ fileName || `${language || 'code'}` }}</strong>
+        <span class="editor-lang-tag" data-testid="editor-language">{{ language || 'generic' }}</span>
         <span class="editor-line-count">{{ lineCount }} L</span>
       </div>
       <div class="editor-actions">
@@ -149,6 +150,18 @@ const handleFileChange = async (event: Event) => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.editor-lang-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--cv-border);
+  background: var(--cv-surface);
+  color: var(--cv-text-secondary);
+  font-family: var(--cv-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  flex-shrink: 0;
 }
 
 .editor-line-count {

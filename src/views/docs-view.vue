@@ -432,7 +432,7 @@ const blocks: DocBlock[] = [
     title: '8. 自定义分词与接入 WASM 高亮引擎（Core 通用）',
     paragraphs: [
       '同步自定义语言用 registerTokenizer 注册进分词缓存体系；接入 coder-mate-core WASM 用 createWasmSyntaxHighlightPlugin（也可用 createSyntaxHighlightPlugin 注入任意异步 tokenize），替换掉 :plugins 中的内置 SyntaxHighlightPlugin（同名互斥）。',
-      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：按 context.codeLines 整文档一次分词并按 line.index 切片（保留跨行注释状态），整文档结果按「语言 + 全文 hash」LRU 缓存；加载失败、超时、返回 { error } 时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言（7 种本地 JS 内置 + bash / csharp / css / html / json / markdown / php / rust / sql / yaml 10 种扩展），Playground 语言下拉与预设已列出全部 17 种；本地 JS 选中扩展语种时会提示已回退 generic。Playground 默认使用 coder-mate WASM，可切换本地 JS 对比耗时；WASM 缺失或加载失败自动降级本地 JS。'
+      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：按 context.codeLines 整文档一次分词并按 line.index 切片（保留跨行注释状态），整文档结果按「语言 + 全文 hash」LRU 缓存；加载失败、超时、返回 { error } 时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言（7 种本地 JS 内置 + bash / csharp / css / html / json / markdown / php / rust / sql / yaml 10 种扩展），Playground 语言下拉与预设已列出全部 17 种；本地 JS 选中扩展语种时会提示已回退 generic。Playground 在未修改的预设示例上切换语言下拉会自动加载对应语言预设并同步编辑器文件名与语言标签，编辑/上传自定义代码后仅切换高亮语言并保留内容。Playground 默认使用 coder-mate WASM，可切换本地 JS 对比耗时；WASM 缺失或加载失败自动降级本地 JS。'
     ],
     code: toSnippetLines(wasmSnippet),
     height: estimateCodeFrameHeight(wasmSnippet),

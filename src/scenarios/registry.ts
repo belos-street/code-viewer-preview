@@ -13,7 +13,7 @@ import { largeFileScenario } from './items/large-file'
 import { customPluginScenario } from './items/custom-plugin'
 import type { BuiltInPluginName, CodeViewerScenario, HighlightEngine, SiteUrlState, SiteView } from './types'
 
-export { presets, getPresetById } from './presets'
+export { presets, getPresetById, getPresetByLanguage } from './presets'
 export { basicsScenario, searchScenario, defectsScenario, largeFileScenario, customPluginScenario }
 
 export const scenarios: CodeViewerScenario[] = [

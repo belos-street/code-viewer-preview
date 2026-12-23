@@ -46,6 +46,11 @@ export function getPresetById(id: string | undefined): CodePreset | undefined {
   return presets.find((preset) => preset.id === id)
 }
 
+/** 按语言找到默认演示预设（跳过缺陷认证样例，语言切换时优先加载 queue/主题样例） */
+export function getPresetByLanguage(language: LanguageProps): CodePreset | undefined {
+  return presets.find((preset) => preset.language === language && preset.id !== 'js-buggy-auth')
+}
+
 const EXTENSION_LANGUAGE_MAP: Array<{ extensions: string[]; language: LanguageProps }> = [
   { extensions: ['ts', 'tsx', 'mts', 'cts'], language: 'typescript' },
   { extensions: ['js', 'jsx', 'mjs', 'cjs'], language: 'javascript' },
