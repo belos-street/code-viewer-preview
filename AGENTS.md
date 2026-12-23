@@ -53,6 +53,7 @@ pnpm test:unit --run
 | 类型检查（根 + 三包） | `pnpm type-check` | 根 `vue-tsc --build`（排除 `packages/react` 由根检查）+ 各包 `tsc` / `vue-tsc`（React 测试由 `packages/react` 自带 `tsc` 严格检查） |
 | Lint | `pnpm lint` | 脚本自带 `--fix` 会改文件；只读检查用 `pnpm exec eslint .` |
 | 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
+| 单测 + Core 覆盖率门禁 | `pnpm test:coverage` | `@vitest/coverage-v8` 按 `include` 统计 `packages/core/src` 全部源文件（含未导入文件），阈值语句/行 ≥90%、分支 ≥85%、函数 ≥95%（高于计划 ≥70% 底线）；`fsModuleCache: false` 防脏缓存串模块图 |
 | 构建库产物 | `pnpm build:lib` | 先 Core 再 Vue 再 React；各自 `vite build` + `tsc/vue-tsc` emit d.ts（React/Vue 复制 Core 两份 CSS） |
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库） |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |

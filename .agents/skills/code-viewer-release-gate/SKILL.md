@@ -12,7 +12,7 @@ description: 执行项目出口门禁、Core 纯净性、包导出完整性与�
 在仓库根目录执行：
 
 ```bash
-# 完整门禁：type-check + 非写入 eslint + 单测 + build:lib + 静态纯净/导出/README 检查
+# 完整门禁：type-check + 非写入 eslint + 单测与 Core 覆盖率门禁 + build:lib + 静态纯净/导出/README 检查
 node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs
 
 # 涉及站点改动时加上站点构建 pnpm build
@@ -22,19 +22,21 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
 node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-only
 ```
 
-脚本内 lint 用的是 `pnpm exec eslint .`（**不带 `--fix`**），用于验收时不会暗中改源码；日常开发想自动修格式仍可单独跑 `pnpm lint`。
+脚本内 lint 用的是 `pnpm exec eslint .`（**不带 `--fix`**），用于验收时不会暗中改源码；日常开发想自动修格式仍可单独跑 `pnpm lint`。脚本内单测直接跑 `pnpm test:coverage`（一次执行全部用例并检查 Core 覆盖率阈值），避免重复跑两遍测试。
+
+Core 覆盖率门禁（`vitest.config.ts` `test.coverage` + `@vitest/coverage-v8`，与根 `vitest` 版本严格一致）：`include` 覆盖 `packages/core/src/**/*.ts`（排除 `__tests__`），Vitest 5 指定 `include` 后默认把未被测试 import 的文件也计入分母（不要再写已被移除的 `coverage.all`）；阈值为语句 / 行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%（高于计划 §5.4 的语句 ≥ 70% 底线并留防回退余量），产物写入已 gitignore 的 `coverage/`。`vitest.config.ts` 显式关闭了 Vitest 5 的 `fsModuleCache`，防止磁盘模块缓存串用 pnpm peer 后缀或覆盖率开关切换前的旧模块图。
 
 如果只想手动逐条跑（例如需要把真实命令输出贴进 plan 记录），依次执行：
 
 ```bash
 pnpm type-check
-pnpm lint
-pnpm test:unit --run
+pnpm exec eslint .
+pnpm test:coverage
 pnpm build:lib
 pnpm build
 ```
 
-五项退出码必须全部为 0。记录 `test:unit` 的文件数、用例数、Duration 与 10k benchmark stdout 行；记录 `build:lib` 各入口体积。
+五项退出码必须全部为 0。记录 `test:coverage` 的文件数、用例数、Core 覆盖率四项数值、Duration 与 10k benchmark stdout 行；记录 `build:lib` 各入口体积。
 
 ## 手动静态核验要点
 

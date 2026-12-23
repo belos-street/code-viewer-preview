@@ -21,8 +21,9 @@ src/             Playground 站点（工作台、场景示例、文档与 API �
 pnpm install          # 安装依赖
 pnpm dev              # 启动本地 Playground：http://localhost:5173/code-viewer-preview/
 pnpm test:unit --run  # 运行 Vitest 单测
+pnpm test:coverage    # 运行全部单测并执行 Core 覆盖率门禁（语句/行 ≥90%、分支 ≥85%、函数 ≥95%）
 pnpm type-check       # vue-tsc / tsc 类型检查（根 + 三包）
-pnpm lint             # ESLint 检查
+pnpm lint             # ESLint 检查并自动修复（只读检查用 pnpm exec eslint .）
 pnpm build:lib        # 依次构建 Core、Vue、React 三个 npm 包到各自 dist/
 pnpm build            # 构建 Playground 站点到根 dist/
 ```

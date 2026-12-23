@@ -3,6 +3,7 @@ import {
   clearTokenizeCache,
   registerTokenizer,
   tokenizeLine,
+  GenericTokenizerFactory,
   JavaScriptTokenizerFactory,
   PythonTokenizerFactory
 } from '../tokenizer'
@@ -198,5 +199,78 @@ describe('tokenizer Token[] 与缓存', () => {
     expect(tokens.find((t) => t.text === 'label')?.className).toBe('token identifier')
     expect(tokens.find((t) => t.text === '// 注释')?.className).toBe('token comment')
     expect(tokens.find((t) => t.text === 'sizeof')?.className).toBe('token keyword')
+  })
+
+  it('Go 分词区分内置类型、内置函数、原始字符串、字符字面量与运算符/标点/未识别字符', () => {
+    const source = 'package main // 注释\nvar s string = `raw` + \'x\'\nitems := make([]int, 0) @'
+    const tokens = tokenizeLine(source, 'go')
+    expect(tokens.map((t) => t.text).join('')).toBe(source)
+    expect(tokens.find((t) => t.text === 'package')?.className).toBe('token keyword')
+    expect(tokens.find((t) => t.text === 'string')?.className).toBe('token builtin-type')
+    expect(tokens.find((t) => t.text === 'make')?.className).toBe('token builtin')
+    expect(tokens.find((t) => t.text === '`raw`')?.className).toBe('token string')
+    expect(tokens.find((t) => t.text === "'x'")?.className).toBe('token string')
+    expect(tokens.find((t) => t.text === '// 注释')?.className).toBe('token comment')
+    expect(tokens.find((t) => t.text === '0')?.className).toBe('token number')
+    expect(tokens.find((t) => t.text === '+')?.className).toBe('token operator')
+    expect(tokens.find((t) => t.text === ':')?.className).toBe('token punctuation')
+    expect(tokens.find((t) => t.text === '@')?.className).toBeUndefined()
+  })
+
+  it('Java 分词区分注解、类名、字符与字符串、注释、数字与标点后未识别字符', () => {
+    const source = '@Override\npublic class User { char c = \'A\'; /* doc */ double n = 3.14; @ # }'
+    const tokens = tokenizeLine(source, 'java')
+    expect(tokens.map((t) => t.text).join('')).toBe(source)
+    expect(tokens.find((t) => t.text === '@Override')?.className).toBe('token annotation')
+    expect(tokens.find((t) => t.text === 'class')?.className).toBe('token keyword')
+    expect(tokens.find((t) => t.text === 'User')?.className).toBe('token class-name')
+    expect(tokens.find((t) => t.text === "'A'")?.className).toBe('token string')
+    expect(tokens.find((t) => t.text === '/* doc */')?.className).toBe('token comment')
+    expect(tokens.find((t) => t.text === '3.14')?.className).toBe('token number')
+    expect(tokens.find((t) => t.text === '@')?.className).toBeUndefined()
+    expect(tokens.find((t) => t.text === '#')?.className).toBeUndefined()
+  })
+
+  it('Python 三引号文档字符串按注释着色，内置函数、标点与未识别符号各自归类', () => {
+    const source = '"""模块文档""" # 注释\nitems = [1, 2.5] + list(True) $'
+    const tokens = tokenizeLine(source, 'python')
+    expect(tokens.map((t) => t.text).join('')).toBe(source)
+    expect(tokens.find((t) => t.text === '"""模块文档"""')?.className).toBe('token comment')
+    expect(tokens.find((t) => t.text === '# 注释')?.className).toBe('token comment')
+    expect(tokens.find((t) => t.text === 'list')?.className).toBe('token builtin')
+    expect(tokens.find((t) => t.text === 'True')?.className).toBe('token keyword')
+    expect(tokens.find((t) => t.text === '[')?.className).toBe('token punctuation')
+    expect(tokens.find((t) => t.text === '+')?.className).toBe('token operator')
+    expect(tokens.find((t) => t.text === '$')?.className).toBeUndefined()
+  })
+
+  it('C 分词对未知预处理指令、单字符与特殊符号做纯文本兜底，语言大小写归一', () => {
+    const source = '#pragma once\n#custom \'c\' ~flag'
+    const tokens = tokenizeLine(source, 'C')
+    expect(tokens.map((t) => t.text).join('')).toBe(source)
+    expect(tokens.find((t) => t.text === '#pragma')?.className).toBe('token preprocessor')
+    expect(tokens.find((t) => t.text === '#custom')?.className).toBeUndefined()
+    expect(tokens.find((t) => t.text === "'c'")?.className).toBe('token string')
+    expect(tokens.find((t) => t.text === '~')?.className).toBe('token operator')
+  })
+
+  it('registerTokenizer 语言名按小写归一，空字符串注册到 generic 槽位', () => {
+    const custom = vi.fn((content: string) => [{ text: content, className: 'token custom' }])
+    registerTokenizer('MyLang', { create: () => ({ tokenize: custom }) })
+    const upperTokens = tokenizeLine('abc', 'MYLANG')
+    expect(upperTokens[0].className).toBe('token custom')
+    expect(custom).toHaveBeenCalledTimes(1)
+
+    const genericCustom = vi.fn((content: string) => [{ text: `g:${content}` }])
+    registerTokenizer('', { create: () => ({ tokenize: genericCustom }) })
+    expect(tokenizeLine('hello', 'generic')[0].text).toBe('g:hello')
+    expect(tokenizeLine('hello', undefined)[0].text).toBe('g:hello')
+    expect(genericCustom).toHaveBeenCalledTimes(1)
+
+    registerTokenizer('generic', new GenericTokenizerFactory())
+    expect(tokenizeLine('hello,', 'generic')).toEqual([
+      { text: 'hello' },
+      { text: ',', className: 'token punctuation' }
+    ])
   })
 })

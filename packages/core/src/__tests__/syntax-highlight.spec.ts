@@ -86,4 +86,39 @@ describe('createSyntaxHighlightPlugin 高亮引擎注入', () => {
     expect(result).toEqual({})
     expect(tokenize).not.toHaveBeenCalled()
   })
+
+  it('自定义缓存 maxCacheSize 小数向下取整并最小钳制为 1，超出容量按 FIFO 淘汰', async () => {
+    const tokenize = vi.fn((content: string): Token[] => [{ text: content }])
+    const plugin = createSyntaxHighlightPlugin({ tokenize, maxCacheSize: 0.4 })
+    const l2: CodeLine = { id: 'l2', index: 2, content: 'second' }
+
+    await plugin.processedLines!(makeContext([line1]))
+    await plugin.processedLines!(makeContext([line1, l2]))
+    expect(tokenize).toHaveBeenCalledTimes(2)
+
+    // 容量为 1 时加入 l2 已淘汰 line1，再次处理 line1 需要重新分词
+    await plugin.processedLines!(makeContext([line1]))
+    expect(tokenize).toHaveBeenCalledTimes(3)
+  })
+
+  it('自定义缓存 maxCacheSize 为非有限数时回退默认容量且不提前淘汰', async () => {
+    const tokenize = vi.fn((content: string): Token[] => [{ text: content }])
+    const plugin = createSyntaxHighlightPlugin({ tokenize, maxCacheSize: Number.NaN })
+    const l2: CodeLine = { id: 'l2', index: 2, content: 'second' }
+
+    await plugin.processedLines!(makeContext([line1]))
+    await plugin.processedLines!(makeContext([l2]))
+    await plugin.processedLines!(makeContext([line1, l2]))
+    expect(tokenize).toHaveBeenCalledTimes(2)
+  })
+
+  it('自定义分词未传 language 时默认缓存键归入 generic', async () => {
+    const tokenize = vi.fn((content: string): Token[] => [{ text: content }])
+    const plugin = createSyntaxHighlightPlugin({ tokenize })
+    const context = { ...makeContext([line1, { id: 'l2', index: 2, content: line1.content }]), language: undefined }
+
+    const result = await plugin.processedLines!(context)
+    expect(result['l1'][0].content).toBe(result['l2'][0].content)
+    expect(tokenize).toHaveBeenCalledTimes(1)
+  })
 })

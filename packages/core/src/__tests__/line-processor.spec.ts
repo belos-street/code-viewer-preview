@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LineProcessor } from '../line-processor'
+import { LineProcessor, createLineProcessor } from '../line-processor'
 import { PluginManager } from '../plugin-manager'
 import { createEventBus } from '../event-bus'
-import { LineNumberPlugin, SyntaxHighlightPlugin } from '../plugins'
+import { ColumnHighlightPlugin, LineNumberPlugin, SyntaxHighlightPlugin, createColumnHighlightPlugin } from '../plugins'
 import type { CodeLine, Plugin, ProcessedResult } from '../types'
 
 const makeLines = (): CodeLine[] => [
@@ -262,5 +262,66 @@ describe('LineProcessor', () => {
     expect(await processor.process(lines)).toBe(false)
     expect(spy).toHaveBeenCalledTimes(1)
     expect(processor.getViewModels().size).toBe(0)
+  })
+
+  it('同一批次重复 id 只处理一次，缺省 pluginName 由 Core 补齐，空列高亮不写入模型', async () => {
+    const { pluginManager, setLines } = createHarness()
+    const processor = createLineProcessor({ pluginManager, getCodeLines: () => makeLines() })
+    const spy = vi.fn((context: { visibleLines: readonly CodeLine[] }): ProcessedResult => {
+      const result: ProcessedResult = {}
+      for (const line of context.visibleLines) {
+        // 省略 pluginName 模拟纯 JS 插件，验证 Core 运行时 ?? 兜底分支
+        result[line.id] = [
+          { container: 'view-line-content', pluginName: undefined as never },
+          { container: 'line-content', columnHighlights: [], pluginName: undefined as never },
+          { container: 'line-content', pluginName: undefined as never }
+        ]
+      }
+      return result
+    })
+    await pluginManager.registerPlugin(createTestPlugin('bare', spy))
+    setLines(makeLines())
+
+    const line = makeLines()[0]
+    expect(await processor.process([line, line])).toBe(true)
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0][0].visibleLines).toHaveLength(1)
+    expect(processor.getViewModel('a')).toEqual({ id: 'a', index: 1, content: 'line-a' })
+  })
+
+  it('LineNumberPlugin 尊重 hideLineNumber，ColumnHighlightPlugin 过滤非法输入并复制样式', async () => {
+    const lines: CodeLine[] = [
+      { id: 'a', content: 'aaa', index: 1, meta: { hideLineNumber: true, columnHighlights: 'bad' as never } },
+      { id: 'b', content: 'bbb', index: 2, meta: { columnHighlights: [] } },
+      {
+        id: 'c',
+        content: 'ccc',
+        index: 3,
+        meta: { columnHighlights: [{ startColumn: 1, endColumn: 3, style: { backgroundColor: 'red' } }] }
+      }
+    ]
+    const { pluginManager, processor } = createHarness(lines)
+    const factoryPlugin = createColumnHighlightPlugin()
+    expect(factoryPlugin).toBe(ColumnHighlightPlugin)
+
+    await pluginManager.registerPlugin(LineNumberPlugin)
+    await pluginManager.registerPlugin(ColumnHighlightPlugin)
+    await processor.process(lines)
+
+    expect(processor.getViewModel('a')?.lineNumber).toBeUndefined()
+    expect(processor.getViewModel('b')?.columnHighlights).toBeUndefined()
+    expect(processor.getViewModel('c')?.columnHighlights).toEqual(lines[2].meta?.columnHighlights)
+
+    const modelHighlights = processor.getViewModel('c')?.columnHighlights
+    modelHighlights![0].style!.backgroundColor = 'blue'
+    expect(lines[2].meta?.columnHighlights?.[0].style?.backgroundColor).toBe('red')
+  })
+
+  it('destroy 后 updateLinesMeta 直接忽略不修改原行 meta', () => {
+    const lines = makeLines()
+    const { processor } = createHarness(lines)
+    processor.destroy()
+    processor.updateLinesMeta([{ id: 'a', meta: { bgColor: 'red' } }])
+    expect(lines[0].meta).toBeUndefined()
   })
 })

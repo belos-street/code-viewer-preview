@@ -138,6 +138,22 @@ describe('virtual-scroll pure functions', () => {
     expect(getVisibleRange([0], 0, 100, 5)).toEqual([0, 0])
   })
 
+  it('getVisibleRange 对非有限或负数输入钳制为 0，顶部零视口高度不产生可见行', () => {
+    const offsets = [0, 21, 42, 63]
+    expect(getVisibleRange(offsets, 0, 0, 0)).toEqual([0, 0])
+    expect(getVisibleRange(offsets, -50, 21, -3)).toEqual([0, 1])
+    expect(getVisibleRange(offsets, Number.NaN, Number.NaN, Number.NaN)).toEqual([0, 0])
+    expect(getVisibleRange(offsets, Number.POSITIVE_INFINITY, 21, 0)).toEqual([0, 1])
+    expect(getVisibleRange(offsets, 9999, 21, 0)).toEqual([2, 3])
+  })
+
+  it('getScrollTopForLine 对非有限行号与视口高度安全回退', () => {
+    const offsets = [0, 21, 42, 63]
+    expect(getScrollTopForLine(offsets, Number.NaN, 21)).toBe(0)
+    expect(getScrollTopForLine(offsets, 3.8, Number.NaN)).toBe(42)
+    expect(getScrollTopForLine(offsets, 2.9, -10)).toBe(21)
+  })
+
   it('getScrollTopForLine 行号与底部滚动位置均正确钳制', () => {
     const offsets = [0, 21, 42, 63, 84]
     expect(getScrollTopForLine(offsets, 1, 42)).toBe(0)

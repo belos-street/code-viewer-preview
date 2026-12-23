@@ -291,4 +291,69 @@ describe('CodeViewerEngine', () => {
     engine.setMeasuredBoxHeight('l2', 99)
     expect(engine.getMeasuredBoxHeight('l2')).toBeUndefined()
   })
+
+  it('setPlugins 同名但不同实例时卸载旧实例并安装新实例', async () => {
+    const first = createCounterPlugin('shared-name')
+    const replacement = createCounterPlugin('shared-name')
+    replacement.processedLines = vi.fn((context) => {
+      const result: ProcessedResult = {}
+      for (const line of context.visibleLines) {
+        result[line.id] = [{ container: 'line-content', content: 'from-replacement', pluginName: 'shared-name' }]
+      }
+      return result
+    })
+    const other = createCounterPlugin('other')
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+
+    await engine.setPlugins([first, other])
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(first.install).toHaveBeenCalledTimes(1)
+
+    await engine.setPlugins([replacement, other])
+    expect(first.uninstall).toHaveBeenCalledTimes(1)
+    expect(replacement.install).toHaveBeenCalledTimes(1)
+    expect(other.uninstall).not.toHaveBeenCalled()
+    expect(other.install).toHaveBeenCalledTimes(1)
+
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.getLineViewModel('l1')?.content).toBe('from-replacement')
+    expect(replacement.processedLines).toHaveBeenCalled()
+    await engine.destroy()
+  })
+
+  it('destroy 后 subscribe 返回空退订函数且不注册监听', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    await engine.destroy()
+    const listener = vi.fn()
+
+    const unsubscribe = engine.subscribe(listener)
+    engine.setSize('large')
+    unsubscribe()
+
+    expect(engine.getSize()).toBe('medium')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('插件处理抛错时引擎捕获错误并保留后续刷新能力', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const brokenPlugin: Plugin = {
+      name: 'broken',
+      install() {},
+      uninstall() {},
+      processedLines(): ProcessedResult {
+        throw new Error('tokenizer boom')
+      }
+    }
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    await engine.setPlugins([brokenPlugin])
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(errorSpy).toHaveBeenCalledWith('Error processing lines:', expect.any(Error))
+
+    errorSpy.mockClear()
+    await engine.setPlugins([LineNumberPlugin])
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.getLineViewModel('l1')?.lineNumber).toBe('1')
+    expect(errorSpy).not.toHaveBeenCalled()
+    await engine.destroy()
+  })
 })

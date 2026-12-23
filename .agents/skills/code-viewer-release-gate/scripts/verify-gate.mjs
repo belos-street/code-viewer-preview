@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // code-viewer 项目出口门禁脚本（零第三方依赖，Node 22+ 直接运行）。
 // 用法：
-//   node verify-gate.mjs                # 跑命令门禁 + 静态门禁
+//   node verify-gate.mjs                # 跑命令门禁（含 Core 覆盖率阈值） + 静态门禁
 //   node verify-gate.mjs --site         # 额外执行 pnpm build（站点构建）
 //   node verify-gate.mjs --static-only  # 只跑静态检查（Core 纯净、exports 文件存在、README 过时契约）
 
@@ -164,7 +164,7 @@ if (staticOnly) {
 
 runCommand('类型检查', 'pnpm', ['type-check'])
 runCommand('ESLint 非写入检查', 'pnpm', ['exec', 'eslint', '.'])
-runCommand('单元测试', 'pnpm', ['test:unit', '--run'])
+runCommand('单元测试与 Core 覆盖率门禁', 'pnpm', ['test:coverage'])
 runCommand('库产物构建', 'pnpm', ['build:lib'])
 
 // build:lib 会重建 dist，再复跑一次纯静态检查确保产物最新状态干净
