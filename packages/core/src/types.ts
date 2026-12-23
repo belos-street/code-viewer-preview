@@ -9,7 +9,7 @@ export type BuiltInLanguage = 'javascript' | 'typescript' | 'python' | 'java' | 
 export type LanguageProps = BuiltInLanguage | (string & {})
 
 /**
- * 主题标识：内置 8 套枚举，同时允许自定义字符串 data-theme
+ * 主题标识：内置 18 套枚举（8 套通用 + 10 套 coder-mate 配套主题），同时允许自定义字符串 data-theme
  */
 export type CodeViewerThemeValue = CodeViewerTheme | (string & {})
 
@@ -24,7 +24,18 @@ export enum CodeViewerTheme {
   VSCodeDark = 'vscode-dark',
   DraculaDark = 'dracula-dark',
   EvaDark = 'eva-dark',
-  GithubDark = 'github-dark'
+  GithubDark = 'github-dark',
+  /** 以下 10 套与 coder-mate-core 主题调色板对齐（data-theme 以 cm- 前缀避免与通用主题冲突） */
+  CoderMateDarkPlus = 'cm-dark-plus',
+  CoderMateGithubLight = 'cm-github-light',
+  CoderMateDracula = 'cm-dracula',
+  CoderMateOneDarkPro = 'cm-one-dark-pro',
+  CoderMateNord = 'cm-nord',
+  CoderMateMonokai = 'cm-monokai',
+  CoderMateMaterialOcean = 'cm-material-ocean',
+  CoderMateTokyoNight = 'cm-tokyo-night',
+  CoderMateSolarizedDark = 'cm-solarized-dark',
+  CoderMateSolarizedLight = 'cm-solarized-light'
 }
 
 export type CodeItemSize = 'small' | 'medium' | 'large'

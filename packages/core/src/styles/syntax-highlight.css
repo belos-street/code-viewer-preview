@@ -308,6 +308,217 @@
   --namespace-color: #ffa657;
 }
 
+/* ===== coder-mate 配套主题（10 套，与 coder-mate-core 主题调色板对齐） ===== */
+/* Dark+ (coder-mate) */
+[data-theme='cm-dark-plus'] .token {
+  --comment-color: #6a9955;
+  --string-color: #ce9178;
+  --number-color: #b5cea8;
+  --keyword-color: #569cd6;
+  --class-name-color: #4ec9b0;
+  --identifier-color: #9cdcfe;
+  --punctuation-color: #d4d4d4;
+  --operator-color: #d4d4d4;
+  --function-color: #dcdcaa;
+  --regex-color: #d16969;
+  --boolean-color: #569cd6;
+  --variable-color: #9cdcfe;
+  --property-color: #9cdcfe;
+  --tag-color: #569cd6;
+  --attr-name-color: #9cdcfe;
+  --attr-value-color: #ce9178;
+  --namespace-color: #4ec9b0;
+}
+
+/* GitHub Light (coder-mate) */
+[data-theme='cm-github-light'] .token {
+  --comment-color: #6a737d;
+  --string-color: #032f62;
+  --number-color: #005cc5;
+  --keyword-color: #d73a49;
+  --class-name-color: #005cc5;
+  --identifier-color: #24292f;
+  --punctuation-color: #24292f;
+  --operator-color: #24292f;
+  --function-color: #6f42c1;
+  --regex-color: #d73a49;
+  --boolean-color: #d73a49;
+  --variable-color: #24292f;
+  --property-color: #24292f;
+  --tag-color: #d73a49;
+  --attr-name-color: #24292f;
+  --attr-value-color: #032f62;
+  --namespace-color: #005cc5;
+}
+
+/* Dracula (coder-mate) */
+[data-theme='cm-dracula'] .token {
+  --comment-color: #6272a4;
+  --string-color: #f1fa8c;
+  --number-color: #50fa7b;
+  --keyword-color: #ff79c6;
+  --class-name-color: #8be9fd;
+  --identifier-color: #8be9fd;
+  --punctuation-color: #f8f8f2;
+  --operator-color: #f8f8f2;
+  --function-color: #f1fa8c;
+  --regex-color: #ff5555;
+  --boolean-color: #ff79c6;
+  --variable-color: #8be9fd;
+  --property-color: #8be9fd;
+  --tag-color: #ff79c6;
+  --attr-name-color: #8be9fd;
+  --attr-value-color: #f1fa8c;
+  --namespace-color: #8be9fd;
+}
+
+/* One Dark Pro (coder-mate) */
+[data-theme='cm-one-dark-pro'] .token {
+  --comment-color: #5c6370;
+  --string-color: #98c379;
+  --number-color: #98c379;
+  --keyword-color: #c678dd;
+  --class-name-color: #56b6c2;
+  --identifier-color: #61afef;
+  --punctuation-color: #abb2bf;
+  --operator-color: #abb2bf;
+  --function-color: #e5c07b;
+  --regex-color: #e06c75;
+  --boolean-color: #c678dd;
+  --variable-color: #61afef;
+  --property-color: #61afef;
+  --tag-color: #c678dd;
+  --attr-name-color: #61afef;
+  --attr-value-color: #98c379;
+  --namespace-color: #56b6c2;
+}
+
+/* Nord (coder-mate) */
+[data-theme='cm-nord'] .token {
+  --comment-color: #616e88;
+  --string-color: #a3be8c;
+  --number-color: #a3be8c;
+  --keyword-color: #81a1c1;
+  --class-name-color: #88c0d0;
+  --identifier-color: #8fbcbb;
+  --punctuation-color: #d8dee9;
+  --operator-color: #d8dee9;
+  --function-color: #ebcb8b;
+  --regex-color: #bf616a;
+  --boolean-color: #81a1c1;
+  --variable-color: #8fbcbb;
+  --property-color: #8fbcbb;
+  --tag-color: #81a1c1;
+  --attr-name-color: #8fbcbb;
+  --attr-value-color: #a3be8c;
+  --namespace-color: #88c0d0;
+}
+
+/* Monokai (coder-mate) */
+[data-theme='cm-monokai'] .token {
+  --comment-color: #75715e;
+  --string-color: #e6db74;
+  --number-color: #ae81ff;
+  --keyword-color: #f92672;
+  --class-name-color: #66d9ef;
+  --identifier-color: #a6e22e;
+  --punctuation-color: #f8f8f2;
+  --operator-color: #f8f8f2;
+  --function-color: #e6db74;
+  --regex-color: #f92672;
+  --boolean-color: #f92672;
+  --variable-color: #a6e22e;
+  --property-color: #a6e22e;
+  --tag-color: #f92672;
+  --attr-name-color: #a6e22e;
+  --attr-value-color: #e6db74;
+  --namespace-color: #66d9ef;
+}
+
+/* Material Ocean (coder-mate) */
+[data-theme='cm-material-ocean'] .token {
+  --comment-color: #546e7a;
+  --string-color: #c3e88d;
+  --number-color: #c3e88d;
+  --keyword-color: #c792ea;
+  --class-name-color: #89ddff;
+  --identifier-color: #82aaff;
+  --punctuation-color: #a6accd;
+  --operator-color: #a6accd;
+  --function-color: #ffcb6b;
+  --regex-color: #f07178;
+  --boolean-color: #c792ea;
+  --variable-color: #82aaff;
+  --property-color: #82aaff;
+  --tag-color: #c792ea;
+  --attr-name-color: #82aaff;
+  --attr-value-color: #c3e88d;
+  --namespace-color: #89ddff;
+}
+
+/* Tokyo Night (coder-mate) */
+[data-theme='cm-tokyo-night'] .token {
+  --comment-color: #565f89;
+  --string-color: #9ece6a;
+  --number-color: #9ece6a;
+  --keyword-color: #7aa2f7;
+  --class-name-color: #7dcfff;
+  --identifier-color: #73daca;
+  --punctuation-color: #c0caf5;
+  --operator-color: #c0caf5;
+  --function-color: #e0af68;
+  --regex-color: #f7768e;
+  --boolean-color: #7aa2f7;
+  --variable-color: #73daca;
+  --property-color: #73daca;
+  --tag-color: #7aa2f7;
+  --attr-name-color: #73daca;
+  --attr-value-color: #9ece6a;
+  --namespace-color: #7dcfff;
+}
+
+/* Solarized Dark (coder-mate) */
+[data-theme='cm-solarized-dark'] .token {
+  --comment-color: #586e75;
+  --string-color: #859900;
+  --number-color: #859900;
+  --keyword-color: #268bd2;
+  --class-name-color: #2aa198;
+  --identifier-color: #268bd2;
+  --punctuation-color: #93a1a1;
+  --operator-color: #93a1a1;
+  --function-color: #b58900;
+  --regex-color: #dc322f;
+  --boolean-color: #268bd2;
+  --variable-color: #268bd2;
+  --property-color: #268bd2;
+  --tag-color: #268bd2;
+  --attr-name-color: #268bd2;
+  --attr-value-color: #859900;
+  --namespace-color: #2aa198;
+}
+
+/* Solarized Light (coder-mate) */
+[data-theme='cm-solarized-light'] .token {
+  --comment-color: #93a1a1;
+  --string-color: #859900;
+  --number-color: #859900;
+  --keyword-color: #268bd2;
+  --class-name-color: #2aa198;
+  --identifier-color: #268bd2;
+  --punctuation-color: #657b83;
+  --operator-color: #657b83;
+  --function-color: #b58900;
+  --regex-color: #dc322f;
+  --boolean-color: #268bd2;
+  --variable-color: #268bd2;
+  --property-color: #268bd2;
+  --tag-color: #268bd2;
+  --attr-name-color: #268bd2;
+  --attr-value-color: #859900;
+  --namespace-color: #2aa198;
+}
+
 /* 应用CSS变量到具体元素 */
 .token.comment {
   color: var(--comment-color);

@@ -72,3 +72,84 @@
   --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
   --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
 }
+
+/* ===== coder-mate 配套主题（与 coder-mate-core 10 套主题调色板对齐，cm- 前缀避免冲突） ===== */
+[data-theme='cm-dark-plus'] {
+  --code-viewer-border-color: #1e1e1e;
+  --code-viewer-bg-color: #1e1e1e;
+  --code-viewer-text-color: #d4d4d4;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-github-light'] {
+  --code-viewer-border-color: #d0d7de;
+  --code-viewer-bg-color: #ffffff;
+  --code-viewer-text-color: #24292f;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
+
+[data-theme='cm-dracula'] {
+  --code-viewer-border-color: #282a36;
+  --code-viewer-bg-color: #282a36;
+  --code-viewer-text-color: #f8f8f2;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-one-dark-pro'] {
+  --code-viewer-border-color: #282c34;
+  --code-viewer-bg-color: #282c34;
+  --code-viewer-text-color: #abb2bf;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-nord'] {
+  --code-viewer-border-color: #2e3440;
+  --code-viewer-bg-color: #2e3440;
+  --code-viewer-text-color: #d8dee9;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-monokai'] {
+  --code-viewer-border-color: #272822;
+  --code-viewer-bg-color: #272822;
+  --code-viewer-text-color: #f8f8f2;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-material-ocean'] {
+  --code-viewer-border-color: #0f111a;
+  --code-viewer-bg-color: #0f111a;
+  --code-viewer-text-color: #a6accd;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-tokyo-night'] {
+  --code-viewer-border-color: #1a1b26;
+  --code-viewer-bg-color: #1a1b26;
+  --code-viewer-text-color: #c0caf5;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-solarized-dark'] {
+  --code-viewer-border-color: #002b36;
+  --code-viewer-bg-color: #002b36;
+  --code-viewer-text-color: #93a1a1;
+  --code-viewer-scrollbar-thumb-color: rgba(200, 200, 200, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(200, 200, 200, 0.7);
+}
+
+[data-theme='cm-solarized-light'] {
+  --code-viewer-border-color: #eee8d5;
+  --code-viewer-bg-color: #fdf6e3;
+  --code-viewer-text-color: #657b83;
+  --code-viewer-scrollbar-thumb-color: rgba(100, 100, 100, 0.4);
+  --code-viewer-scrollbar-thumb-hover-color: rgba(100, 100, 100, 0.7);
+}
