@@ -5,6 +5,10 @@
     "skipLibCheck": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vue.tsbuildinfo",
     "paths": {
+      "@belos-street/code-viewer": ["./src/index.ts"],
+      "@belos-street/code-viewer/plugin": ["./src/plugin.ts"],
+      "@belos-street/code-viewer/plugins": ["./src/plugins.ts"],
+      "@belos-street/code-viewer/tokenizer": ["./src/tokenizer.ts"],
       "@belos-street/code-viewer-core": ["../core/src/index.ts"],
       "@belos-street/code-viewer-core/plugin": ["../core/src/plugin.ts"],
       "@belos-street/code-viewer-core/plugins": ["../core/src/plugins-entry.ts"],
