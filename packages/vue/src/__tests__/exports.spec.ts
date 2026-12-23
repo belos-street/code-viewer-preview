@@ -21,6 +21,8 @@ describe('vue package entries', () => {
   it('exposes /plugins and /tokenizer subpaths matching plugin authoring and highlighting needs', () => {
     expect(vueBuiltInPlugins.LineNumberPlugin.name).toBe('line-number')
     expect(vueBuiltInPlugins.createSyntaxHighlightPlugin).toBeTypeOf('function')
+    expect(vueBuiltInPlugins.createWasmSyntaxHighlightPlugin).toBeTypeOf('function')
+    expect(vueBuiltInPlugins.loadCoderMateWasm).toBeTypeOf('function')
     expect(vueTokenizer.tokenizeLine).toBeTypeOf('function')
     expect(vueTokenizer.registerTokenizer).toBeTypeOf('function')
   })

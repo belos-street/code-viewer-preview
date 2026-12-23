@@ -22,6 +22,7 @@ describe('React adapter exports', () => {
     expect(pluginEntry.ColumnHighlightPlugin.name).toBeTruthy()
     expect(pluginEntry.LineBgColorPlugin.name).toBeTruthy()
     expect(pluginsEntry.LineNumberPlugin).toBe(pluginEntry.LineNumberPlugin)
+    expect(typeof pluginsEntry.createWasmSyntaxHighlightPlugin).toBe('function')
     expect(typeof tokenizerEntry.tokenizeLine).toBe('function')
   })
 })

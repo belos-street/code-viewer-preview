@@ -21,6 +21,10 @@ describe('core package entries', () => {
   it('exposes dedicated /plugins and /tokenizer subpath modules with expected APIs', () => {
     expect(builtInPluginsEntry.SyntaxHighlightPlugin.name).toBe('syntax-highlight')
     expect(builtInPluginsEntry.createSyntaxHighlightPlugin).toBeTypeOf('function')
+    expect(builtInPluginsEntry.createWasmSyntaxHighlightPlugin).toBeTypeOf('function')
+    expect(builtInPluginsEntry.loadCoderMateWasm).toBeTypeOf('function')
+    expect(builtInPluginsEntry.mapCoderMateScopeToClassName).toBeTypeOf('function')
+    expect(builtInPluginsEntry.mapCoderMateTokensToLineTokens).toBeTypeOf('function')
     expect(builtInPluginsEntry.LineNumberPlugin.name).toBe('line-number')
     expect(tokenizerEntry.tokenizeLine).toBeTypeOf('function')
     expect(tokenizerEntry.registerTokenizer).toBeTypeOf('function')
