@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
 
+![code-viewer Playground workbench (Rust highlighting + coder-mate Monokai theme)](./assets/playground.png)
+
 A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.0.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; the default release channel is **GitHub Pages + GitHub Release**, and **they are not published to npm**.
 
 Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 18 built-in themes (8 general + 10 coder-mate palettes) plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`). The companion Go FSM engine [coder-mate-core](https://github.com/belos-street/coder-mate-core) can be plugged in as an optional WASM highlighting backend (`createWasmSyntaxHighlightPlugin`) with automatic fallback to local JS.

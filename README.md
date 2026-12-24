@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml/badge.svg)](https://github.com/belos-street/code-viewer-preview/actions/workflows/ci.yml)
 
+![code-viewer Playground 工作台（Rust 高亮 + coder-mate Monokai 主题）](./assets/playground.png)
+
 一个「框架无关 Core + 薄框架适配层」的代码查看器。提供 Core（`@belos-street/code-viewer-core`）、Vue 3 组件包（`@belos-street/code-viewer`）与 React 薄适配包（`@belos-street/code-viewer-react`），三包版本统一锁步为 **`1.0.0`**；Core 引擎与插件契约不依赖任何框架。
 
 内置能力：前缀和虚拟滚动（支持可变像素高盒子）、插件系统、7 种本地语法高亮（可插拔自定义 / WASM 分词引擎）、18 套主题（8 套通用 + 10 套 coder-mate 配套主题，支持自定义主题）、代码搜索、列高亮、行背景色、`code-click` 点击事件与行下方自定义内容盒子。配套的 Go FSM 高亮引擎 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 可作为可选 WASM 高亮后端接入（`createWasmSyntaxHighlightPlugin`），加载失败自动降级本地 JS。

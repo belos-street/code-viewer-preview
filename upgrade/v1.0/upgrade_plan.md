@@ -513,11 +513,13 @@ export interface CodeViewerScenario {
 - 可访问性：所有按钮/控件键盘可聚焦且有可见 focus 环；搜索框和 select 有 `<label>` 或 `aria-label`；遵循 `prefers-reduced-motion`；文字与背景对比度达标；编辑区变更公告适度使用 `aria-live`（仅用于搜索结果计数，避免每次按键刷屏）。
 - v1.1 可选联动（不计入 v1.0 验收）：React 包完成后在 Playground 增加「Vue / React 同一 Core」预览切换，作为跨框架实证。
 
-### 3.5 高亮引擎升级：可选接入 coder-mate-core WASM（V1-P3，可选）
+### 3.5 高亮引擎升级：可选接入 coder-mate-core WASM（V1-P3，已完成，见 §16）
 
 现状：7 个手写语言分词器（+ generic），语言和主题扩展成本高；`coder-mate-core` 已有 17 语言 / 10 主题的 Go FSM 引擎与 WASM 入口（v1.0.0 已发布，含 `coder-mate.wasm` 预构建产物）。
 
-计划：
+> 状态（2026-12-24）：已按 §16 落地并持续增强：实际 API 为 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`（不依赖 coder-mate-core v1.1 npm 包，直接由 Go 源码编译 `.wasm`），Playground 默认 WASM 引擎，支持全部 17 种语言与 18 套主题（10 套 coder-mate 配套调色板），加载失败自动降级本地 JS，Pages 工作流构建时生成 WASM；npm 仍未发布。
+
+计划（原始规划保留作记录）：
 
 - 高亮插件抽象为「引擎可插拔」：`SyntaxHighlightPlugin` 默认用本地 JS 引擎（零依赖、同步、开箱即用）；新增可选 WASM 引擎配置（如 `createSyntaxHighlightPlugin({ engine: 'wasm', ... })`）
 - **Core `Token[]` 契约的协同收益**：本地分词器与插件已经统一输出 `Token[]`，WASM 的 `codeToTokens`（或按行 token 导出）只需直接映射成 `Token[]`，不再需要整段 HTML 解析或 VNode 转换；WASM 插件放在 Core 后，Vue 与未来的 React 包可同时受益
@@ -528,7 +530,7 @@ export interface CodeViewerScenario {
 ### 3.6 文档、演示与发布（V1-P4）
 
 - README 重构（不额外制造重复文档文件）：
-  - 根 `README.md`：项目定位（Core + Vue 3，React 规划中）、在线 Playground 链接、截图 / GIF、`pnpm add @belos-street/code-viewer` 安装说明（Core 由 Vue 包自动带入）、显式引入两份 CSS 说明、30 秒示例、Props / Events / Expose 表、4 个插件列表、8 套主题列表、浏览器支持、Monorepo 开发与贡献命令（`pnpm build:lib` / 测试 / 本地 pack 冒烟）。
+  - 根 `README.md`：项目定位（Core + Vue 3 + React 适配层，React 本地实现见 §13，npm 暂未发布）、在线 Playground 链接、截图（`assets/playground.png`）、`pnpm add @belos-street/code-viewer` 安装说明（Core 由 Vue 包自动带入）、显式引入两份 CSS 说明、30 秒示例、Props / Events / Expose 表、4 个插件列表、18 套主题列表、浏览器支持、Monorepo 开发与贡献命令（`pnpm build:lib` / 测试 / 本地 pack 冒烟）。
   - 自定义插件章节更新为新 `PluginContext`（纯数组 `visibleLines`）与 `Token[]` 示例；补充「v0.1.0 → v1.0 迁移说明」：包内目录收敛、插件 context 去 `Ref`、去 `VNode`、显式 CSS 引入、`EventName` 收敛。
   - `packages/core/README.md` 简述 Core 独立用途（纯 TS 引擎、自定义分词与插件、供未来 React/Svelte 适配使用）；删除或更新原 `lib/plugin/README.md`、`token/README.md` 里的 `lib/*` 过时示例。
 - 新增英文 `README.en.md`，配合 GitHub 英文 About / topics 做海外曝光。
@@ -544,7 +546,7 @@ export interface CodeViewerScenario {
          '@belos-street/code-viewer-core': file:<core.tgz 绝对路径>
        ```
   - 该冒烟在 V1-P0 与 V1-P4 都执行。
-- 发布流程：`pnpm build:lib` → 双 tgz `pnpm pack` 冒烟 → Core 与 Vue 版本同步改 `1.0.0` → tag `v1.0.0` → Release notes（breaking changes / 新 API / Core 跨框架说明 / Playground 截图）；如决定公开发布 npm，按依赖顺序先 Core 后 Vue 发布并补 `release.yml` 与 `NPM_TOKEN`（默认仍不发 npm）。
+- 发布流程：`pnpm build:lib` → 双 tgz `pnpm pack` 冒烟 → Core 与 Vue 版本同步改 `1.0.0` → tag `v1.0.0` → Release notes（breaking changes / 新 API / Core 跨框架说明 / Playground 截图）；如决定公开发布 npm，按依赖顺序先 Core 后 Vue 发布并补 `release.yml` 与 `NPM_TOKEN`（默认仍不发 npm）。截至 §16.13：GitHub Release `v1.0.0` 已发布，npm 仍未发布；当前 `main` 在 `v1.0.0` tag 之后已包含 V1-P3 等更新但未 bump 版本，正式发版策略待用户确认。
 
 ### 3.7 测试与 CI
 
@@ -565,9 +567,9 @@ export interface CodeViewerScenario {
 | V1-P0 Monorepo 与 Core 纯数据骨架 | pnpm workspace；`packages/core`（`@belos-street/code-viewer-core`）与 `packages/vue`（`@belos-street/code-viewer`）包骨架、lib 构建、d.ts、CSS 独立导出、peerDependencies / `workspace:*` 元数据、`packageManager`；`lib/` 代码按归属迁移并删除 `lib/*` 别名；tokenizer / 类型 / 4 个插件完成最小去 Vue 化（Core 出口即零 Vue 依赖）；主题外壳变量收口与样式去重（随 CSS 迁移）；11 个示例改包名 import 且可用；删除 `llm-prompt.md` 与 `docs/` 产物并 gitignore；补双包导出冒烟单测 | 根目录 `type-check` / `lint` / `test:unit --run` / `build:lib` 全绿；Core 产物 grep 无 `vue`；双 tgz `pnpm pack` + 本地 override 在临时 Vue 工程安装渲染通过；分批 commit（不 push） |
 | V1-P1 Core 引擎与核心性能 | Core `LineProcessor`（`LineViewModel` + 缓存与统一失效）、Headless Engine（订阅/版本号、props 对应 setter、动态插件 diff、事件、`refresh`）、前缀和 + 二分虚拟滚动纯函数（含 `getLineHeight` 支持 `meta.boxHeight` 像素高度）、`Token[]` 行缓存与 tokenizer 复用、搜索边界 bug 修复；Vue 适配层薄壳化（响应式 hook + `render-line.ts` + `defineExpose` 对齐）；旧示例保持回归可用 | 根目录四项检查全绿；Core + Vue 单测全绿（含 `boxHeight` 优先级与兼容用例）；10k 行混合高度定位与 DOM 有界验证通过；分批 commit（不 push） |
 | V1-P2 `src/` 与 Playground 重构（Vue 版） | 先输出信息架构与视觉方案并等用户确认；确认后落地 `src/scenarios` 场景注册表 + `src/samples` 真实扩展名样例（`?raw` glob，排除出 tsconfig/eslint）+ `src/fixtures`（标注定位器、固定 seed 大文件生成器）+ 首屏工作台 + 5 个主题场景卡（统一 `ScenarioCard` 外壳）+ 文档 / API 页 + 站点 tokens / 暗色 class / 响应式 / 可访问性；验收通过后整体删除 `src/example/` 与 `src/code-examples/` | 根目录四项检查 + `pnpm build` 全绿；`src/samples` 不触发 type-check/lint 报错；locator 与大文件生成器单测通过；浏览器验收清单通过；移动端 375px 无横向溢出；无 console error；旧两目录已删除 |
-| V1-P3 WASM 高亮（可选） | 引擎可插拔 + coder-mate-core WASM 插件（输出 `Token[]`）+ 失败降级本地 JS + 映射与对比展示 | 依赖 coder-mate-core v1.1 token 导出（提前确认）；失败可降级本地引擎 |
-| V1-P4 工程与发布 v1.0.0 | 覆盖率门禁与补齐、CI、Pages Actions 部署（base 环境变量）、README / README.en.md / 迁移说明、双包版本升 `1.0.0`、Release v1.0.0 | CI 全绿；GitHub Pages 自动更新；双 tgz 冒烟通过；tag 与 Release 发布 |
-| v1.1 React 适配层（不属于 v1.0 出口） | 新建 `packages/react`（`@belos-street/code-viewer-react`）薄适配层、React 单测、React 示例与冒烟（见 §9） | 不改 Core 契约即可渲染与交互；Vue 既有测试不回退 |
+| V1-P3 WASM 高亮（已完成，见 §16） | 引擎可插拔 + coder-mate-core WASM 插件（输出 `Token[]`）+ 失败降级本地 JS + 映射与对比展示；实际落地 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，默认 WASM 引擎，17 语言与 18 主题 | 已不再依赖 coder-mate-core v1.1 npm 包（直接从 Go 源码编译 `.wasm`）；加载失败自动降级本地引擎，Pages 线上实测通过 |
+| V1-P4 工程与发布 v1.0.0（已完成，见 §14/§15） | 覆盖率门禁与补齐、CI、Pages Actions 部署（base 环境变量）、README / README.en.md / 迁移说明、双包版本升 `1.0.0`、Release v1.0.0 | 三包锁步 `1.0.0`；CI 全绿；GitHub Pages 自动更新（§16.10 起线上含真实 WASM）；三包 tgz 冒烟通过；tag `v1.0.0` 与 Release 已发布 |
+| v1.1 React 适配层（不属于 v1.0 出口；§13 已完成本地实现并锁步 1.0.0） | 新建 `packages/react`（`@belos-street/code-viewer-react`）薄适配层、React 单测、React 示例与冒烟（见 §9） | 本地包不改 Core 契约即可渲染与交互，Vue 既有测试不回退；独立 v1.1 版本演进与 npm 发布未开始 |
 
 依赖关系：V1-P1 先于 V1-P2（Playground 切 props / 开关插件依赖 Engine 与 Vue 适配层响应式正确）；V1-P3 可选且依赖 coder-mate-core v1.1 的 token 导出，可独立拆出；V1-P4 贯穿补齐，最后发布 v1.0.0；v1.1 React 适配层依赖 v1.0 稳定的 Core `Engine` 与 `LineViewModel`。
 
@@ -586,7 +588,7 @@ export interface CodeViewerScenario {
   - `import { CodeViewer } from '@belos-street/code-viewer'`、`import { SyntaxHighlightPlugin, LineNumberPlugin, ColumnHighlightPlugin, LineBgColorPlugin } from '@belos-street/code-viewer/plugin'` 均可用
 - 本地 `pnpm pack` 冒烟：Core 与 Vue 各打出 tgz，在全新 Vue 3 + Vite 临时工程中通过本地 `file:` + `pnpm-workspace.yaml` 的 `overrides` 安装后：
   - 显式引入 `style.css`（及使用高亮插件时的 `plugin/style.css`）可正常渲染代码、行号与语法高亮
-  - 不安装 `SyntaxHighlightPlugin` 时切换 8 套 `theme`，背景 / 边框 / 文字色仍正确
+  - 不安装 `SyntaxHighlightPlugin` 时切换 18 套 `theme`，背景 / 边框 / 文字色仍正确
   - 消费工程 `vue-tsc` 类型检查通过
 - 仓库内无 `lib/` 目录与 `lib/*` 别名残留；`docs/` 不再被 git 跟踪。
 
@@ -614,11 +616,11 @@ export interface CodeViewerScenario {
 - 旧目录已清理：`src/example/` 与 `src/code-examples/`（含全部 `.txt`）在新页验收通过后删除，仓库不再残留旧示例；`meta-usage-demo.vue` 等有用能力已映射进场景 3
 - `src/samples/**` 已被 `tsconfig.app.json` exclude 与 eslint `globalIgnores` 排除，`pnpm type-check` 与 `pnpm lint` 不因故意有缺陷的样例文件报错
 - 实时编辑：改代码 → 预览即时更新（含语法高亮 / 行号 / 搜索高亮）
-- 控制栏所有开关可用：语言、主题、尺寸、插件开关、搜索（防抖 + `maxResults` + 上一个/下一个 + 命中计数）、缺陷标注开关、大文件档位（1k / 10k / 50k）
+- 控制栏所有开关可用：语言（17 种 coder-mate 支持语言，含 10 种 WASM 扩展样例）、主题（18 套：8 套通用 + 10 套 coder-mate 配套主题）、尺寸、高亮引擎（默认 coder-mate WASM，失败自动降级本地 JS）、插件开关、搜索（防抖 + `maxResults` + 上一个/下一个 + 命中计数）、缺陷标注开关、大文件档位（1k / 10k / 50k）
 - 缺陷标注：不再写死列号（全部由 locator 按 `target` 计算）；增删/移动代码行后标注跟随目标代码移动，找不到目标的条目标记为未命中且不画错位高亮；盒子使用 `meta.boxHeight` 像素高度与自适应缩进，切换 `size` 不错位
-- 主题与暗色：站点切换 `.dark` class 后 UnoCSS `dark:` 与站点 tokens 同时生效；CodeViewer 的 8 套 `theme` 独立可切
+- 主题与暗色：站点切换 `.dark` class 后 UnoCSS `dark:` 与站点 tokens 同时生效；CodeViewer 的 18 套 `theme`（含 10 套 coder-mate 配套主题）独立可切
 - 首屏有清晰的定位文案、安装命令、GitHub 与文档入口；桌面与 375px 宽度下无横向溢出
-- 无 console error；若接入 WASM：加载成功时高亮结果与本地引擎一致，加载失败自动降级，展示引擎耗时对比
+- 无 console error；WASM 已默认接入并部署到线上 Pages：加载成功时高亮结果与本地引擎一致，加载失败自动降级，展示引擎耗时对比
 
 ### 5.4 工程门禁
 
@@ -1540,7 +1542,7 @@ export interface CodeClickPayload {
 | Core 核心模块单测语句覆盖率 ≥ 70%（CI 统计并门禁） | ✅ 已在 CI 实跑门禁（门槛 90%，远端实测 **97.71%** 语句） |
 | GitHub Actions 在 PR 与 main 上运行全部检查；main 推送自动部署 GitHub Pages（不依赖仓库内 `docs/`） | ✅ **`main` 推送触发与 Pages 自动部署已全绿实测**（`ci.yml` 已配置 `pull_request` 触发器；仓库当前无开放 PR，本次未为测试专门建 PR 分支，后续任一 PR 会自动触发该同一 job） |
 | 根 README / README.en.md 与迁移说明更新 | ✅ 已更新并同步 `1.0.0` 三包锁步与 GitHub Release 发布说明 |
-| `v1.0.0` tag + Release notes 发布（Core/Vue 升 `1.0.0`） | ⏳ **刻意留待下一步**：三包 `1.0.0` 版本代码与锁步已就绪、CI/Pages 已跑完并验证通过；按用户指令「先 ci/pages 跑完」，等你确认后再执行打 `v1.0.0` tag、创建 GitHub Release（默认**不发 npm**） |
+| `v1.0.0` tag + Release notes 发布（Core/Vue 升 `1.0.0`） | ✅ 已于 §15.7 完成：tag `v1.0.0` 指向发布提交 `891c8f6`，GitHub Release 已发布（默认**不发 npm**；npm 发布仍待用户确认） |
 
 ### 15.7 tag 与 GitHub Release 执行记录（用户已确认「落库 plan 后打 tag 和 Release（推荐）」）
 
@@ -1552,3 +1554,167 @@ export interface CodeClickPayload {
 - Annotated tag：`v1.0.0`（tag 对象 `0259f040cdeb06dbf6870a7dd081f121c4ad2929`，`^{}` 解引用精确指向提交 `891c8f6ccafdf134ac1e0fd4a2734fe693dbfb3a`），已通过 `git push origin refs/tags/v1.0.0` 推送（仅推送该 tag，未使用 `--tags`）。
 - GitHub Release：<https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0>，`gh release view` 核验 `isDraft: false`、`isPrerelease: false`、`tagName: "v1.0.0"`、`publishedAt: 2026-12-23T15:26:24Z`，Release notes 正文 6181 字完整上传；源码归档 `https://github.com/belos-street/code-viewer-preview/archive/refs/tags/v1.0.0.tar.gz` `curl` 跟随重定向返回 **HTTP 200** 可下载。
 - 发布后状态：本地与远端 `main` 工作区干净，本状态说明收尾提交不改变 `v1.0.0` tag 指向（tag 固定在已验证发布提交 `891c8f6`）；**npm 未发布、未打其他 tag**。v1.0.0 发布目标至此全部达成。
+
+## 16. V1-P3 coder-mate WASM 高亮接入与实测（2026-12-23）
+
+本轮按 §3.5 / §5.3 落地可选 coder-mate WASM 高亮引擎：Go 仓库新增 token 流导出并编译 `.wasm`，主仓库实现整文档 WASM 高亮插件、自动降级、Playground JS / WASM 引擎切换与耗时对比、`sync:wasm` 脚本、文档与 skills 同步。以下所有提交均**仅本地 commit、未 push**；`v1.0.0` tag 未触碰（仍指向 `891c8f6`），`upgrade_plan.md` 留在工作区不提交。
+
+### 16.1 提交列表（本地，未 push）
+
+`coder-mate-core`（分支 `main`，未 push，`v1.0.0` tag 未动）：
+
+- `3570791` `feat(wasm): 导出 codeToTokens Token 流接口`（`cmd/wasm/main.go`、`coder-mate.d.ts`、`main_test.go`、中英文 README、`07-wasm-entry.md`，含双仓库互链）
+- `a816ad1` `perf(wasm): 手写 token JSON 编码以控制 WASM 体积`（替换 `encoding/json`，raw 体积从 4.18 MB 降回 3.80 MB）
+
+`code-viewer-preview`（分支 `main`，未 push，`v1.0.0` tag 未动）：
+
+- `413ae4b` `feat(core): 新增 coder-mate WASM 高亮插件与降级封装`（Core `/plugins` 新增 `coder-mate-scope.ts`、`wasm-syntax-highlight.ts`、三包 exports 断言与 23 个专项单测）
+- `698280b` `feat(demo): 接入 JS 与 WASM 引擎切换、耗时对比与 sync-wasm 脚本`（Playground 控制栏引擎选择、状态与耗时展示、URL `engine` 参数、`local-highlight-benchmark`、`scripts/sync-wasm.mjs`、`.gitignore` / eslint 忽略 `public/wasm/**`）
+- `a9e029e` `docs: 补充 coder-mate WASM 接入说明与双仓库互链`（根中英文 README、`AGENTS.md`、`packages/core/README.md`、两个项目 skill）
+
+### 16.2 WASM 导出契约与行切分约定
+
+`coderMate.codeToTokens(code, lang)`（默认 Highlighter，带语言规范化与 LRU 缓存）：
+
+```ts
+interface WasmToken {
+  text: string
+  scope: string
+  line: number
+  col: [number, number] // 1 起始、双端闭合，UTF-8 字节偏移
+}
+type TokensResult = { tokens?: WasmToken[][]; error?: string }
+```
+
+- 返回 `{ tokens }` 或 `{ error }`（不抛异常）；空代码返回 `{ tokens: [] }`；参数类型错误、空语言、未注册语言返回 `{ error: '...' }`。
+- token 不含主题内联 `Style`（主题无关，供前端按 scope 映射 `.token.*`），Go 侧手写 JSON 字符串后经 `JSON.parse` 转为 JS 对象（避免 `syscall/js` 逐 token 反射与 `encoding/json` 体积膨胀）。
+- **行切分约定**（Go/WASM 单测锁定）：`tokens` 为按源码行分组的二维数组；每行末尾保留独立换行 token（`"\n"` 或 `"\r\n"`，scope 为 `default`）；末行无换行符时不补；空行产生仅含换行 token 的行。拼接某行 token 文本可还原行内容（含末尾换行符，如有）。
+- 主仓库 `mapCoderMateTokensToLineTokens(tokens, content)` 剔除行尾独立换行 token 后校验拼接文本与 `line.content` **完全一致**，一致则映射为 `Token[]`（含 `data: { scope }`），不一致（空行缺失行数据、CRLF 边界差异等）安全回退整行纯文本 token，避免 `code-click` 列号与列高亮错位。渲染只按顺序拼接 `text`，不做列偏移换算。
+- `mapCoderMateScopeToClassName(scope)` 映射摘要：`comment.*` → `token comment`；`keyword.*` → `token keyword`；`string.*` → `token string`；`constant.numeric.*` → `token number`；`constant.language.boolean.*` → `token boolean`；`constant.language.*` → `token keyword`；其余 `constant.*` → `token number`；`variable.identifier.*` → `token identifier`；`variable.*` → `token variable`；`entity.name.function.*` / `entity.name.macro.*` / `support.function.*` → `token function`；`entity.name.tag.*` → `token tag`；`entity.name.*` / `support.*` → `token class-name`；`entity.other.attribute-name.*` / `meta.attribute.*` → `token attr-name`；`entity.other.*` → `token property`；`meta.decorator/annotation.*` → `token function`；`meta.preprocessor.*` → `token keyword`；`meta.tag.*` → `token tag`；`meta.structure.*` → `token punctuation`；`operator.*` → `token operator`；`punctuation.*` → `token punctuation`；`markup.heading.*` / `markup.task.*` → `token keyword`；`markup.quote.*` / `markup.strikethrough.*` → `token comment`；`markup.link.url.*` / `markup.reference.link.url.*` / `markup.image.*` / `markup.code.*` / `markup.fenced-code.*` / `markup.inline.raw.*` → `token string`；`markup.link.punctuation.*` / `markup.hr.*` / `markup.list.*` / `markup.table.separator.*` → `token punctuation`；其余 `markup.*` 与 `markup.link.label.*` → `token identifier`；`default` / `text.plain` / 未知 scope → `undefined`（无额外类名，走默认文字色）。
+
+### 16.3 Spike 结论（三个关键坑）
+
+1. **跨行 FSM 状态与整文档切片**：Go 侧实测 JavaScript `const a = 1;\n/* comment line 1\n   comment line 2\n*/ const b = 2;` 输出 4 行，第 2、3 行 token scope 均为 `comment.block.js`（第 3 行首 token 文本 `   comment line 2`，`line=3`，`col=[1,17]`）；`\n` / `\r\n` 是独立末尾 token；无尾换行时末行无换行 token；空行独立成行；空代码返回 0 行。插件按 `context.codeLines` 用 `\n` 拼接整文档一次调 `codeToTokens`，再按 `line.index - 1` 切片，只对 `context.visibleLines` 中未缓存行产出结果；非连续可见行（如第 2/3/5 行）切片正确。
+2. **UTF-8 字节列**：`const 标题 = '你好😀世界';` 中 `标` 的 `col=[7,9]`、`你好😀世界'` 的 `col=[17,33]`，确认 `Col` 为 UTF-8 字节偏移而非 UTF-16 列；Go WASM 单测显式断言 `标` `[7,9]`。插件不依赖 `col` 做渲染列计算，因此无需 UTF-16 换算，顺序拼接 `text` 即还原原文。
+3. **加载、版本匹配与降级**：本机 Go 1.26.1 的 `wasm_exec.js` 在 `$(go env GOROOT)/lib/wasm/wasm_exec.js`（`misc/wasm` 兼容回退），与 `.wasm` 同工具链复制；`go.run(instance)` 长期不 resolve 不能 `await`，实测 Go 1.26 在调用后 `globalThis.coderMate` 同步就绪（实现同时兼容一个微任务后置检查）；**实测踩坑**：Vite dev 会拦截对 `public/` 下 `wasm_exec.js` 的动态 `import()`（500 `This file is in /public...`），改为默认 `fetch(wasmExecUrl)` 取文本后用 `new Function` 在全局作用域执行（不触碰 DOM，保持 Core 纯净），同时保留 `loadWasmExec` 注入给 CSP 受限或非浏览器环境；`.wasm` 优先 `WebAssembly.instantiateStreaming`（要求 `content-type: application/wasm`），非该 MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`；模块级按 URL 缓存单例 Promise，失败移除缓存可重试；插件状态机 `idle → loading → wasm | local-js`，加载失败、超时（默认 15000ms）、返回 `{ error }`、未返回 tokens、同步异常均降级本地 `tokenizeLine` 且通过 `onStatusChange` 上报 `reason` / `initDurationMs` / `tokenizeDurationMs`，不输出 console.error。
+
+### 16.4 体积与构建实测
+
+- `pnpm sync:wasm`（`go build -ldflags="-s -w" -o public/wasm/coder-mate.wasm ./cmd/wasm/`，Go 1.26.1 darwin/arm64）：**`coder-mate.wasm` raw 3,801,397 B / gzip 1,040,548 B**（脚本内置 `zlib.gzipSync` 统计；`gzip -c | wc -c` 为 1,038,505 B）。曾用 `encoding/json` 版本为 raw 4,175,346 B / gzip 1,130,321 B，已由 `a816ad1` 手写 JSON 编码替代。`wasm_exec.js` 16,992 B。
+- `build:lib` Core 入口体积：`dist/plugins.js` 11.30 kB（gzip 3.86 kB）、`dist/index.js` 13.26 kB（gzip 4.09 kB）、`dist/plugin.js` 1.10 kB（gzip 0.40 kB）；站点 `dist/assets/index-*.js` 228.56 kB（gzip 81.37 kB）。
+- 生成物 `public/wasm/*.wasm` 与 `public/wasm/wasm_exec.js` 已加入 `.gitignore`（`git ls-files public/wasm` 为 0），`eslint.config.ts` 同步忽略 `public/wasm/**` 防止本地 `sync:wasm` 后 lint 误报；`pnpm install --frozen-lockfile` 通过且未改动 lockfile。
+
+### 16.5 测试与出口门禁实测
+
+- Go 侧（`coder-mate-core`）：`go test ./...` 全部通过；`env -i HOME="$HOME" PATH="$PATH" GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./cmd/wasm` 通过（普通 shell 环境变量过大时 Go wasm_exec 会报 `total length of command line and environment variables exceeds limit`，已写入 README 说明）。
+- 主仓库最终门禁 `node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site` **退出码 0**（`[PASS] 全部出口门禁通过`）：`type-check`、`eslint .`、`test:coverage`、`build:lib`、Core 纯净性 / exports / README 检查、`pnpm build` 全通过。
+  - 单测：**23 个测试文件 / 185 个用例全部通过**（Duration 2.19s），其中新增 `packages/core/src/__tests__/wasm-syntax-highlight.spec.ts` 23 个用例 + `src/utils/__tests__/local-highlight-benchmark.spec.ts` 1 个 + registry 新增 1 个。
+  - Core 覆盖率：**语句 97.53% / 分支 91.88% / 函数 98.71% / 行 98.87%**（阈值 语句/行 ≥90%、分支 ≥85%、函数 ≥95%）；新增文件：`wasm-syntax-highlight.ts` 97.14% 语句 / 84.42% 分支 / 94.59% 函数 / 99.06% 行，`coder-mate-scope.ts` 96.55% / 92.59% / 100% / 100%。
+- `pnpm pack` 冒烟（`/tmp` 临时工程，测完已清理）：Core + Vue tgz 外部工程 `vue-tsc --noEmit` 与 `vite build` 通过（index.js 99.50 kB / gzip 36.11 kB）；Core + React tgz 外部工程 `tsc --noEmit` 与 `vite build` 通过（index.js 253.32 kB / gzip 78.87 kB）；均验证 `/plugins` 能找到 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm` / `mapCoderMateScopeToClassName` / `mapCoderMateTokensToLineTokens` 等新导出与类型，Core 经 `pnpm-workspace.yaml` overrides 解析到本地 tgz（`file+` 路径）。
+
+### 16.6 JS vs WASM 实测耗时（本地 dev Chrome，仅展示实测值，测试不断言脆弱毫秒阈值）
+
+| 场景（`http://localhost:5173/code-viewer-preview/`） | 本地 JS（全新分词器实例逐行） | coder-mate WASM（整文档） |
+|---|---|---|
+| `buggy-auth.js` 52 行（首次加载文档） | 0.3 ms | 17.3 ms（含首次 Go 运行时 / regexp 预热与 JSON 转换） |
+| 编辑为 5 行含多行注释文档后 | 0.0 ms | 0.3 ms |
+| 全新页面导航复测 52 行 | 0.2 ms | 17.1 ms |
+| WASM 初始化（fetch `wasm_exec.js` + fetch `.wasm` + instantiate + Go 启动） | — | 65.9 ms（首次）/ 67.9 ms（重新导航复测） |
+
+结论如实记录：小文档首次调用时 Go WASM 受运行时预热、主题样式与 JSON 转换开销影响，耗时高于本地 JS；同一页面后续文档（5 行）WASM 0.3 ms 与本地 JS 0.0 ms 接近。Playground 状态栏只显示实测毫秒值，不伪造对比数据；性能不设毫秒断言。
+
+### 16.7 真实浏览器验收证据（Chrome DevTools MCP，dev `http://localhost:5173/code-viewer-preview/`）
+
+- **WASM 正常生效**：URL `?view=playground&preset=js-buggy-auth&lang=javascript&theme=vscode&...&engine=wasm`；`[data-testid="engine-status"]` 文本 `coder-mate WASM 生效 ... 本地 JS 分词：0.3 ms ... WASM 初始化：65.9 ms ... WASM 分词：17.3 ms`，`data-engine-mode="wasm"`、`data-engine-phase="wasm"`；`.view-line .token.keyword` 文本 `const`、class `token keyword`、`data-scope="keyword.declaration.js"`、计算色 `rgb(0, 0, 255)`，共 55 个 `.view-line` DOM 行。
+- **主题切换零重分词**：控制栏主题 `VS Code` → `VS Code Dark` 后 `.code-viewer[data-theme="vscode-dark"]`，keyword 计算色变为 `rgb(86, 156, 214)`，`data-scope` 保留，状态栏 `WASM 初始化：65.9 ms` / `WASM 分词：17.3 ms` 完全不变（未重新加载或重分词）。
+- **跨行注释状态**：编辑器替换为 `const a = 1;\n/* comment line 1\n   comment line 2\n*/\nconst b = 2;` 后 5 行 `.view-line` top 依次为 541/562/583/604/625（21px 步进无重叠）；第 2/3/4 行所有 span 均为 `token comment` 且 `data-scope="comment.block.js"`（中间行 `   comment line 2` 保持注释高亮），WASM 分词更新为 0.3 ms。
+- **失败自动降级（不触发网络 404）**：临时把 `public/wasm/wasm_exec.js` 替换为 49 B 无操作脚本（HTTP 200），全新导航 `engine=wasm` 后 `data-engine-mode="wasm"`、`data-engine-phase="local-js"`，状态文本 `已降级本地 JS：coder-mate WASM 加载失败：wasm_exec.js 未注册全局 Go 构造函数（请确认 wasmExecUrl 与 .wasm 工具链版本匹配）`，`WASM 初始化：9.6 ms`，本地 JS 高亮仍有 `token keyword`（无 `data-scope` 属性），`list_console_messages(types=['error'])` 为空；恢复 `wasm_exec.js` 后重新完整导航 `engine=wasm` 复测回到 `phase=wasm`（init 67.9 ms / wasm 17.1 ms / JS 0.2 ms），console error 0。
+- **桌面与移动布局**：桌面 `document.documentElement.scrollWidth=1425 <= window.innerWidth=1440`；`emulate 375x812x2,mobile,touch` 下 `scrollWidth=375=innerWidth`，状态栏仍可见（`phase=wasm`）；所有 `input/select/textarea/button` 均有 `<label>` / `aria-label` / 按钮文本（未标注控件数 0），引擎选择控件 `aria-label="选择高亮引擎"`。
+- 本地 dev 服务（端口 5173）已保留给用户预览；临时测试文件与 `/tmp` 冒烟目录已清理。
+
+### 16.8 §3.5 / §5.3 对应状态与限制说明
+
+- §3.5 高亮引擎升级：已完成——新增 `createWasmSyntaxHighlightPlugin({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, loader, fallbackTokenize, maxCacheSize, timeoutMs, onStatusChange })`；Core `Token[]` 映射协同（Scope → `.token.*` + `data-scope`，不做 HTML 解析）；coder-mate token 导出（未走 npm v1.1 包，直接从本地 `coder-mate-core` 编译 `.wasm`）；异步加载、`wasmUrl` / `wasmExecUrl` 配置、超时/error/异常降级本地 JS、文档级 LRU 缓存（`maxCacheSize` 默认 8）；Playground 引擎切换与 JS/WASM 耗时对比、状态展示、17 语言 vs 本地 7 语言提示、文档/API/skills 同步与两仓库 README 互链。
+- §5.3 WASM 验收项：已完成——加载成功时高亮依据 coder-mate scope 映射到与本地一致的内置类名（跨行注释正确）；加载失败自动降级并在 UI 明确展示原因且高亮仍正常；展示引擎耗时对比；无 console error。
+- 限制与未改项（本节为 16.8 当时记录；后续变更见 §16.9～§16.13，当前最终状态如下）：
+  - 未发布 npm、未 bump 版本（三包仍锁步 `1.0.0`）；V1-P3 及后续提交已 push 到 `main`，未动 `v1.0.0` tag；当前 `main` 领先 tag，如需纳入正式版本待用户确认新版本与新 tag。
+  - `.wasm` 与 `wasm_exec.js` 不入库，本地需 Go 工具链执行 `pnpm sync:wasm` 生成；离线/无 WASM 环境自动降级本地 JS。
+  - Pages 工作流已在 §16.10 按用户确认增加 checkout `belos-street/coder-mate-core` 固定提交 + `actions/setup-go`（Go 1.26.1）+ `pnpm sync:wasm --core ./coder-mate-core`，线上已部署真实 WASM 并通过实测；`ci.yml` 仍不依赖 Go / WASM，无产物时自动降级本地 JS。
+  - Playground 语言下拉与预设已在 §16.11 扩展为 coder-mate 全部 17 种语言（7 本地 + 10 WASM 扩展，含真实样例），本地 JS 选扩展语种会提示回退 `generic`；主题已在 §16.13 扩展为 18 套（8 套通用 + 10 套 coder-mate 配套主题），WASM 与本地 JS 共用 CSS 变量且切主题不重分词。
+  - `go test` 的 WASM runner 在超大环境变量 shell 中需 `env -i HOME="$HOME" PATH="$PATH"` 精简环境后执行，已写入 coder-mate-core 中英文 README。
+
+### 16.9 后续调整：Playground 默认引擎改为 coder-mate WASM（2026-12-23）
+
+按用户确认「项目默认用 wasm，加载失败再用 js 方案；文档/playground 也同步变更」完成调整（本地 commit，未 push，`v1.0.0` tag 未动）：
+
+- `b00fb62` `feat(demo): 默认启用 coder-mate WASM 引擎并在失败时回退本地 JS`
+  - `DEFAULT_SITE_URL_STATE.engine` 由 `'local'` 改为 `'wasm'`；`parseSiteQuery` 仅 `engine=local` 时选本地，缺省/未知值回退默认 `wasm`；`ControlBar` 默认 engine 与 `resetWorkbench` 重置值同步为 `wasm`。
+  - Playground 状态栏提示、Docs/API 页、场景 `usageSnippet` 与中英文 i18n 文案同步说明「默认 coder-mate WASM，缺失/加载失败自动降级本地 JS」。
+  - `registry.spec.ts` 更新默认 engine 断言并补充 `?engine=local|wasm` 解析用例。
+- `a5f3a73` `docs: 同步 Playground 默认 WASM 引擎与降级说明`（根中英文 README、`AGENTS.md`、plugin-authoring / architecture skill；明确 Pages 线上无 WASM 文件时默认引擎会自动降级本地 JS 并展示原因）。
+- 验证：`verify-gate.mjs --site` 退出码 0（23 测试文件 / 185 用例通过，Core 覆盖率不变：97.53% / 91.88% / 98.71% / 98.87%）；真实浏览器不带 `engine` 参数全新打开 dev 页面，控制栏引擎默认显示 `coder-mate WASM`，状态栏 `mode=wasm` / `phase=wasm`（WASM 初始化 64.5 ms / WASM 分词 16.4 ms / 本地 JS 分词 0.1 ms），`.token.keyword` 带 `data-scope`，console error 0。
+
+### 16.10 线上 Pages 启用 WASM 构建与远端实测（2026-12-24）
+
+用户确认选择「修改 pages.yml 线上构建 WASM（推荐）」，让线上 Pages 也能验证真实 WASM 加载：
+
+- `code-viewer-preview` 本地提交 `8337e81` `ci(pages): 线上构建时编译并部署 coder-mate WASM`（已 push 到 `origin/main`，`a5f3a73..8337e81`）：
+  - `.github/workflows/pages.yml` 在 `pnpm build` 前新增 `actions/checkout@v6` 拉取 `belos-street/coder-mate-core` 固定提交 `a816ad11fce7d006ab1776852e8f0002f82a5d83` 到 `coder-mate-core`，`actions/setup-go@v6` 固定 Go `1.26.1`（与 `wasm_exec.js` 匹配），安装依赖后执行 `pnpm sync:wasm --core ./coder-mate-core`，使 `dist/wasm/` 随 Pages artifact 一起部署；`ci.yml` 保持不依赖 Go / WASM。
+  - 同步更新根中英文 README、`AGENTS.md` 与 skills 中 Pages 构建 WASM 的说明。
+- `coder-mate-core` 将本地 `a816ad1` 推送到 `origin/main`（`3570791..a816ad1`），保证 Pages 固定 SHA 可 checkout 到含 `codeToTokens` 的版本；未动 `v1.0.0` tag。
+- 远端工作流实测：CI run `51378738811` `success`；Pages run `51378738506` `success`（build job 45s：Checkout coder-mate-core → Setup Go → Install → Sync coder-mate WASM assets → Build site → Upload artifact；deploy job 9s）。
+- 线上浏览器实测（Chrome DevTools MCP，`https://belos-street.github.io/code-viewer-preview/` 不带 `engine` 参数）：引擎下拉默认 `coder-mate WASM`，状态栏 `mode=wasm` / `phase=wasm`，`performance` 资源列表包含 `.../wasm/wasm_exec.js` 与 `.../wasm/coder-mate.wasm`，`WASM 初始化：1492.8 ms`（含 3.8 MB `.wasm` 网络加载）、`WASM 分词：16.9 ms`、`本地 JS 分词：0.0 ms`，`.token.keyword` 带 `data-scope="keyword.declaration.js"`，`list_console_messages(types=['error'])` 为空。
+- 说明：`upgrade_plan.md` 本文件的改动仍留在工作区未提交；本地 `public/wasm/` 仍为 gitignore 不入库，线上产物由 Pages 工作流构建生成。
+
+### 16.11 Playground 语言与示例扩展至 coder-mate 全部 17 种语言（2026-12-24）
+
+用户反馈「CodeMate 引擎支持很多种语言，而 Playground 演示示例只有几种」后补齐：
+
+- `817b45f` `feat(demo): Playground 语言与预设覆盖 coder-mate 全部 17 种语言`（已 push `origin/main`）：
+  - `src/scenarios/registry.ts` 拆分 `LOCAL_LANGUAGES`（7 种本地 JS）与 `WASM_ONLY_LANGUAGES`（10 种 coder-mate 扩展：bash / csharp / css / html / json / markdown / php / rust / sql / yaml），`LANGUAGES` 合并为 17 种并用于 URL `lang` 校验（现在 `?lang=rust` 等可正确恢复）。
+  - ControlBar 语言下拉用两个 `optgroup` 区分「本地 JS + WASM」与「coder-mate WASM 扩展」；Playground 在 `engine=local` 且选中 WASM 扩展语种时显示黄色提示「当前语言不在本地 JS 内置分词器中（已回退 generic）；切换到 coder-mate WASM 可使用完整高亮」。
+  - 新增 10 个真实源码样例（`src/samples/{bash,csharp,css,html,json,markdown,php,rust,sql,yaml}/...`，每个 30–45 行）与对应预设（预设下拉共 17 语言 18 项），`presets.ts` raw glob 与 `inferLanguageFromFileName` 扩展至 17 种扩展名；`vitest.config.ts` 开启 `test.css: true` 使 `?raw` 导入 `.css` 样例在 Vitest 中不返回空字符串（实测基础构建 raw 正常，Vitest 默认 css:false 会把它 stub 成空串）；更新 `registry.spec.ts` 为 17 种语言断言并补 `?lang=rust&engine=local` 解析用例；Docs/API 页与 `basics` 场景说明同步。
+- `d7237d6` `docs: 同步 Playground 17 种语言支持说明`（根中英文 README、`AGENTS.md`、plugin-authoring skill；明确 17 种语言列表、本地 7 种与扩展 10 种差异及本地回退提示）。
+- 验证：`verify-gate.mjs --site` 退出码 0（23 测试文件 / 185 用例通过，Core 覆盖率不变 97.53% / 91.88% / 98.71% / 98.87%）；构建产物 `dist/assets/index-*.js` 包含 CSS 样例原文，`dist/wasm/{coder-mate.wasm,wasm_exec.js}` 正常；dev 浏览器验证 `?preset=rust-queue&lang=rust` 下语言下拉 17 项 / 预设 19 项（含占位）、WASM `phase=wasm`、Rust token 带 `data-scope="keyword.declaration.rust"` 等 scope；`?preset=css-theme&lang=css&engine=local` 下 CSS 样例 30 行正常显示并出现本地回退 generic 黄色提示，桌面 `scrollWidth=1425<=1440`、375px `375<=375` 无横向溢出、console error 0。
+- 远端 CI run `51380526817` success、Pages run `51380526876` success；线上 `https://belos-street.github.io/code-viewer-preview/?preset=rust-queue&lang=rust` 实测语言下拉 17 项（两个 optgroup）、预设下拉 19 项、`phase=wasm`（初始化 76.1 ms / 分词 33.3 ms）、`use std::collections::VecDeque;` 高亮为 `keyword.declaration.rust` / `entity.name.namespace.rust` / `comment.line.double-slash.rust`，console error 0。
+
+### 16.12 修复切换语言下拉后编辑器仍显示旧预设语言（2026-12-24）
+
+用户反馈「语言下拉切换为其他语言后代码编辑器仍显示 Rust」：根因是 Playground 的 `onLanguageUpdate` 只更新了 `language` 高亮语言并同步 URL `lang`，没有切换对应语言预设/源码/文件名，导致 `preset=rust-queue`、编辑器 `queue.rs` 与 Rust 源码残留，而 ControlBar 语言与预览高亮已变成新语言。
+
+- 提交 `0f06442` `fix(demo): 修复切换语言后编辑器仍显示旧预设语言`（已 push 到 `origin/main`，`d7237d6..0f06442`）：
+  - `presets.ts` / `registry.ts` 新增 `getPresetByLanguage(language)`（按语言取默认演示预设，跳过 `js-buggy-auth`），`basics-scenario-card.vue` 复用该函数。
+  - Playground `onLanguageUpdate`：当前处于「未修改预设状态」（非压测且 `source === currentPreset.source`）时，切换语言会调用 `applyPreset(getPresetByLanguage(nextLang).id)`，同步切换源码、文件名、预设下拉与 URL `preset/lang`；用户手动编辑或上传自定义代码后切换语言仅改变高亮语言并保留内容。`applyPreset` 在无匹配场景模板时清空 `selectedTemplateId`，避免模板下拉残留旧场景。
+  - `code-editor-pane.vue` 编辑器工具栏新增当前语言标签（`data-testid="editor-language"`），自定义代码切换语言时也能明确看到当前高亮语言。
+  - `registry.spec.ts` 补充 `getPresetByLanguage` 断言；README / README.en / Docs 页同步行为说明。
+- 自测与远端验证：
+  - dev 浏览器按用户路径真实交互：从 `?preset=rust-queue&lang=rust` 通过语言下拉选择 `python` 后，URL 变为 `preset=py-queue&lang=python`，预设下拉 `py-queue`、语言下拉 `python`、编辑器文件名 `queue.py`、语言标签 `python`、首行变为 Python 样例 `# Priority task queue with bounded concurrency using asyncio primitives.`，预览首 token `token comment` / `comment.line.number-sign.python`、`phase=wasm`，console error 0。
+  - `verify-gate.mjs --site` 退出码 0（23 测试文件 / 185 用例通过，Core 覆盖率不变 97.53% / 91.88% / 98.71% / 98.87%）。
+  - 远端 CI run `51381810108` success、Pages run `51381810140` success；线上 `https://belos-street.github.io/code-viewer-preview/?preset=rust-queue&lang=rust` 切到 `python` 后同样得到 `preset=py-queue`、`queue.py`、语言标签 `python`、Python 首行样例，console error 0。
+
+### 16.13 主题同步 coder-mate 10 套主题（2026-12-24）
+
+用户反馈「主题也没有同步，coder-mate 主题也有很多」：将 coder-mate-core 的 10 套主题调色板以 `cm-` 前缀加入 code-viewer 内置 CSS 主题与 `CodeViewerTheme` 枚举，Playground 主题下拉分组列出 8 套通用主题 + 10 套 coder-mate 配套主题：
+
+- `d52bf7d` `feat(core): 内置 10 套 coder-mate 配套主题调色板`（已 push `origin/main`）：
+  - `packages/core/src/types.ts` 的 `CodeViewerTheme` 新增 10 个枚举成员：`CoderMateDarkPlus`（`cm-dark-plus`）、`CoderMateGithubLight`（`cm-github-light`）、`CoderMateDracula`（`cm-dracula`）、`CoderMateOneDarkPro`（`cm-one-dark-pro`）、`CoderMateNord`（`cm-nord`）、`CoderMateMonokai`（`cm-monokai`）、`CoderMateMaterialOcean`（`cm-material-ocean`）、`CoderMateTokyoNight`（`cm-tokyo-night`）、`CoderMateSolarizedDark`（`cm-solarized-dark`）、`CoderMateSolarizedLight`（`cm-solarized-light`）；保留原有 8 套通用主题与既有 `dracula` 等 ID 不破坏兼容，使用 `cm-` 前缀避免冲突。
+  - `packages/core/src/styles/var.css` 增加 10 套外壳变量（背景/边框/文字/滚动条，取自 coder-mate presets 的 Background/DefaultStyle/Foreground/Border）；`syntax-highlight.css` 增加 10 套 `.token` 变量块（Comment/Keyword/TypeName/Callable/Warning/Number/Variable/String 等字段映射到 `.token.*` 的 17 个颜色变量），WASM 与本地 JS 共用同一套 scope→class 映射，切换主题不重新分词。
+- `025613b` `feat(demo): 主题下拉同步 coder-mate 10 套主题并分组展示`（已 push `origin/main`）：
+  - `registry.ts` 的 `THEMES` 扩为 18 套并加 `group: 'builtin' | 'coder-mate'`；`THEME_DARK_COUNTERPART` / `THEME_LIGHT_COUNTERPART` 补齐 10 套映射（`cm-github-light ↔ cm-dark-plus`、`cm-solarized-light ↔ cm-solarized-dark`，其余暗色主题切换站点明暗保持自身）；`parseSiteQuery` 通过 `Object.values(CodeViewerTheme)` 自动接受 `cm-*` URL theme；ControlBar 主题下拉新增「coder-mate 主题」分组；`defect-box.vue` 暗色样式选择器扩展到 `:is(..., cm-* 暗色主题)`。
+  - `registry.spec.ts` 新增主题注册表用例（18 套、暗色映射、`?theme=cm-monokai` 解析）；`docs-view.vue` 主题列表与标题、`api-view.vue` 枚举表、`basics` 场景说明、README / README.en / core README 与 skills 同步更新为 18 套（8 通用 + 10 coder-mate 配套），coverage 基线更新为 97.56% / 98.88% / 91.88% / 98.71%。
+- 自测与验证：
+  - dev 浏览器真实交互：`?preset=rust-queue&lang=rust` 下将主题下拉从 `VS Code Dark` 切到 `Monokai (coder-mate)`：URL 变为 `theme=cm-monokai`，`data-theme=cm-monokai`，背景 `rgb(39, 40, 34)`（#272822）、文字 `rgb(248, 248, 242)`、keyword `rgb(249, 38, 114)`（#F92672）、comment `rgb(117, 113, 94)`（#75715E），与 coder-mate Monokai 调色板一致；再切到 `Solarized Light (coder-mate)`：背景 `rgb(253, 246, 227)`（#FDF6E3）、keyword `rgb(38, 139, 210)`（#268BD2）；两次切换状态栏 `WASM 初始化：66.0 ms` / `WASM 分词：32.8 ms` 完全不变（主题切换零重分词）；主题下拉 18 项、3 个 optgroup、375px 无横向溢出、console error 0。
+  - `verify-gate.mjs --site` 退出码 0（23 测试文件 / 186 用例通过，Core 覆盖率 97.56% / 91.88% / 98.71% / 98.88%）。
+  - 远端 CI run `51383774286` success、Pages run `51383774336` success；线上 `https://belos-street.github.io/code-viewer-preview/?preset=rust-queue&lang=rust&theme=cm-monokai` 实测 `data-theme=cm-monokai`、背景 `rgb(39, 40, 34)`、keyword `rgb(249, 38, 114)`、主题下拉 18 项（3 组）、`phase=wasm`、console error 0。
+
+### 16.14 可选收尾：GitHub About、README 截图与计划状态同步（2026-12-24）
+
+按用户指令「计划中提到但非阻塞的可选收尾按建议自行实现」完成以下收尾：
+
+- **GitHub About 更新**：`gh repo edit belos-street/code-viewer-preview` 更新 description 为「Framework-agnostic code viewer: TypeScript Core + Vue 3 / React adapters. Virtual scrolling, plugin system, 17-language highlighting (local JS + coder-mate WASM), 18 themes, search & column highlights.」，topics 新增 `react`、`wasm`、`webassembly`（共 15 个），homepage 保持线上 Pages 地址；`coder-mate-core` About 保持原描述（已含 17 languages / 10 themes / WASM）。
+- **README 截图**：用本机 headless Chrome 对线上 Playground（Rust 预设 + cm-monokai + WASM 引擎）截取 1440×1070 页面图，保存为 `assets/playground.png`（211 KB），根 README.md / README.en.md 顶部加入截图展示。
+- **计划过时章节同步**：§3.5 标注 V1-P3 已完成与实际 API/17 语言/18 主题；§3.6 更新项目定位、18 套主题、截图与 npm 未发布状态；§4 的 V1-P3 / V1-P4 / v1.1 React 行更新实际落地与完成状态；§5.1 / §5.3 的 8 套主题更新为 18 套、控制栏补 17 语言与默认 WASM；§15.6 的 v1.0.0 tag 行改为已完成（见 §15.7）；§16.8 限制说明更新为最终状态（已 push、Pages 构建 WASM、17 语言、18 主题）。
+- **仍待用户确认/未做的事项**：
+  - npm 发布：需用户提供 npm 登录（`npm whoami` 当前 `ENEEDAUTH`，本地 registry 为 npmmirror 需用官方 `https://registry.npmjs.org` 发布）、确认 `@belos-street` scope 归属与版本策略（当前三包 `1.0.0`，`main` 已领先 `v1.0.0` tag；或升 `1.1.0` 新建 tag / Release）、确认发布范围（三包或仅 Core+Vue）及 2FA/OTP 方式；准备就绪后按 Core → Vue → React 顺序发布。
+  - `pull_request` 触发路径仍为配置就绪状态：按项目 AGENTS 不在仓库额外建分支/PR 测试，待后续首个真实 PR 自动验证（`ci.yml` 已含 `pull_request` 触发器）。
+  - React 适配层独立 v1.1 演进属于后续版本立项，不在本轮收尾范围。
