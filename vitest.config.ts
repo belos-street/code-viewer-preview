@@ -24,7 +24,7 @@ export default mergeConfig(
         // Vitest 5 指定 include 后默认统计全部匹配文件（含未被测试 import 的文件），保证分母诚实
         include: ['packages/core/src/**/*.ts'],
         exclude: ['packages/core/src/__tests__/**'],
-        // 计划底线为 Core 语句覆盖率 ≥ 70%（§5.4），门禁在此之上留安全余量防回退
+        // 底线为 Core 语句覆盖率 ≥ 70%，门禁在此之上留安全余量防回退
         thresholds: {
           statements: 90,
           lines: 90,

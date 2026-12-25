@@ -589,7 +589,7 @@ GitHub Actions CI（`.github/workflows/ci.yml`）在 `main` 推送、任意 PR �
 
 Core 覆盖率门禁使用 `@vitest/coverage-v8`（与根 `vitest` 版本严格一致，`5.1.2`），`include` 统计 `packages/core/src/**/*.ts`（排除测试文件；Vitest 5 指定 `include` 后未被测试 import 的源文件也计入分母）：
 
-- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于计划 §5.4「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.56% 语句 / 98.88% 行 / 91.88% 分支 / 98.71% 函数**。
+- 门禁阈值：**语句 ≥ 90%、行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%**，高于「Core 语句覆盖率 ≥ 70%」底线并留防回退余量。当前实测 Core 约为 **97.56% 语句 / 98.88% 行 / 91.88% 分支 / 98.71% 函数**。
 - 报告输出到已 gitignore 的 `coverage/`（终端 text 摘要 + `json-summary`）。
 - `vitest.config.ts` 关闭了 Vitest 5 的 `fsModuleCache`：本仓库 transform 占比很小，避免 pnpm peer 后缀变化或在开关 `--coverage` 之间切换时复用旧模块图导致 `vitest` 双实例。
 

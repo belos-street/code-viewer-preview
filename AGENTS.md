@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.1.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.1.0`，已发布到 npm，annotated tag `v1.1.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.1.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。后续版本变更、推送、新 tag / Release / npm 发布仍需用户明确确认。V1-P3 coder-mate WASM 高亮接入已完成并 push：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），语言下拉与预设覆盖 coder-mate 全部 17 种语言（本地 JS 仅 7 种，扩展语种会提示回退 generic），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
+> 当前状态：**v1.1.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.1.0`，已发布到 npm，annotated tag `v1.1.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.1.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。后续版本变更、推送、新 tag / Release / npm 发布仍需用户明确确认。Core `/plugins` 提供 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（语言下拉与预设覆盖 17 种语言、18 套主题，加载失败/缺失自动降级本地 JS 并展示状态与原因）；`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`，`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS。
 
 ## 概述
 
@@ -9,7 +9,7 @@
 
 - `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、coder-mate WASM 高亮插件工厂（`createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，经 `/plugins` 转发给 Vue / React）、搜索与两份 CSS。
 - `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
-- `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（已随 1.1.0 发布到 npm），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `upgrade_plan.md` §9/§13 与 `code-viewer-adapter-patterns`。
+- `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（已随 1.1.0 发布到 npm），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `code-viewer-adapter-patterns`。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
 
 ## 环境自检与 Bootstrap（首次接手或环境异常时按序执行）
@@ -53,7 +53,7 @@ pnpm test:unit --run
 | 类型检查（根 + 三包） | `pnpm type-check` | 根 `vue-tsc --build`（排除 `packages/react` 由根检查）+ 各包 `tsc` / `vue-tsc`（React 测试由 `packages/react` 自带 `tsc` 严格检查） |
 | Lint | `pnpm lint` | 脚本自带 `--fix` 会改文件；只读检查用 `pnpm exec eslint .` |
 | 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
-| 单测 + Core 覆盖率门禁 | `pnpm test:coverage` | `@vitest/coverage-v8` 按 `include` 统计 `packages/core/src` 全部源文件（含未导入文件），阈值语句/行 ≥90%、分支 ≥85%、函数 ≥95%（高于计划 ≥70% 底线）；`fsModuleCache: false` 防脏缓存串模块图 |
+| 单测 + Core 覆盖率门禁 | `pnpm test:coverage` | `@vitest/coverage-v8` 按 `include` 统计 `packages/core/src` 全部源文件（含未导入文件），阈值语句/行 ≥90%、分支 ≥85%、函数 ≥95%（高于 70% 底线）；`fsModuleCache: false` 防脏缓存串模块图 |
 | 构建库产物 | `pnpm build:lib` | 先 Core 再 Vue 再 React；各自 `vite build` + `tsc/vue-tsc` emit d.ts（React/Vue 复制 Core 两份 CSS） |
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库）；`base` 默认 `/code-viewer-preview/`，可用 `BASE_URL=/ pnpm build` 覆盖为根路径 |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
@@ -87,7 +87,6 @@ CI 与 Pages 约定（`.github/workflows/`）：
 | `code-viewer-plugin-authoring` | `.agents/skills/code-viewer-plugin-authoring/SKILL.md` | 自定义插件、container 合并、缓存失效、WASM/分词注入、SAST/SCA 插件模式 |
 | `code-viewer-adapter-patterns` | `.agents/skills/code-viewer-adapter-patterns/SKILL.md` | Vue 薄壳组件、hooks、render-line、事件与 expose 规范及 React 适配层对齐契约 |
 | `code-viewer-release-gate` | `.agents/skills/code-viewer-release-gate/SKILL.md` | 出口检查脚本 `verify-gate.mjs`、Core 纯净性、`pnpm pack` 双 tgz 冒烟流程 |
-| `code-viewer-plan-workflow` | `.agents/skills/code-viewer-plan-workflow/SKILL.md` | 按 `upgrade_plan.md` 推进阶段、门禁确认、实测回填与本地分批提交 |
 | `belos-street`（grimoire 外部技能） | `.agents/skills/belos-street/skill.md` | 个人编码习惯总纲索引：TS 严格度与 `as` 纪律、LLM 编码边界、8 维 review、10 维项目评测（必须先读下方覆盖规则） |
 | `vue`（grimoire 外部技能） | `.agents/skills/vue/skill.md` | Vue 3.5 `<script setup>` 宏、响应式与内置组件（Teleport / Transition 等）参考，仅用于 `packages/vue` 与 `src/` |
 | `react`（grimoire 外部技能） | `.agents/skills/react/skill.md` | React 19 Hooks（含 `useSyncExternalStore`）、组件模式与 ref / Portal 参考，用于 React 适配层开发与契约评审 |
@@ -112,7 +111,7 @@ CI 与 Pages 约定（`.github/workflows/`）：
    - 「不静默吞错」约束用于新增 Node 脚本、门禁脚本与无法恢复的程序错误（脚本失败必须非零退出，Promise 不得裸奔产生 unhandled rejection）；插件异常处理遵循 `code-viewer-plugin-authoring` 既有契约。
    - TS 严格度方向可直接采用：禁 `as unknown as X` 双重断言、`import type` 导入纯类型、`unknown` 优先于 `any`、单文件 `as` 过多时先改进类型收窄（AGENTS 既有的 DOM 事件目标等边界断言除外）。
 7. **测试与改动范围（参考 `testing-philosophy.md`、`llm-coding-guidelines.md`）**：采用 AAA、「测试行为而非实现」、最小实现与外科式改动（不顺手改无关代码/格式/既有死代码）；**不**为凑 70:20:10 比例硬写 E2E，测试位置与 `@vitest/eslint-plugin` 规则仍按本文件「编码与测试约定」执行。
-8. **软链接说明**：`belos-street/reference/llm-coding-guidelines.md` 末尾指向 `superpowers` 的 2 个 Related 链接是跨包可选阅读，本项目未安装 `superpowers`，忽略即可（本项目管理计划走 `code-viewer-plan-workflow` 与 `upgrade_plan.md`）。
+8. **软链接说明**：`belos-street/reference/llm-coding-guidelines.md` 末尾指向 `superpowers` 的 2 个 Related 链接是跨包可选阅读，本项目未安装 `superpowers`，忽略即可。
 
 ## 场景与 Skill 对应关系
 
@@ -122,7 +121,6 @@ CI 与 Pages 约定（`.github/workflows/`）：
 | 写新插件、改高亮/tokenizer、接 WASM 分词、做缺陷标注卡片或 SAST/SCA 展示插件 | `code-viewer-plugin-authoring` |
 | 改 `code-viewer.vue`、写/改 hooks、改 `render-line.ts`、调整 `code-click` 或 defineExpose、实现 React 适配层 | `code-viewer-adapter-patterns` |
 | 提交前跑门禁、验证构建产物、验证包导出与 README 契约、做 tgz 安装冒烟 | `code-viewer-release-gate` |
-| 开始 P 阶段（如 P3 / P4）、写阶段方案给用户确认、执行阶段并回填实测记录、分阶段提交 | `code-viewer-plan-workflow` |
 | 写/改 `.vue` SFC 宏、`defineModel`、响应式细节或 `Teleport` 等内置组件（仅在 `packages/vue` 与 `src/`） | `code-viewer-adapter-patterns` + `vue`（补充宏与 API 细节，服从 Core 纯净铁律） |
 | Vue `watch`/`computed` 性能与陷阱、浅快照、scoped CSS 插槽样式归属（`packages/vue` 与 `src/`） | `code-viewer-component-practices`（Vue 部分，按需读对应单篇） |
 | 开发/评审 React 适配层（`packages/react`）、`useSyncExternalStore` / Hooks 副作用清理 / ref 句柄 | `code-viewer-adapter-patterns`（React 契约）+ `react` + `code-viewer-component-practices`（React 部分） |
@@ -148,7 +146,6 @@ CI 与 Pages 约定（`.github/workflows/`）：
 - **按逻辑分批提交**：阶段收尾全部出口检查通过后再提交；用 `git reset -q` 清空暂存区后，逐批 `git add -A -- <明确文件路径>` 再 `git commit`，禁止 `git add -A` 不带路径一把梭。
 - **不主动提交的内容**：
   - `.trae-html-share-packages/`、本地临时打包 `.tgz`、根 `dist/`、各包 `dist/`、`coverage/` 覆盖率报告（均已 ignore 或属本地产物）。
-  - `upgrade/` 计划文档默认不混入代码提交（仅当用户明确要求提交 plan 文档时单独提交）。
   - 本机临时测试脚本、截图临时目录放在 `/tmp` 或工作区外并清理干净，不留在仓库里。
 - 若工作区已有用户未提交改动，先 `git status --short` 识别并避开，不要回滚或顺手提交别人的改动。
 
@@ -167,4 +164,4 @@ CI 与 Pages 约定（`.github/workflows/`）：
    node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
    ```
 3. 涉及页面或交互改动时，用真实浏览器（Chrome DevTools MCP）验证后再删旧文件或宣告完成：桌面与 375px 移动视口无页面横向溢出（`document.documentElement.scrollWidth <= window.innerWidth`）、所有表单控件有 `<label>` 或 `aria-label`、交互结果有 DOM 证据、`list_console_messages` 无 error。注意每次只发一条浏览器工具调用（并行读写同一页会竞态），`evaluate_script` 里只写纯 JS 不写 TS `as` 断言，只用于读取检查。
-4. 完成后回填 `upgrade/v1.0/upgrade_plan.md` 对应章节的 checkbox 与实测记录（命令结果、测试数、耗时/基准、commit hash、浏览器证据）。
+4. 完成后记录真实命令输出、测试数、耗时/基准、commit hash 与浏览器证据（写入对应文档或提交/发布说明）。

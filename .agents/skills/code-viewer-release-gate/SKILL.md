@@ -24,9 +24,9 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 
 脚本内 lint 用的是 `pnpm exec eslint .`（**不带 `--fix`**），用于验收时不会暗中改源码；日常开发想自动修格式仍可单独跑 `pnpm lint`。脚本内单测直接跑 `pnpm test:coverage`（一次执行全部用例并检查 Core 覆盖率阈值），避免重复跑两遍测试。
 
-Core 覆盖率门禁（`vitest.config.ts` `test.coverage` + `@vitest/coverage-v8`，与根 `vitest` 版本严格一致）：`include` 覆盖 `packages/core/src/**/*.ts`（排除 `__tests__`），Vitest 5 指定 `include` 后默认把未被测试 import 的文件也计入分母（不要再写已被移除的 `coverage.all`）；阈值为语句 / 行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%（高于计划 §5.4 的语句 ≥ 70% 底线并留防回退余量），产物写入已 gitignore 的 `coverage/`。`vitest.config.ts` 显式关闭了 Vitest 5 的 `fsModuleCache`，防止磁盘模块缓存串用 pnpm peer 后缀或覆盖率开关切换前的旧模块图。
+Core 覆盖率门禁（`vitest.config.ts` `test.coverage` + `@vitest/coverage-v8`，与根 `vitest` 版本严格一致）：`include` 覆盖 `packages/core/src/**/*.ts`（排除 `__tests__`），Vitest 5 指定 `include` 后默认把未被测试 import 的文件也计入分母（不要再写已被移除的 `coverage.all`）；阈值为语句 / 行 ≥ 90%、分支 ≥ 85%、函数 ≥ 95%（高于语句 ≥ 70% 底线并留防回退余量），产物写入已 gitignore 的 `coverage/`。`vitest.config.ts` 显式关闭了 Vitest 5 的 `fsModuleCache`，防止磁盘模块缓存串用 pnpm peer 后缀或覆盖率开关切换前的旧模块图。
 
-如果只想手动逐条跑（例如需要把真实命令输出贴进 plan 记录），依次执行：
+如果只想手动逐条跑（例如需要把真实命令输出记录到提交/发布说明），依次执行：
 
 ```bash
 pnpm type-check

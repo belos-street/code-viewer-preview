@@ -614,7 +614,7 @@ GitHub Actions CI (`.github/workflows/ci.yml`) runs on pushes to `main`, pull re
 5. `pnpm build:lib`
 6. `pnpm build` (builds the Playground into root `dist/`)
 
-Core coverage gate (`@vitest/coverage-v8`, exact same version as `vitest`): `include` covers all `packages/core/src/**/*.ts` runtime files (excluding tests, including files not imported by tests). Thresholds exceed the v1.0 plan floor of ≥70% statements:
+Core coverage gate (`@vitest/coverage-v8`, exact same version as `vitest`): `include` covers all `packages/core/src/**/*.ts` runtime files (excluding tests, including files not imported by tests). Thresholds exceed the ≥70% statements baseline:
 
 - Statements ≥ **90%**, Lines ≥ **90%**, Branches ≥ **85%**, Functions ≥ **95%** (current measured Core baseline: ~97.56% statements / ~98.88% lines / ~91.88% branches / ~98.71% functions).
 - `fsModuleCache` is disabled in `vitest.config.ts` so pnpm peer-suffix changes or toggling `--coverage` never reuse a stale module graph.
