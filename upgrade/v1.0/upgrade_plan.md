@@ -1718,3 +1718,38 @@ type TokensResult = { tokens?: WasmToken[][]; error?: string }
   - npm 发布：需用户提供 npm 登录（`npm whoami` 当前 `ENEEDAUTH`，本地 registry 为 npmmirror 需用官方 `https://registry.npmjs.org` 发布）、确认 `@belos-street` scope 归属与版本策略（当前三包 `1.0.0`，`main` 已领先 `v1.0.0` tag；或升 `1.1.0` 新建 tag / Release）、确认发布范围（三包或仅 Core+Vue）及 2FA/OTP 方式；准备就绪后按 Core → Vue → React 顺序发布。
   - `pull_request` 触发路径仍为配置就绪状态：按项目 AGENTS 不在仓库额外建分支/PR 测试，待后续首个真实 PR 自动验证（`ci.yml` 已含 `pull_request` 触发器）。
   - React 适配层独立 v1.1 演进属于后续版本立项，不在本轮收尾范围。
+
+---
+
+## 17. v1.1.0 版本升级、GitHub Release 与 npm 首发记录（2026-12-25）
+
+用户确认：npm 已登录（`aa1213889`，`belos-street` org owner）；版本策略选「升 1.1.0 并 tag/Release 后发布」；发布范围选「三包全部发布」。
+
+### 17.1 版本升级与发布准备
+
+- 提交 `a219989` `chore(release): 三包锁步升级 1.1.0 并准备 npm 发布`（已 push `origin/main`）：
+  - `packages/core/package.json`、`packages/vue/package.json`、`packages/react/package.json` 版本由 `1.0.0` 升到 `1.1.0`，并补充 `homepage` / `repository.directory` / `bugs` / `keywords` 元数据；每包新增 `LICENSE`（MIT）副本，`packages/vue/README.md` 与 `packages/react/README.md` 补齐包级 README（`packages/core/README.md` 更新版本与 npm 发布状态）。
+  - 根 `README.md` / `README.en.md`、`AGENTS.md`、`packages/core/README.md`、Docs / API 场景片段、skills（release-gate / plan-workflow）同步 1.1.0 与 npm 已发布状态。
+  - 本机 `pnpm install --frozen-lockfile` 通过（lockfile 未变），`verify-gate.mjs --site` 退出码 0（23 文件 / 186 用例，Core 覆盖率 97.56% 语句 / 98.88% 行 / 91.88% 分支 / 98.71% 函数）。
+  - `pnpm pack` 三包 tarball 校验：`@belos-street/code-viewer-core-1.1.0.tgz`（57.8 kB / 213.1 kB unpacked / 42 files）、`@belos-street/code-viewer-1.1.0.tgz`（21 kB / 21 files）、`@belos-street/code-viewer-react-1.1.0.tgz`（22 kB / 21 files）；`workspace:*` 已重写为 `@belos-street/code-viewer-core: "1.1.0"`，均含 `LICENSE`、`README.md`、`dist/style.css`、`dist/plugin/style.css`。
+- 远端 CI run `51729575017` success、Pages run `51729574955` success（均对应 `a219989`）。
+- 发布前已核查 `gh repo view`：About 描述与 topics 已在 §16.14 更新；`v1.0.0` tag 未触碰。
+
+### 17.2 tag 与 GitHub Release
+
+- annotated tag `v1.1.0` 指向 `a219989`，已推送 `origin v1.1.0`（未使用 `--tags` 通配，`v1.0.0` 保持指向 `891c8f6`）。
+- GitHub Release `v1.1.0` 已发布：<https://github.com/belos-street/code-viewer-preview/releases/tag/v1.1.0>，notes 包含 coder-mate WASM、17 语言、18 主题、默认 WASM/降级、Pages WASM 部署、兼容性与验证数据。
+
+### 17.3 npm 首发记录
+
+- 首次直接用网页登录态发布 Core 被 2FA 拦截（PUT 返回 403，提示需 OTP 或 bypass 2FA 的 granular token）。
+- 用户在本地工作区 `.env` 提供 granular npm token（`.env` 已加入 `.gitignore`，不入库；token 未出现在提交或输出中），通过临时 `--userconfig` + `${ENV}` 展开方式注入，未写入仓库。
+- 按依赖顺序发布三包（`--registry=https://registry.npmjs.org --access public`）：
+  - `@belos-street/code-viewer-core@1.1.0` → PUT 202 Accepted（npm 异步处理，约 5 分钟后 registry 可查）
+  - `@belos-street/code-viewer@1.1.0` → PUT 202 Accepted
+  - `@belos-street/code-viewer-react@1.1.0` → PUT 202 Accepted
+- 官方 registry 核验（`npm view ...@1.1.0 --registry=https://registry.npmjs.org`）：
+  - 三包 `version = 1.1.0`、`dist-tags.latest = 1.1.0`（registry 同时含 npm 异步发布产生的 `0.0.0-stage` 占位版本，`latest` 正确指向 `1.1.0`）。
+  - Core `dependencies.mitt = ^3.0.1`；Vue `dependencies.@belos-street/code-viewer-core = 1.1.0`、`peerDependencies.vue = ^3.5.0`；React 核心依赖同上、`peerDependencies.react / react-dom = ^18.0.0 || ^19.0.0`；三包 `license = MIT`、`repository.directory` 与 `homepage` 正确。
+- 全新临时工程 `npm install --registry=https://registry.npmjs.org @belos-street/code-viewer@1.1.0 @belos-street/code-viewer-react@1.1.0 react@19 react-dom@19 vue@3.5` 成功（added 30 packages in 14s），`@belos-street/code-viewer` / `@belos-street/code-viewer-react` 均为 `1.1.0`，依赖解析到的 `@belos-street/code-viewer-core` 版本为 `1.1.0`（来自官方 npm，无本地 override）。
+- 临时文件 `/tmp/cv-release-110`、`/tmp/npmrc-cv-publish`、发布说明临时文件与冒烟目录均已清理；`.gitignore` 新增 `.env` 忽略规则并随收尾提交入库。
