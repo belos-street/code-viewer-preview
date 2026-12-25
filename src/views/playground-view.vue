@@ -202,6 +202,8 @@ const scrollToResult = (index: number) => {
   }
 }
 
+/** code-click 浮窗仅是缺陷标注场景的交互示例，切换其他场景 / 代码预设时不启用 */
+const codeClickSupported = computed(() => selectedTemplateId.value === 'defects')
 const codeClickEnabled = ref(true)
 const codeClickPopupVisible = ref(false)
 const codeClickPayload = ref<CodeClickPayload | null>(null)
@@ -211,10 +213,18 @@ const closeCodePopup = () => {
 }
 
 const handleCodeClick = (payload: CodeClickPayload) => {
-  if (!codeClickEnabled.value) return
+  if (!codeClickSupported.value || !codeClickEnabled.value) return
   codeClickPayload.value = payload
   codeClickPopupVisible.value = true
 }
+
+watch(codeClickSupported, (supported) => {
+  if (supported) {
+    codeClickEnabled.value = true
+    return
+  }
+  closeCodePopup()
+})
 
 watch(codeClickEnabled, (enabled) => {
   if (!enabled) closeCodePopup()
@@ -570,7 +580,7 @@ onBeforeUnmount(() => {
         <div class="pane-caption">
           <span>{{ t('previewLabel') }}</span>
           <div class="preview-tools">
-            <label class="inline-popup-toggle">
+            <label v-if="codeClickSupported" class="inline-popup-toggle">
               <input v-model="codeClickEnabled" type="checkbox" />
               <span>点击浮窗</span>
             </label>
