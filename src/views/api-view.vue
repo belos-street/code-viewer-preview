@@ -14,7 +14,7 @@ const framework = ref<'vue' | 'react'>('vue')
 const sections = computed<TableSection[]>(() => {
   const exposeHint =
     framework.value === 'react'
-      ? 'React 本地包已实现（目标 v1.1，npm 未发布）：通过 forwardRef + useImperativeHandle 暴露同名 5 项（React 中 useRef.current 访问）'
+      ? 'React 包已实现（1.1.0 发布到 npm）：通过 forwardRef + useImperativeHandle 暴露同名 5 项（React 中 useRef.current 访问）'
       : 'Vue 3 通过模板 ref 访问：const viewerRef = ref<InstanceType<typeof CodeViewer> | null>(null)'
 
   return [
@@ -35,7 +35,7 @@ const sections = computed<TableSection[]>(() => {
       title: '行盒子渲染：#line-box 插槽（Vue）/ renderBox prop（React）',
       hint:
         framework.value === 'react'
-          ? 'React 本地包已实现：<CodeViewer renderBox={(ctx) => <YourCard data={ctx.meta.boxData} />} />（入参同为 LineBoxRenderProps）'
+          ? 'React 包已实现（1.1.0）：<CodeViewer renderBox={(ctx) => <YourCard data={ctx.meta.boxData} />} />（入参同为 LineBoxRenderProps）'
           : 'Vue 声明式模板：<CodeViewer><template #line-box="{ line, meta, viewModel }">…</template></CodeViewer>（无需 h()）',
       headers: ['接口 / 字段', '类型', '说明'],
       rows: [

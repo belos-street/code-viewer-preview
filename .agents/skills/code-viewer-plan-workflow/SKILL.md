@@ -21,7 +21,7 @@ description: 按 upgrade_plan 阶段计划推进开发、门禁确认、实测�
 ## 本地分批 commit 规范
 
 - 默认**只本地 commit，绝不 push**。不 `git commit --amend`、不 rebase、不 reset 已提交历史（工作区未提交的 `git reset -q` 只用于清空暂存区是可以的）。
-- **P4 远端与发布动作单独授权**：V1-P4 的「纯本地工程收口」只包含覆盖率门禁、CI / Pages 工作流文件、中英文文档与旧 `build-docs.mjs` 清理。`git push`、版本升 `1.0.0`（含 React 是否同步锁步）、打 `v1.0.0` tag、创建 GitHub Release、npm publish 均属于远端/发布副作用，必须等用户明确确认后单独执行，不得混入本地收口 commit 或自动顺带做掉。
+- **远端与发布动作单独授权**：`git push`、版本升级、打 tag、创建 GitHub Release、npm publish 均属于远端/发布副作用，必须等用户明确确认后单独执行，不得混入本地收口 commit 或自动顺带做掉。`1.0.0` 与 `1.1.0` 已按用户确认完成发布（`1.1.0` 含三包 npm 首发）；后续版本与发布动作仍遵循单独授权边界。
 - 严格按计划在 `提交批次` 里写好的顺序与 commit message 分批提交；若某文件跨两个主题，按「让每个批次内聚、主题名与内容相符」归类，必要时在 commit body 第二段（多个 `-m`）补充说明，不随意改用户已确认的标题。
 - 每批提交用显式路径暂存：
 

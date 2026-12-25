@@ -33,7 +33,7 @@ const plugins = [LineNumberPlugin, SyntaxHighlightPlugin]
   </div>
 </template>`
 
-const reactQuickStart = `// React 包本地代码已实现（npm 未发布，目标 v1.1），与 Vue 共享同一 Core 与插件
+const reactQuickStart = `// React 包已发布（1.1.0），与 Vue 共享同一 Core 与插件
 import { useRef } from 'react'
 import { CodeViewer, CodeViewerTheme, type CodeViewerHandle } from '@belos-street/code-viewer-react'
 import { LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-react/plugin'
@@ -247,7 +247,7 @@ const isFindingList = (v: unknown): v is Finding[] =>
   </div>
 </template>`
 
-const declarativeBoxReactSnippet = `// React 本地包已实现该契约（npm 未发布，目标 v1.1）：renderBox 与 Vue #line-box 入参同为 LineBoxRenderProps
+const declarativeBoxReactSnippet = `// React 包已实现该契约（已随 1.1.0 发布到 npm）：renderBox 与 Vue #line-box 入参同为 LineBoxRenderProps
 import { useMemo } from 'react'
 import { CodeViewer, type LineBoxRenderProps, type RawCodeLine } from '@belos-street/code-viewer-react'
 import { ColumnHighlightPlugin, LineBgColorPlugin, LineNumberPlugin, SyntaxHighlightPlugin } from '@belos-street/code-viewer-react/plugin'

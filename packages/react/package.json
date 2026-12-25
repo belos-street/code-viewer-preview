@@ -1,6 +1,6 @@
 {
   "name": "@belos-street/code-viewer-react",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "React 18/19 code viewer component built on @belos-street/code-viewer-core — virtual scrolling, plugin system, syntax highlighting, code search and themes.",
   "type": "module",
   "main": "./dist/index.js",
@@ -32,6 +32,25 @@
   ],
   "sideEffects": [
     "**/*.css"
+  ],
+  "homepage": "https://belos-street.github.io/code-viewer-preview/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/belos-street/code-viewer-preview.git",
+    "directory": "packages/react"
+  },
+  "bugs": {
+    "url": "https://github.com/belos-street/code-viewer-preview/issues"
+  },
+  "keywords": [
+    "react",
+    "react18",
+    "react19",
+    "code-viewer",
+    "syntax-highlighting",
+    "virtual-scroll",
+    "code-search",
+    "plugin-system"
   ],
   "license": "MIT",
   "publishConfig": {

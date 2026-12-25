@@ -49,7 +49,7 @@ pnpm build
 
 ## 三包（或双包）tgz `pnpm pack` 冒烟（对外安装消费验证必做）
 
-Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override 被找到。步骤：
+外部工程验证未发布改动或离线消费时，用本地 tgz 让 Core 通过 override 被找到（已发布版本可直接 npm 安装）。步骤：
 
 1. 先 `pnpm build:lib`（保证 Vue/React `dist` 里的 CSS 是从最新 Core `dist` 复制来的），再打包到 `/tmp` 临时目录（不留在包根目录）：
    ```bash
@@ -61,11 +61,11 @@ Monorepo 未发布到 npm，外部工程验证必须让 Core tgz 通过 override
    ```
 2. 解包检查两个 tgz 内 `package/package.json` 的 `"@belos-street/code-viewer-core": "workspace:*"` 已被 pnpm 重写为具体版本号，且包含 `dist` 与 `LICENSE`（若有）。
 3. 在系统临时目录（如 `mktemp -d`）建全新最小 Vue 3 + Vite + TS 消费工程：
-   - `package.json` 用 `"file:/tmp/.../belos-street-code-viewer-<实际版本>.tgz"`（注意 scoped 包名打包文件名形如 `belos-street-code-viewer-1.0.0.tgz`，不含 `@` 与 `/`）声明依赖（以及 vue、devDependencies typescript / vue-tsc / vite / @vitejs/plugin-vue）。若临时工程开启 `skipLibCheck: false` 严格校验包 `.d.ts`，测试夹具里的 `boxHeight: 'auto'` 字面量需用 `satisfies RawCodeLine[]` 保留字面量类型，避免被 TS  widen 成 `string`。
+   - `package.json` 用 `"file:/tmp/.../belos-street-code-viewer-<实际版本>.tgz"`（注意 scoped 包名打包文件名形如 `belos-street-code-viewer-1.1.0.tgz`，不含 `@` 与 `/`）声明依赖（以及 vue、devDependencies typescript / vue-tsc / vite / @vitejs/plugin-vue）。若临时工程开启 `skipLibCheck: false` 严格校验包 `.d.ts`，测试夹具里的 `boxHeight: 'auto'` 字面量需用 `satisfies RawCodeLine[]` 保留字面量类型，避免被 TS  widen 成 `string`。
    - **必须在临时工程的 `pnpm-workspace.yaml` 写 overrides**（pnpm 12 忽略 `package.json` 的 `pnpm` 字段）：
      ```yaml
      overrides:
-       '@belos-street/code-viewer-core': file:/绝对路径/belos-street-code-viewer-core-1.0.0.tgz
+       '@belos-street/code-viewer-core': file:/绝对路径/belos-street-code-viewer-core-1.1.0.tgz
      ```
      若临时工程报构建脚本审批错误，同文件补 `allowBuilds: { esbuild: true }`。
    - `pnpm install` 后确认 Core 解析到本地 tgz 而不是 registry：pnpm 默认隔离 `node_modules` **不会把间接依赖 Core 软链到消费工程顶层 `node_modules/@belos-street/`**，且 macOS BSD `readlink` 不支持 `-f`。用 Node `createRequire` 从适配包目录解析最可靠：

@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.0.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.0.0`，annotated tag `v1.0.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.0.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。**npm 未发布（默认不发）**，版本后续变更、推送、新 tag / Release / npm 发布均需用户明确确认。V1-P3 coder-mate WASM 高亮接入已本地完成（未 push）：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），语言下拉与预设覆盖 coder-mate 全部 17 种语言（本地 JS 仅 7 种，扩展语种会提示回退 generic），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
+> 阶段计划单一事实来源：`upgrade/v1.0/upgrade_plan.md`（已完成 V1-P0、P1、P2、§10–§14 与 §15 发布推进：**v1.1.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.1.0`，已发布到 npm，annotated tag `v1.1.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.1.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。后续版本变更、推送、新 tag / Release / npm 发布仍需用户明确确认。V1-P3 coder-mate WASM 高亮接入已完成并 push：Core `/plugins` 新增 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（可切换本地 JS 对比耗时），语言下拉与预设覆盖 coder-mate 全部 17 种语言（本地 JS 仅 7 种，扩展语种会提示回退 generic），加载失败/缺失自动降级本地 JS 并展示状态与原因，`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`；`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS）。
 
 ## 概述
 
@@ -9,7 +9,7 @@
 
 - `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、coder-mate WASM 高亮插件工厂（`createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，经 `/plugins` 转发给 Vue / React）、搜索与两份 CSS。
 - `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
-- `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（本地包已实现，目标 v1.1 发布），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `upgrade_plan.md` §9/§13 与 `code-viewer-adapter-patterns`。
+- `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（已随 1.1.0 发布到 npm），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `upgrade_plan.md` §9/§13 与 `code-viewer-adapter-patterns`。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
 
 ## 环境自检与 Bootstrap（首次接手或环境异常时按序执行）
@@ -66,7 +66,7 @@ CI 与 Pages 约定（`.github/workflows/`）：
 
 - `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
 - `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流在 `pnpm build` 前会 checkout `belos-street/coder-mate-core`（固定提交 SHA）、通过 `actions/setup-go@v6` 安装 Go `1.26.1`（与 `wasm_exec.js` 匹配）+ 执行 `pnpm sync:wasm --core ./coder-mate-core`，把 WASM 产物随 `dist/wasm/` 一起部署，线上默认引擎即真实 WASM；`ci.yml` 不依赖 Go / WASM。升级 coder-mate-core 导出或 Go 版本时需同步更新 `pages.yml` 中固定的 SHA / Go 版本；本地缺 WASM 产物时仍自动降级本地 JS。
-- P4 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行（默认**不发 npm**，走 GitHub Pages + GitHub Release）。当前用户已确认三包家族锁步升 `1.0.0`（含 React）并授权先 `git push` 跑 CI / Pages；tag 与 Release 须等 CI / Pages 远端跑绿后再经确认执行。
+- 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行。`1.0.0` 与 `1.1.0` 均已按用户确认完成 GitHub Release（`1.1.0` 同时完成 npm 三包发布）；后续版本与发布动作仍须单独确认。
 
 ## 架构铁律（违反即返工）
 

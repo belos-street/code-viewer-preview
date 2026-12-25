@@ -1,6 +1,6 @@
 {
   "name": "@belos-street/code-viewer-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Framework-agnostic core engine, virtual scrolling math, plugins and syntax tokenizers for code-viewer.",
   "type": "module",
   "main": "./dist/index.js",
@@ -32,6 +32,24 @@
   ],
   "sideEffects": [
     "**/*.css"
+  ],
+  "homepage": "https://belos-street.github.io/code-viewer-preview/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/belos-street/code-viewer-preview.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/belos-street/code-viewer-preview/issues"
+  },
+  "keywords": [
+    "code-viewer",
+    "syntax-highlighting",
+    "virtual-scroll",
+    "code-search",
+    "plugin-system",
+    "typescript",
+    "wasm"
   ],
   "license": "MIT",
   "publishConfig": {

@@ -6,7 +6,7 @@
 
 ![code-viewer Playground workbench (Rust highlighting + coder-mate Monokai theme)](./assets/playground.png)
 
-A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.0.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests; the default release channel is **GitHub Pages + GitHub Release**, and **they are not published to npm**.
+A **framework-agnostic Core + thin framework adapters** code viewer. The repository ships three packages at lockstep version **`1.1.0`**: Core (`@belos-street/code-viewer-core`), Vue 3 (`@belos-street/code-viewer`), and React 18/19 (`@belos-street/code-viewer-react`). All three are verified with unit tests, cross-framework DOM parity tests, and local tarball (`pnpm pack`) smoke tests, and are published to npm at `1.1.0`.
 
 Built-in capabilities: prefix-sum virtual scrolling with variable-height line boxes, plugin system, 7 local syntax tokenizers plus `generic` (pluggable custom / WASM tokenizer functions), 18 built-in themes (8 general + 10 coder-mate palettes) plus custom CSS themes, code search, column highlights, line background colors, `code-click` events with line/column/range/coordinates, and declarative line boxes (`meta.boxData`). The companion Go FSM engine [coder-mate-core](https://github.com/belos-street/coder-mate-core) can be plugged in as an optional WASM highlighting backend (`createWasmSyntaxHighlightPlugin`) with automatic fallback to local JS.
 
@@ -40,9 +40,9 @@ pnpm sync:wasm                  # Optional: compile coder-mate.wasm + matching w
 
 ## Installation and styles
 
-### npm installation (after packages are published)
+### npm installation
 
-If the packages are published to npm in the future, install the adapter package for your framework (Core is installed automatically as a dependency). **npm is not published right now** — the default release channel is GitHub Pages + GitHub Release:
+All three packages are published to npm at `1.1.0`; install the adapter package for your framework (Core is installed automatically as a dependency):
 
 ```bash
 # Vue 3
@@ -52,9 +52,9 @@ pnpm add @belos-street/code-viewer
 pnpm add @belos-street/code-viewer-react
 ```
 
-### Trying locally before npm release (local tgz + overrides)
+### Local tgz development (optional)
 
-Because Core is not on the npm registry yet, installing only the Vue or React tarball in an external project would make pnpm try to fetch Core from the registry. Use local tarballs plus `overrides` in `pnpm-workspace.yaml`:
+When testing unreleased changes or working offline, pack local tarballs and use `overrides` in `pnpm-workspace.yaml`:
 
 ```bash
 # In this repository
@@ -71,8 +71,8 @@ In your consumer project (a standalone pnpm project with `vue` or `react` / `rea
 ```json
 {
   "dependencies": {
-    "@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-1.0.0.tgz",
-    "@belos-street/code-viewer-react": "file:/tmp/cv-packs/belos-street-code-viewer-react-1.0.0.tgz"
+    "@belos-street/code-viewer": "file:/tmp/cv-packs/belos-street-code-viewer-1.1.0.tgz",
+    "@belos-street/code-viewer-react": "file:/tmp/cv-packs/belos-street-code-viewer-react-1.1.0.tgz"
   }
 }
 ```
@@ -80,10 +80,10 @@ In your consumer project (a standalone pnpm project with `vue` or `react` / `rea
 ```yaml
 # Consumer project's pnpm-workspace.yaml (pnpm 12 ignores the "pnpm" field in package.json)
 overrides:
-  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-1.0.0.tgz
+  '@belos-street/code-viewer-core': file:/tmp/cv-packs/belos-street-code-viewer-core-1.1.0.tgz
 ```
 
-The `file:` filenames above match the current `1.0.0` versions; always check the actual filenames printed by `pnpm pack`. Run `pnpm install` in the consumer project.
+The `file:` filenames above match the current `1.1.0` versions; always check the actual filenames printed by `pnpm pack`. Run `pnpm install` in the consumer project.
 
 ### Explicit CSS imports
 
@@ -638,7 +638,7 @@ node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --static-on
 ## Browser support and release status
 
 - **Browser support**: modern evergreen desktop and mobile browsers supporting ES2022 and `ResizeObserver` (current Chrome, Edge, Firefox and Safari releases). Smooth scrolling respects `prefers-reduced-motion`.
-- **Release status**: all three packages (`@belos-street/code-viewer-core`, `@belos-street/code-viewer`, and `@belos-street/code-viewer-react`) share the lockstep version **`1.0.0`** (React ships together with Core and Vue in family lockstep). The default release flow is GitHub Pages + GitHub Release: pushing `main` runs CI and the Pages workflow first, and only after both CI and Pages are green is the `v1.0.0` tag created and a GitHub Release published. **npm publishing is off by default** (if ever enabled, publish in Core → Vue → React dependency order).
+- **Release status**: all three packages (`@belos-street/code-viewer-core`, `@belos-street/code-viewer`, and `@belos-street/code-viewer-react`) share the lockstep version **`1.1.0`** and are published to npm; annotated tag `v1.1.0` and the GitHub Release are published, and GitHub Pages serves the real coder-mate WASM engine. Pushing `main` runs CI and the Pages workflow automatically.
 
 ## Migrating from v0.1 to v1.0
 
