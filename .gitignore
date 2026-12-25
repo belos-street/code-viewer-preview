@@ -31,8 +31,6 @@ coverage
 *.sw?
 .env
 
-
-
 *.tsbuildinfo
 
 # 本地 pnpm sync:wasm 产物（从 coder-mate-core 编译，不入库；缺失时 Playground 自动降级本地 JS）
