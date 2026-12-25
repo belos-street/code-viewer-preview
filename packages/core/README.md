@@ -56,7 +56,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 
 ## 发布状态
 
-当前包版本 `1.1.0`（Core / Vue / React 三包家族锁步），已发布到 npm 与 GitHub Release；线上 Playground 使用 coder-mate WASM 引擎。如需本地联调未发布改动，请在 `pnpm build:lib` 后执行 `pnpm pack`，并在消费工程的 `pnpm-workspace.yaml` 中用 `overrides` 将 `@belos-street/code-viewer-core` 指向本地 tgz（具体步骤见仓库根 `README.md`）。
+当前包版本 `1.1.0`，与 `@belos-street/code-viewer`、`@belos-street/code-viewer-react` 锁步发布到 npm。
 
 ## 许可证
 
