@@ -1,7 +1,7 @@
 # code-viewer 项目 Agent 指南
 
 > 所有命令默认在**项目根目录** `/Users/belos/code/personal/code-viewer-preview` 下执行。
-> 当前状态：**v1.1.0 已正式发布** —— Core / Vue / React 三包家族锁步 `1.1.0`，已发布到 npm，annotated tag `v1.1.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.1.0> 已发布，线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。后续版本变更、推送、新 tag / Release / npm 发布仍需用户明确确认。Core `/plugins` 提供 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（语言下拉与预设覆盖 17 种语言、18 套主题，加载失败/缺失自动降级本地 JS 并展示状态与原因；WASM 分块按需分词通过 `codeToTokensChunk` 跨块传递 FSM 状态，默认每块 100 行 + 块级 LRU 与独立状态链，10k / 50k 压测仍保持真实 WASM，远距离跳转先乐观渲染、前驱状态确认后自动校正）；`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`，`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS。
+> 当前状态：**v1.2.0 已正式发布（GitHub Release）** —— Core / Vue / React 三包家族锁步 `1.2.0`，annotated tag `v1.2.0` 与 GitHub Release <https://github.com/belos-street/code-viewer-preview/releases/tag/v1.2.0> 已发布（npm 最新发布版本仍为 `1.1.0`，`1.2.0` 未发布 npm），线上 Pages <https://belos-street.github.io/code-viewer-preview/> 已自动部署并通过验收；远端 CI 与 Pages 全绿。后续版本变更、推送、新 tag / Release / npm 发布仍需用户明确确认。Core `/plugins` 提供 `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，Playground **默认使用 coder-mate WASM**（语言下拉与预设覆盖 17 种语言、18 套主题，加载失败/缺失自动降级本地 JS 并展示状态与原因；WASM 分块按需分词通过 `codeToTokensChunk` 跨块传递 FSM 状态，默认每块 100 行 + 块级 LRU 与独立状态链，10k / 50k 压测仍保持真实 WASM，远距离跳转先乐观渲染、前驱状态确认后自动校正）；`pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被忽略的 `public/wasm/`，`.wasm` 与 `wasm_exec.js` 不入库，CI 不依赖 WASM；Pages 工作流构建前 checkout coder-mate-core（固定提交）并用 setup-go 执行 `pnpm sync:wasm` 部署 WASM，缺失时仍自动降级本地 JS。
 
 ## 概述
 
@@ -69,7 +69,7 @@ CI 与 Pages 约定（`.github/workflows/`）：
 
 - `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，`verify` job 依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`；`e2e` job 安装 Chromium 跑 `pnpm test:e2e:playground`（不依赖 Go / WASM）；`e2e-wasm` job 仅在 `main` 推送、手动触发或 PR 带 `wasm-e2e` label 时运行，checkout `coder-mate-core` 固定提交 + Go 1.26.1 + `pnpm sync:wasm` 后跑 `pnpm test:e2e:wasm`；`benchmark` job 仅在非 PR 事件运行，构建后跑 `pnpm bench:browser`，上传 `benchmark-results/` artifact 并把 Markdown 写入 job summary（不卡阈值）。
 - `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流在 `pnpm build` 前会 checkout `belos-street/coder-mate-core`（固定提交 SHA）、通过 `actions/setup-go@v6` 安装 Go `1.26.1`（与 `wasm_exec.js` 匹配）+ 执行 `pnpm sync:wasm --core ./coder-mate-core`，把 WASM 产物随 `dist/wasm/` 一起部署，线上默认引擎即真实 WASM；`ci.yml` 不依赖 Go / WASM。升级 coder-mate-core 导出或 Go 版本时需同步更新 `pages.yml` 中固定的 SHA / Go 版本；本地缺 WASM 产物时仍自动降级本地 JS。
-- 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行。`1.0.0` 与 `1.1.0` 均已按用户确认完成 GitHub Release（`1.1.0` 同时完成 npm 三包发布）；后续版本与发布动作仍须单独确认。
+- 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行。`1.0.0`、`1.1.0` 与 `1.2.0` 均已按用户确认完成 GitHub Release（`1.1.0` 同时完成 npm 三包发布；`1.2.0` 未发布 npm）；后续版本与发布动作仍须单独确认。
 
 ## 架构铁律（违反即返工）
 

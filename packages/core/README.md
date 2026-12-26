@@ -60,7 +60,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 
 ## 发布状态
 
-当前包版本 `1.1.0`，与 `@belos-street/code-viewer`、`@belos-street/code-viewer-react` 锁步发布到 npm。
+当前包版本 `1.2.0`（GitHub Release `v1.2.0`），与 `@belos-street/code-viewer`、`@belos-street/code-viewer-react` 锁步发布；npm 最新发布版本为 `1.1.0`。
 
 ## 许可证
 

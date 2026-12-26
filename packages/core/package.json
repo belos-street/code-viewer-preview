@@ -1,6 +1,6 @@
 {
   "name": "@belos-street/code-viewer-core",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Framework-agnostic core engine, virtual scrolling math, plugins and syntax tokenizers for code-viewer.",
   "type": "module",
   "main": "./dist/index.js",
