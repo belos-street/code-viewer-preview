@@ -16,6 +16,9 @@ docs/
 *.tgz
 coverage
 *.local
+test-results
+playwright-report
+benchmark-results
 
 /cypress/videos/
 /cypress/screenshots/
