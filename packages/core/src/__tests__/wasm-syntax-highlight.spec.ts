@@ -60,6 +60,45 @@ const createFakeEngine = () => {
   return { engine, calls }
 }
 
+const createFakeChunkEngine = () => {
+  const chunkCalls: Array<{ code: string; lang: string; state: string; startLine: number }> = []
+  const fullCalls: Array<{ code: string; lang: string }> = []
+  const engine: CoderMateWasmEngine = {
+    codeToTokens(code, lang) {
+      fullCalls.push({ code, lang })
+      return { tokens: [] }
+    },
+    codeToTokensChunk(code, lang, options) {
+      const state = options?.state ?? ''
+      const startLine = options?.startLine ?? 1
+      chunkCalls.push({ code, lang, state, startLine })
+      let inComment = state === 'in-comment'
+      const lines = code.split('\n')
+      const rows: CoderMateWasmTokenRow[] = lines.map((line, rowIndex) => {
+        const tokens: CoderMateWasmToken[] = []
+        const opens = line.includes('/*')
+        const closes = line.includes('*/')
+        const isComment = inComment || opens
+        if (opens) inComment = true
+        if (closes) inComment = false
+        if (line.length > 0) {
+          tokens.push({
+            text: line,
+            scope: isComment ? 'comment.block.js' : 'variable.identifier.js',
+            line: startLine + rowIndex
+          })
+        }
+        if (rowIndex < lines.length - 1) {
+          tokens.push({ text: '\n', scope: 'default', line: startLine + rowIndex })
+        }
+        return tokens
+      })
+      return { tokens: rows, state: inComment ? 'in-comment' : '' }
+    }
+  }
+  return { engine, chunkCalls, fullCalls }
+}
+
 const createFakeGo = (
   api: unknown,
   options: { delayMicrotask?: boolean; setApi?: boolean } = {}
@@ -253,6 +292,166 @@ describe('createWasmSyntaxHighlightPlugin', () => {
     expect((second.l4[0].content as Token[])[0].className).toBe('token comment')
   })
 
+  it('分块按需分词：仅加载可见分块、跨块传递 FSM 状态且优先于整文档 codeToTokens', async () => {
+    const { engine, chunkCalls, fullCalls } = createFakeChunkEngine()
+    const statuses: WasmHighlightStatus[] = []
+    const plugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => engine,
+      chunkSize: 100,
+      onStatusChange: (status) => statuses.push(status)
+    })
+    const lines: CodeLine[] = Array.from({ length: 250 }, (_, i) => {
+      const index = i + 1
+      let content = `const v${index} = ${index}`
+      if (index === 50) content = '/* open comment'
+      if (index === 120) content = 'still in comment'
+      if (index === 121) content = '*/ close comment'
+      return { id: `l${index}`, index, content }
+    })
+    const context = makeContext(lines)
+    plugin.install(context)
+
+    const first = await plugin.processedLines({ ...context, visibleLines: [lines[4]] })
+    expect(fullCalls).toHaveLength(0)
+    expect(chunkCalls).toHaveLength(1)
+    expect(chunkCalls[0].startLine).toBe(1)
+    expect(chunkCalls[0].state).toBe('')
+    expect(chunkCalls[0].code.split('\n')).toHaveLength(100)
+    expect((first.l5[0].content as Token[])[0].className).toBe('token identifier')
+
+    // 跳到第二块（第 120 行，位于多行注释内部）：从前一块结束状态继续
+    const second = await plugin.processedLines({ ...context, visibleLines: [lines[119]] })
+    expect(chunkCalls).toHaveLength(2)
+    expect(chunkCalls[1].startLine).toBe(101)
+    expect(chunkCalls[1].state).toBe('in-comment')
+    expect((second.l120[0].content as Token[])[0].className).toBe('token comment')
+
+    // 第三块：第二块结尾已闭合注释，状态回到初始
+    const third = await plugin.processedLines({ ...context, visibleLines: [lines[219]] })
+    expect(chunkCalls).toHaveLength(3)
+    expect(chunkCalls[2].startLine).toBe(201)
+    expect(chunkCalls[2].state).toBe('')
+    expect((third.l220[0].content as Token[])[0].className).toBe('token identifier')
+
+    // 已缓存分块不重复调用 WASM
+    await plugin.processedLines({ ...context, visibleLines: [lines[4], lines[119], lines[219]] })
+    expect(chunkCalls).toHaveLength(3)
+    expect(fullCalls).toHaveLength(0)
+    expect(statuses[statuses.length - 1].phase).toBe('wasm')
+    expect(statuses[statuses.length - 1].tokenizeDurationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('远距离跳转先乐观渲染分块，前驱状态确认后自动失效重算', async () => {
+    const { engine, chunkCalls } = createFakeChunkEngine()
+    const plugin = createWasmSyntaxHighlightPlugin({ loader: async () => engine, chunkSize: 100 })
+    const lines: CodeLine[] = Array.from({ length: 300 }, (_, i) => {
+      const index = i + 1
+      let content = `const v${index} = ${index}`
+      if (index === 50) content = '/* open comment'
+      if (index === 240) content = 'inside comment in chunk 2'
+      if (index === 250) content = '*/ close comment'
+      return { id: `l${index}`, index, content }
+    })
+    const context = makeContext(lines)
+    plugin.install(context)
+
+    // 先跳到第三块（第 240 行）：前驱缺失，按初始状态乐观分词
+    const jump = await plugin.processedLines({ ...context, visibleLines: [lines[239]] })
+    expect(chunkCalls).toHaveLength(1)
+    expect(chunkCalls[0].state).toBe('')
+    expect(chunkCalls[0].startLine).toBe(201)
+    expect((jump.l240[0].content as Token[])[0].className).toBe('token identifier')
+
+    // 回到第一、二块确认注释状态：第三块的乐观起始状态失配，被失效
+    await plugin.processedLines({ ...context, visibleLines: [lines[4]] })
+    expect(chunkCalls[1].state).toBe('')
+    await plugin.processedLines({ ...context, visibleLines: [lines[119]] })
+    expect(chunkCalls[2].state).toBe('in-comment')
+
+    // 再次访问第三块：携带正确状态重算，行内注释高亮恢复
+    const corrected = await plugin.processedLines({ ...context, visibleLines: [lines[239]] })
+    expect(chunkCalls).toHaveLength(4)
+    expect(chunkCalls[3].startLine).toBe(201)
+    expect(chunkCalls[3].state).toBe('in-comment')
+    expect((corrected.l240[0].content as Token[])[0].className).toBe('token comment')
+  })
+
+  it('分块行数据 LRU 淘汰后保留状态链，后续分块仍沿用已确认状态', async () => {
+    const { engine, chunkCalls } = createFakeChunkEngine()
+    const plugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => engine,
+      chunkSize: 100,
+      maxChunkCacheSize: 1
+    })
+    const lines: CodeLine[] = Array.from({ length: 300 }, (_, i) => {
+      const index = i + 1
+      let content = `const v${index} = ${index}`
+      if (index === 50) content = '/* open comment'
+      if (index === 120) content = 'inside comment in chunk 1'
+      if (index === 220) content = 'inside comment in chunk 2'
+      if (index === 250) content = '*/ close comment'
+      return { id: `l${index}`, index, content }
+    })
+    const context = makeContext(lines)
+    plugin.install(context)
+
+    await plugin.processedLines({ ...context, visibleLines: [lines[4]] })
+    const second = await plugin.processedLines({ ...context, visibleLines: [lines[119]] })
+    expect(chunkCalls[1].state).toBe('in-comment')
+    expect((second.l120[0].content as Token[])[0].className).toBe('token comment')
+
+    const third = await plugin.processedLines({ ...context, visibleLines: [lines[219]] })
+    expect(chunkCalls).toHaveLength(3)
+    expect(chunkCalls[2].startLine).toBe(201)
+    expect(chunkCalls[2].state).toBe('in-comment')
+    expect((third.l220[0].content as Token[])[0].className).toBe('token comment')
+  })
+
+  it('分块返回错误 / 缺失 state / 异常时降级本地 JS，块 0 语言错误被缓存', async () => {
+    const statuses: WasmHighlightStatus[] = []
+    const chunkCalls: string[] = []
+    const fallbackTokenize = vi.fn((content: string): Token[] => [
+      { text: content, className: 'token local' }
+    ])
+    const plugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => ({
+        codeToTokens: () => ({ tokens: [] }),
+        codeToTokensChunk: (code, lang) => {
+          chunkCalls.push(lang)
+          if (lang === 'rust') return { error: 'language "rust" is not registered' }
+          return { tokens: [] }
+        }
+      }),
+      fallbackTokenize,
+      onStatusChange: (status) => statuses.push(status)
+    })
+    const lines = linesFrom('alpha')
+    plugin.install(makeContext(lines, 'rust'))
+
+    const errorResult = await plugin.processedLines(makeContext(lines, 'rust'))
+    expect((errorResult.l1[0].content as Token[])[0].className).toBe('token local')
+    expect(statuses[statuses.length - 1].reason).toContain('language "rust" is not registered')
+    await plugin.processedLines(makeContext(lines, 'rust'))
+    expect(chunkCalls).toHaveLength(1)
+
+    const missingState = await plugin.processedLines(makeContext(lines, 'javascript'))
+    expect((missingState.l1[0].content as Token[])[0].className).toBe('token local')
+    expect(statuses[statuses.length - 1].reason).toContain('未返回 state')
+
+    const throwingPlugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => ({
+        codeToTokens: () => ({ tokens: [] }),
+        codeToTokensChunk: () => {
+          throw new Error('chunk crashed')
+        }
+      }),
+      fallbackTokenize
+    })
+    throwingPlugin.install(makeContext(lines))
+    const thrown = await throwingPlugin.processedLines(makeContext(lines))
+    expect((thrown.l1[0].content as Token[])[0].className).toBe('token local')
+  })
+
   it('尊重 disableSyntaxHighlight 行跳过且不破坏其他行高亮', async () => {
     const { engine } = createFakeEngine()
     const plugin = createWasmSyntaxHighlightPlugin({ loader: async () => engine })
@@ -292,44 +491,6 @@ describe('createWasmSyntaxHighlightPlugin', () => {
     const nextLines = linesFrom('const a = 1\nconst b = 2')
     await plugin.processedLines({ ...makeContext(nextLines), visibleLines: [nextLines[0]] })
     expect(calls).toHaveLength(2)
-  })
-
-  it('文档字符数超过 maxDocumentLength 时跳过 WASM 分词并降级本地 JS，缩小后恢复 WASM', async () => {
-    const { engine, calls } = createFakeEngine()
-    const statuses: WasmHighlightStatus[] = []
-    const fallbackTokenize = vi.fn((content: string): Token[] => [
-      { text: content, className: 'token local' }
-    ])
-    const plugin = createWasmSyntaxHighlightPlugin({
-      loader: async () => engine,
-      fallbackTokenize,
-      maxDocumentLength: 10,
-      onStatusChange: (status) => statuses.push(status)
-    })
-    const bigLines = linesFrom('const long line content')
-    plugin.install(makeContext(bigLines))
-    const bigResult = await plugin.processedLines(makeContext(bigLines))
-    expect(calls).toHaveLength(0)
-    expect((bigResult.l1[0].content as Token[])[0].className).toBe('token local')
-    expect(fallbackTokenize).toHaveBeenCalledTimes(1)
-    expect(statuses[statuses.length - 1].phase).toBe('local-js')
-    expect(statuses[statuses.length - 1].reason).toContain('maxDocumentLength')
-    expect(statuses[statuses.length - 1].reason).not.toContain('已降级本地 JS')
-
-    const smallLines = linesFrom('a')
-    const smallResult = await plugin.processedLines(makeContext(smallLines))
-    expect(calls).toHaveLength(1)
-    expect((smallResult.l1[0].content as Token[])[0].className).toBe('token identifier')
-    expect(statuses[statuses.length - 1].phase).toBe('wasm')
-
-    const { engine: nanEngine, calls: nanCalls } = createFakeEngine()
-    const nanPlugin = createWasmSyntaxHighlightPlugin({
-      loader: async () => nanEngine,
-      maxDocumentLength: Number.NaN
-    })
-    nanPlugin.install(makeContext(bigLines))
-    await nanPlugin.processedLines(makeContext(bigLines))
-    expect(nanCalls).toHaveLength(1)
   })
 
   it('文档内容变化或语言切换触发重新分词，language 大小写归一命中同一文档缓存', async () => {

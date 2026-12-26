@@ -28,7 +28,7 @@ jobs:
         with:
           repository: belos-street/coder-mate-core
           # 固定提交保证线上 WASM 可复现；升级 coder-mate-core 导出时同步更新该 SHA
-          ref: a816ad11fce7d006ab1776852e8f0002f82a5d83
+          ref: b0569ff751dbcf95d3f808e1f86973dae433152d
           path: coder-mate-core
 
       - name: Setup Go (must match wasm_exec.js toolchain)

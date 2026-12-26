@@ -101,7 +101,7 @@ jobs:
         with:
           repository: belos-street/coder-mate-core
           # 与 pages.yml 保持同一固定提交，升级时同步更新
-          ref: a816ad11fce7d006ab1776852e8f0002f82a5d83
+          ref: b0569ff751dbcf95d3f808e1f86973dae433152d
           path: coder-mate-core
 
       - name: Setup Go (must match wasm_exec.js toolchain)
