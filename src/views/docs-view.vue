@@ -191,8 +191,9 @@ export const WasmHighlightPlugin = createWasmSyntaxHighlightPlugin({
 })
 
 export const plugins = [LineNumberPlugin, WasmHighlightPlugin]
-// 跨行状态（多行注释 / 跨行字符串）按整文档一次分词后按行切片；加载失败、超时或返回 { error }
-// 自动降级内置 tokenizeLine，token 只映射 .token.* 类名并附带 data-scope，切换主题不重新分词`
+// 优先用 codeToTokensChunk 按可见分块懒加载（默认每块 100 行），块间传递 FSM 状态保留跨行注释 / 字符串；
+// 远距离跳转先乐观渲染，前驱状态确认后自动校正；加载失败、超时或返回 { error } 自动降级内置 tokenizeLine，
+// token 只映射 .token.* 类名并附带 data-scope，切换主题不重新分词`
 
 const declarativeBoxVueSnippet = `<script setup lang="ts">
 import { computed, ref } from 'vue'
@@ -442,7 +443,7 @@ const blocks: DocBlock[] = [
     title: '8. 自定义分词与接入 WASM 高亮引擎（Core 通用）',
     paragraphs: [
       '同步自定义语言用 registerTokenizer 注册进分词缓存体系；接入 coder-mate-core WASM 用 createWasmSyntaxHighlightPlugin（也可用 createSyntaxHighlightPlugin 注入任意异步 tokenize），替换掉 :plugins 中的内置 SyntaxHighlightPlugin（同名互斥）。',
-      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：按 context.codeLines 整文档一次分词并按 line.index 切片（保留跨行注释状态），整文档结果按「语言 + 全文 hash」LRU 缓存；加载失败、超时、返回 { error } 时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言（7 种本地 JS 内置 + bash / csharp / css / html / json / markdown / php / rust / sql / yaml 10 种扩展），Playground 语言下拉与预设已列出全部 17 种；本地 JS 选中扩展语种时会提示已回退 generic。Playground 在未修改的预设示例上切换语言下拉会自动加载对应语言预设并同步编辑器文件名与语言标签，编辑/上传自定义代码后仅切换高亮语言并保留内容。Playground 默认使用 coder-mate WASM，可切换本地 JS 对比耗时；WASM 缺失或加载失败自动降级本地 JS。'
+      'WASM 入口支持 wasmUrl / wasmExecUrl / loader 注入：优先调用 codeToTokensChunk 按可见行所在分块懒加载（chunkSize 默认 100 行），块间传递 FSM 结束状态保留跨行注释 / 跨行字符串，分块行数据做 LRU 缓存（maxChunkCacheSize 默认 16）并独立保留状态链；远距离跳转到未分词分块时先按初始状态乐观渲染，待前驱分块状态确认后自动升级或失效重算。仅提供 codeToTokens 的旧版/自定义引擎退回整文档分词 + 按行切片 + 文档级 LRU（maxCacheSize 默认 8 个文档）。加载失败、超时、返回 { error } 或异常时自动降级内置 tokenizeLine，并通过 onStatusChange 暴露引擎状态与耗时。coder-mate 支持 17 种语言（7 种本地 JS 内置 + bash / csharp / css / html / json / markdown / php / rust / sql / yaml 10 种扩展），Playground 语言下拉与预设已列出全部 17 种；本地 JS 选中扩展语种时会提示已回退 generic。Playground 在未修改的预设示例上切换语言下拉会自动加载对应语言预设并同步编辑器文件名与语言标签，编辑/上传自定义代码后仅切换高亮语言并保留内容。Playground 默认使用 coder-mate WASM，可切换本地 JS 对比耗时；WASM 缺失或加载失败自动降级本地 JS。'
     ],
     code: toSnippetLines(wasmSnippet),
     height: estimateCodeFrameHeight(wasmSnippet),
@@ -606,6 +607,9 @@ const tocItems = [
               </tbody>
             </table>
           </div>
+          <p class="doc-p">
+            上表为本地 JS 引擎（仅对可见行逐行分词，不保留跨行状态）的滚动基准。同一 50k 压测文档在真实 coder-mate WASM 分块按需分词（chunkSize=100）下：首屏渲染 332ms（其中 WASM 分词 16.5ms）、点击底部跳转 54ms（分词 16.3ms），180 帧从顶滚到底 5.24s、rAF P50 33.3ms / P95 50ms、无超过 50ms 的 longtask，全过程保持 data-engine-phase=wasm。
+          </p>
           <p class="doc-p">
             完整 JSON 与 Markdown 结果由 CI 基准任务（push main / 手动触发）保存为 artifact 并写入 job summary；本地可执行 pnpm build 后运行 pnpm bench:browser 复现。
           </p>

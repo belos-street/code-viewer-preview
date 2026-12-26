@@ -342,7 +342,7 @@ export const WasmHighlightPlugin = createSyntaxHighlightPlugin({
 
 ### 3. 直接接入 `coder-mate-core` WASM：`createWasmSyntaxHighlightPlugin`
 
-配套仓库 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 的 WASM 入口导出 `coderMate.codeToTokens(code, lang)`（返回按行分组的 `{ tokens: [{ text, scope, line, col }][] }` 或 `{ error }`，不含主题内联样式）。本库提供专用适配工厂，Vue / React / Core 用法完全一致：
+配套仓库 [coder-mate-core](https://github.com/belos-street/coder-mate-core) 的 WASM 入口导出 `coderMate.codeToTokens(code, lang)` 与分块接口 `coderMate.codeToTokensChunk(code, lang, { state?, startLine? })`（返回按行分组的 `{ tokens: [{ text, scope, line, col }][] }`，分块接口另返回结束状态 `state` 以跨块保持 FSM 状态；均不含主题内联样式）。本库提供专用适配工厂，Vue / React / Core 用法完全一致：
 
 ```ts
 import { createWasmSyntaxHighlightPlugin } from '@belos-street/code-viewer/plugins'
@@ -366,11 +366,11 @@ const plugins = [LineNumberPlugin, wasmHighlightPlugin]
 
 行为约定：
 
-- **跨行状态**：按 `context.codeLines` 以 `\n` 拼接整文档一次调用 `codeToTokens`，再按 `line.index - 1` 切片映射到 `visibleLines`，多行注释 / 跨行模板字符串等 FSM 跨行状态正确；整文档结果按「语言 + 全文 hash」做有上限 LRU 缓存（`maxCacheSize` 默认 8 个文档），只对未缓存行生成 `ProcessedResult`。`install` 不会阻塞等待加载，`uninstall` 清空文档缓存并失效在途异步结果。
+- **跨行状态与分块按需分词**：引擎提供 `codeToTokensChunk` 时，插件按可见行所在分块懒加载（`chunkSize` 默认每块 100 行），块间传递 FSM 结束状态，多行注释 / 跨行模板字符串等跨行状态正确；分块行数据按 `maxChunkCacheSize`（默认 16 块）做 LRU 缓存，状态链独立保留；远距离跳转到尚未分词的分块时先以初始状态乐观渲染该块，待相邻分块状态确认后自动升级为精确状态或失效重算。文档级缓存仍按「语言 + 全文 hash」做有上限 LRU（`maxCacheSize` 默认 8 个文档）。仅提供 `codeToTokens` 的旧版或自定义引擎退回整文档分词 + 按行切片 + 文档级 LRU。`install` 不会阻塞等待加载，`uninstall` 清空缓存并失效在途异步结果。
 - **行对齐与 Scope 映射**：每行剔除末尾独立换行 token（`\n` / `\r\n`）并校验 token 拼接与 `line.content` 完全一致，不一致（如空行缺失数据、CRLF 边界差异）安全回退整行纯文本 token，避免列高亮与点击列错位；`scope` 映射到内置 `.token.*` 类名并附 `data: { scope }`，不写内联色，18 套主题切换零重分词。`Token.col` 是 1 起始双端闭合的 **UTF-8 字节偏移**，渲染只按顺序拼接 `text`，不使用列号换算。
-- **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。可选 `maxDocumentLength`（文档总字符数）用于超大文档保护：全文超过阈值时跳过整文档 WASM 分词直接降级本地 JS 并在原因中说明（Playground 对 10k / 50k 压测启用该保护，避免长时间阻塞主线程）。
+- **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、分块/整文档分词抛出异常或未返回合法 `tokens` / `state` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。超大文档无需因长度降级：分块按需分词只处理可见分块（Playground 的 10k / 50k 压测仍使用真实 WASM）。
 - **语言支持**：coder-mate 支持 17 种语言（javascript / typescript / python / java / go / c / cpp / bash / csharp / css / html / json / markdown / php / rust / sql / yaml），本地 JS 内置其中 7 种；coder-mate 不支持或未指定语言时自动降级本地 JS / `generic`。
-- **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
+- **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装；实现可选 `codeToTokensChunk` 即可启用分块懒加载）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
 
 ## 插件开发指南（Core 新契约，Vue / React 通用）
 
@@ -547,6 +547,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 - 内置 7 种本地 JS 分词器是逐行正则兜底，不保留跨行块注释 / 多行字符串状态；需要完整跨行状态时请接入 coder-mate WASM 引擎或自定义分词器。
 - 搜索的 `maxResults` 限制的是**结果行数**而非单行匹配次数；超长或高度重复的文本行在无上限收集匹配区间时可能占用较多内存，建议宿主按需限制行内容长度或使用 `maxResults`。
 - 行视图模型默认 LRU 缓存 4096 行；可通过 `maxCacheSize` 调整。当前可见行始终保留（即使单批可见行数超过容量），超出容量的非可见行按最久未用淘汰；缓存淘汰后滚回会重新执行可见行插件（上游分词器仍有自己的缓存）。
+- coder-mate WASM 分块按需分词只对可见行所在分块调用 WASM（默认每块 100 行，约 10-20ms），首屏与远距离跳转不会触发整文档分词；顺序滚完整篇超大文档仍会逐块完成全部行的 FSM 分词（这是保留精确跨行状态的代价，按块摊销、不产生整文档一次性阻塞），远距离跳转的乐观分块会在前驱状态确认后自动校正。
 
 ## 浏览器支持
 

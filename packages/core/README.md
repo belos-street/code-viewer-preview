@@ -12,7 +12,7 @@
 - 代码搜索 `searchCodeLines`（关键字 / 正则 / 大小写 / 全词 / `maxResults` 限制结果行数，零宽正则与非法正则安全处理且不输出控制台）。
 - 7 种内置语言分词器 + generic 回退、行级 Token 缓存、`registerTokenizer` 自定义语言注册。
 - 4 个内置插件与语法高亮注入工厂 `createSyntaxHighlightPlugin`（支持同步或异步 WASM 分词函数）。
-- coder-mate-core WASM 专用适配工厂 `createWasmSyntaxHighlightPlugin` 与 `loadCoderMateWasm`（整文档分词保留跨行状态、Scope 映射 `.token.*`、文档级 LRU 缓存、加载/超时/`{ error }`/超大文档 `maxDocumentLength` 自动降级本地 JS 并回调状态与耗时；纯标准全局 API，无 DOM 依赖）。
+- coder-mate-core WASM 专用适配工厂 `createWasmSyntaxHighlightPlugin` 与 `loadCoderMateWasm`（优先 `codeToTokensChunk` 分块按需分词：默认每块 100 行、块间传递 FSM 状态保留跨行状态、行数据 LRU（`maxChunkCacheSize`）与独立状态链、远距离跳转乐观渲染并在前驱确认后自动校正；旧版引擎退回整文档分词 + 文档级 LRU；Scope 映射 `.token.*`；加载/超时/`{ error }` 自动降级本地 JS 并回调状态与耗时；纯标准全局 API，无 DOM 依赖）。
 - 两份 CSS：外壳主题变量与布局（`style.css`）、Token 配色与行号/列高亮样式（`plugin/style.css`）。
 
 ## 子路径入口
