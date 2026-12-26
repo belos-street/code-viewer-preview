@@ -14,8 +14,10 @@ import {
   EventName,
   createBaseLineViewModel,
   createCodeViewerEngine,
+  getCodeLinesSnapshot,
   getLineHeight,
   isAutoBoxHeight,
+  shallowEqualArray,
   shouldRenderLineBox,
   type CodeClickPayload,
   type CodeItemSize,
@@ -54,35 +56,8 @@ export type CodeViewerProps = {
   theme?: CodeViewerThemeValue
   onCodeClick?: (payload: CodeClickPayload) => void
   renderBox?: (props: LineBoxRenderProps) => ReactNode
-}
-
-/** 与 Vue watch(getCodeSnapshot) 对齐的标量与引用浅快照（不深遍历 VNode / ReactNode） */
-const getCodeSnapshot = (code: readonly RawCodeLine[]): unknown[] => {
-  const snapshot: unknown[] = []
-  for (const line of code) {
-    snapshot.push(
-      line.id,
-      line.content,
-      line.meta?.boxHeight,
-      line.meta?.boxEstimatedHeight,
-      line.meta?.boxData,
-      line.meta?.boxHeightMultiplier,
-      line.meta?.bgColor,
-      line.meta?.boxContent,
-      line.meta?.columnHighlights,
-      Boolean(line.meta?.hideLineNumber),
-      Boolean(line.meta?.disableSyntaxHighlight)
-    )
-  }
-  return snapshot
-}
-
-const shallowEqualArray = (a: readonly unknown[], b: readonly unknown[]): boolean => {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i++) {
-    if (!Object.is(a[i], b[i])) return false
-  }
-  return true
+  /** 行视图模型 LRU 缓存上限（初始化时生效），默认 4096 行 */
+  maxCacheSize?: number
 }
 
 const CodeViewerInner = (props: CodeViewerProps, ref: React.Ref<CodeViewerHandle>) => {
@@ -93,10 +68,19 @@ const CodeViewerInner = (props: CodeViewerProps, ref: React.Ref<CodeViewerHandle
     language,
     theme = CodeViewerTheme.VSCode,
     onCodeClick,
-    renderBox
+    renderBox,
+    maxCacheSize
   } = props
 
-  const [engine] = useState(() => createCodeViewerEngine({ code, language, theme, size }))
+  const [engine] = useState(() =>
+    createCodeViewerEngine({
+      code,
+      language,
+      theme,
+      size,
+      ...(maxCacheSize !== undefined ? { maxCacheSize } : {})
+    })
+  )
   const version = useSyncExternalStore(engine.subscribe, engine.getVersion)
 
   const { lineHeight, lineFontSize } = useItemSize(size)
@@ -160,7 +144,7 @@ const CodeViewerInner = (props: CodeViewerProps, ref: React.Ref<CodeViewerHandle
 
   // 浅快照与引用比较驱动 props 同步（plugins 元素引用相等即不重复 setPlugins）
   const prevPropsRef = useRef({
-    codeSnapshot: getCodeSnapshot(code),
+    codeSnapshot: getCodeLinesSnapshot(code),
     language,
     theme,
     size,
@@ -169,7 +153,7 @@ const CodeViewerInner = (props: CodeViewerProps, ref: React.Ref<CodeViewerHandle
 
   useEffect(() => {
     const prev = prevPropsRef.current
-    const nextCodeSnapshot = getCodeSnapshot(code)
+    const nextCodeSnapshot = getCodeLinesSnapshot(code)
     if (!shallowEqualArray(prev.codeSnapshot, nextCodeSnapshot)) {
       prev.codeSnapshot = nextCodeSnapshot
       void engine.setCode(code)

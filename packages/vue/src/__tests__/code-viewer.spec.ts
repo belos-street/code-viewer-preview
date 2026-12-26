@@ -429,7 +429,12 @@ describe('CodeViewer (Vue adapter)', () => {
     await flushAsync()
 
     const lineContentEl = wrapper.find('.line-content').element as HTMLElement
-    const textNode = Array.from(lineContentEl.childNodes).find((node) => node.nodeType === Node.TEXT_NODE) as Text
+    const highlightEl = lineContentEl.querySelector('.column-highlight') as HTMLElement
+    expect(highlightEl.textContent).toBe('hello')
+    expect(highlightEl.style.left).toBe('')
+    expect(highlightEl.style.width).toBe('')
+    expect(highlightEl.style.backgroundColor).toBe('rgb(255, 255, 0)')
+    const textNode = highlightEl.firstChild as Text
     expect(textNode).toBeTruthy()
 
     const originalCaret = (document as Document & { caretRangeFromPoint?: unknown }).caretRangeFromPoint
@@ -438,7 +443,7 @@ describe('CodeViewer (Vue adapter)', () => {
       value: (x: number, y: number) => {
         void x
         void y
-        return { startContainer: textNode, startOffset: 8, endContainer: textNode, endOffset: 8 }
+        return { startContainer: textNode, startOffset: 2, endContainer: textNode, endOffset: 2 }
       }
     })
 

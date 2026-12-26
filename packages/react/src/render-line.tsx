@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import type { CSSProperties as ReactCSSProperties } from 'react'
-import type { ColumnHighlight, CSSProperties, LineViewModel, Token } from '@belos-street/code-viewer-core'
+import { splitLineContent, type CSSProperties, type LineViewModel } from '@belos-street/code-viewer-core'
 
 const toKebabCase = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
 
@@ -8,46 +8,45 @@ const toKebabCase = (key: string): string => key.replace(/([a-z0-9])([A-Z])/g, '
 const asReactStyle = (style?: CSSProperties): ReactCSSProperties | undefined =>
   style as ReactCSSProperties | undefined
 
-const renderTokens = (tokens: Token[]): ReactElement[] =>
-  tokens.map((token, index) => {
+const renderContent = (
+  content: LineViewModel['content'],
+  columnHighlights: LineViewModel['columnHighlights']
+): Array<string | ReactElement> => {
+  const segments = splitLineContent(content, columnHighlights)
+  const sourceIsTokens = Array.isArray(content)
+  return segments.map((segment, index) => {
+    const needsSpan =
+      sourceIsTokens ||
+      segment.highlighted ||
+      segment.className !== undefined ||
+      segment.style !== undefined ||
+      segment.data !== undefined
+    if (!needsSpan) return segment.text
+
+    const className = [segment.className, segment.highlighted ? 'column-highlight' : '']
+      .filter(Boolean)
+      .join(' ')
     const dataAttrs: Record<string, string> = {}
-    if (token.data) {
-      for (const [dataKey, value] of Object.entries(token.data)) {
+    if (segment.data) {
+      for (const [dataKey, value] of Object.entries(segment.data)) {
         dataAttrs[`data-${toKebabCase(dataKey)}`] = value
       }
     }
     return (
       <span
-        key={`token-${index}`}
-        className={token.className}
-        style={asReactStyle(token.style)}
+        key={`segment-${index}`}
+        className={className || undefined}
+        style={asReactStyle(segment.style)}
         {...dataAttrs}
       >
-        {token.text}
+        {segment.text}
       </span>
     )
   })
-
-const renderContent = (content: string | Token[]): Array<string | ReactElement> => {
-  return Array.isArray(content) ? renderTokens(content) : [content]
 }
 
 const renderLineNumber = (lineNumber: string | undefined): ReactElement | null => {
   return lineNumber !== undefined ? <span className="line-number">{lineNumber}</span> : null
-}
-
-const renderColumnHighlights = (columnHighlights: ColumnHighlight[] | undefined): ReactElement[] => {
-  if (!columnHighlights || columnHighlights.length === 0) return []
-  return columnHighlights.map((highlight, index) => {
-    const { startColumn, endColumn, style } = highlight
-    return (
-      <span
-        className="column-highlight"
-        key={`col-highlight-${index}`}
-        style={{ left: `${startColumn}ch`, width: `${endColumn - startColumn}ch`, ...style }}
-      />
-    )
-  })
 }
 
 export function renderLine(viewModel: LineViewModel, extraStyle?: ReactCSSProperties): ReactElement {
@@ -58,10 +57,7 @@ export function renderLine(viewModel: LineViewModel, extraStyle?: ReactCSSProper
   return (
     <div style={style} className="view-line-content">
       {renderLineNumber(viewModel.lineNumber)}
-      <div className="line-content">
-        {renderColumnHighlights(viewModel.columnHighlights)}
-        {renderContent(viewModel.content)}
-      </div>
+      <div className="line-content">{renderContent(viewModel.content, viewModel.columnHighlights)}</div>
     </div>
   )
 }

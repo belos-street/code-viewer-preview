@@ -68,7 +68,7 @@ describe('CodeViewer (React adapter)', () => {
     expect((container.querySelector('.view-scroll-placeholder') as HTMLElement).style.height).toBe('63px')
   })
 
-  it('Token[] 渲染 class、内联 style、data-* 属性，列高亮渲染 ch 定位', async () => {
+  it('Token[] 渲染 class、内联 style、data-* 属性，列高亮切分文本流并保留 token 属性', async () => {
     const tokensPlugin: Plugin = {
       ...SyntaxHighlightPlugin,
       name: 'token-stub',
@@ -102,8 +102,11 @@ describe('CodeViewer (React adapter)', () => {
     expect(token.textContent).toBe('const')
     expect(token.getAttribute('data-token-role')).toBe('kw')
     expect(token.style.color).toBe('rgb(1, 2, 3)')
-    expect(highlight.style.left).toBe('6ch')
-    expect(highlight.style.width).toBe('3ch')
+    expect(highlight.textContent).toBe('foo')
+    expect(highlight.style.left).toBe('')
+    expect(highlight.style.width).toBe('')
+    expect(highlight.style.backgroundColor).toBe('rgba(255, 0, 0, 0.2)')
+    expect(container.querySelector('.line-content')?.textContent).toBe('const foo = 1')
   })
 
   it('props 受控更新：code / language / theme / size / plugins 均响应且切 theme 不重分词', async () => {

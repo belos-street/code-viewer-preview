@@ -49,8 +49,10 @@ import {
   EventName,
   createBaseLineViewModel,
   createCodeViewerEngine,
+  getCodeLinesSnapshot,
   getLineHeight,
   isAutoBoxHeight,
+  shallowEqualArray,
   shouldRenderLineBox
 } from '@belos-street/code-viewer-core'
 import type { LineMetaUpdate, SearchOptions, SearchResult } from '@belos-street/code-viewer-core'
@@ -66,6 +68,7 @@ const props = withDefaults(
     size?: CodeItemSize
     language?: LanguageProps
     theme?: CodeViewerThemeValue
+    maxCacheSize?: number
   }>(),
   {
     code: () => [],
@@ -79,7 +82,8 @@ const engine = createCodeViewerEngine({
   code: props.code,
   language: props.language,
   theme: props.theme,
-  size: props.size
+  size: props.size,
+  ...(props.maxCacheSize !== undefined ? { maxCacheSize: props.maxCacheSize } : {})
 })
 
 const engineVersion = shallowRef(engine.getVersion())
@@ -128,29 +132,13 @@ watch(visibleLines, (lines) => {
 })
 
 // 监听标量字段与引用快照（数组按元素浅比较），既支持就地编辑又避免深遍历 boxContent VNode
-const getCodeSnapshot = () => {
-  const snapshot: unknown[] = []
-  for (const line of props.code) {
-    snapshot.push(
-      line.id,
-      line.content,
-      line.meta?.boxHeight,
-      line.meta?.boxEstimatedHeight,
-      line.meta?.boxData,
-      line.meta?.boxHeightMultiplier,
-      line.meta?.bgColor,
-      line.meta?.boxContent,
-      line.meta?.columnHighlights,
-      Boolean(line.meta?.hideLineNumber),
-      Boolean(line.meta?.disableSyntaxHighlight)
-    )
+watch(
+  () => getCodeLinesSnapshot(props.code),
+  (snapshot, previousSnapshot) => {
+    if (previousSnapshot && shallowEqualArray(previousSnapshot, snapshot)) return
+    void engine.setCode(props.code)
   }
-  return snapshot
-}
-
-watch(getCodeSnapshot, () => {
-  void engine.setCode(props.code)
-})
+)
 
 watch(
   () => props.language,
@@ -173,12 +161,13 @@ watch(
   }
 )
 
+// 与 React 对齐：只按数组元素引用浅比较，避免 deep 遍历插件对象属性
 watch(
-  () => props.plugins,
-  (plugins) => {
-    void engine.setPlugins(plugins)
-  },
-  { deep: true }
+  () => props.plugins.slice(),
+  (plugins, previousPlugins) => {
+    if (previousPlugins && shallowEqualArray(previousPlugins, plugins)) return
+    void engine.setPlugins(props.plugins)
+  }
 )
 
 onMounted(async () => {

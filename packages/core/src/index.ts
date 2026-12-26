@@ -1,4 +1,6 @@
 export * from './types'
+export * from './code-snapshot'
+export * from './line-content'
 export * from './event-bus'
 export * from './plugin-manager'
 export * from './search-code'
