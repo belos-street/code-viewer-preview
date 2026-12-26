@@ -89,35 +89,37 @@ onBeforeUnmount(cancelDebounce)
 </script>
 
 <template>
-  <div class="search-bar" role="search" aria-label="代码搜索">
+  <div class="search-bar" role="search" :aria-label="t('searchAriaLabel')">
     <div class="search-main">
       <input
         class="cv-input search-input"
         type="search"
         :value="keyword"
         :placeholder="t('searchPlaceholder')"
-        aria-label="搜索关键字"
+        :aria-label="t('searchKeywordAria')"
         @input="onKeywordInput"
         @keyup.enter="runImmediateSearch"
       />
-      <button type="button" class="cv-btn" title="立即搜索 (Enter)" @click="runImmediateSearch">搜索</button>
+      <button type="button" class="cv-btn" :title="t('searchSubmitTitle')" @click="runImmediateSearch">
+        {{ t('searchSubmit') }}
+      </button>
     </div>
 
     <div class="search-options">
       <label class="search-check">
         <input type="checkbox" :checked="useRegex" @change="onCheckboxChange('useRegex', $event)" />
-        <span>正则</span>
+        <span>{{ t('searchRegexLabel') }}</span>
       </label>
       <label class="search-check">
         <input type="checkbox" :checked="caseSensitive" @change="onCheckboxChange('caseSensitive', $event)" />
-        <span>大小写</span>
+        <span>{{ t('searchCaseSensitiveLabel') }}</span>
       </label>
       <label class="search-check">
         <input type="checkbox" :checked="wholeWord" @change="onCheckboxChange('wholeWord', $event)" />
-        <span>全词</span>
+        <span>{{ t('searchWholeWordLabel') }}</span>
       </label>
       <label class="max-results-field">
-        <span>上限</span>
+        <span>{{ t('searchMaxLabel') }}</span>
         <input
           class="cv-input max-results-input"
           type="number"
@@ -125,7 +127,7 @@ onBeforeUnmount(cancelDebounce)
           step="1"
           :value="maxResults ?? ''"
           placeholder="∞"
-          aria-label="最大结果数量"
+          :aria-label="t('searchMaxAriaLabel')"
           @input="onMaxResultsInput"
         />
       </label>
@@ -135,10 +137,22 @@ onBeforeUnmount(cancelDebounce)
       <span class="search-count" role="status" aria-live="polite">
         {{ resultCount > 0 && activeIndex >= 0 ? activeIndex + 1 : 0 }} / {{ resultCount }}
       </span>
-      <button type="button" class="cv-btn" :disabled="resultCount === 0" aria-label="上一个匹配" @click="emit('prev')">
+      <button
+        type="button"
+        class="cv-btn"
+        :disabled="resultCount === 0"
+        :aria-label="t('searchPrevAria')"
+        @click="emit('prev')"
+      >
         {{ t('prev') }}
       </button>
-      <button type="button" class="cv-btn" :disabled="resultCount === 0" aria-label="下一个匹配" @click="emit('next')">
+      <button
+        type="button"
+        class="cv-btn"
+        :disabled="resultCount === 0"
+        :aria-label="t('searchNextAria')"
+        @click="emit('next')"
+      >
         {{ t('next') }}
       </button>
       <button type="button" class="cv-btn" :disabled="!keyword && resultCount === 0" @click="handleClear">
