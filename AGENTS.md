@@ -7,7 +7,7 @@
 
 本仓库正在从 v0.1 单包 Vue 组件演进为「框架无关 Core + 薄框架适配层」的 Monorepo 组件库：
 
-- `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型缓存与失效）、`PluginManager`、前缀和虚拟滚动纯函数、分词器与行缓存、4 个内置插件、coder-mate WASM 高亮插件工厂（`createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，经 `/plugins` 转发给 Vue / React）、搜索与两份 CSS。
+- `@belos-street/code-viewer-core`（`packages/core`）：纯 TypeScript、零框架依赖（禁止引入 `vue` / `react` / `pinia`），包含类型契约、Headless `Engine`、`LineProcessor`（行视图模型 LRU 缓存与失效，默认 4096 行，支持 `maxCacheSize`）、`PluginManager`、前缀和虚拟滚动纯函数、`splitLineContent`（列高亮文本流切分）、`getCodeLinesSnapshot` / `shallowEqualArray`（适配层共用快照比较）、分词器与行缓存、4 个内置插件、coder-mate WASM 高亮插件工厂（`createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm`，经 `/plugins` 转发给 Vue / React）、搜索与两份 CSS。
 - `@belos-street/code-viewer`（`packages/vue`）：Vue 3 薄适配层，包含 `code-viewer.vue`、订阅 `engine.subscribe` 驱动渲染、`render-line.ts`、`click-payload.ts`、DOM 事件与 `code-click` 组装、DOM hooks；转发 Core 公共导出与插件/分词子路径。
 - `@belos-street/code-viewer-react`（`packages/react`）：React 18/19 薄适配层（已随 1.1.0 发布到 npm），包含 `code-viewer.tsx`（`useSyncExternalStore` 订阅版本、`forwardRef` + `useImperativeHandle` 暴露同名 5 项）、`render-line.tsx` JSX 映射、`click-payload.ts`、DOM hooks、`renderBox` 声明式行盒子与自动测高；`react` 与 `react-dom` 仅作 `peerDependencies`。契约见 `code-viewer-adapter-patterns`。
 - `src/`：Playground 站点（不是发布包的一部分）。采用「真实源码样例 `samples/` + 场景注册表 `scenarios/` + 纯函数夹具 `fixtures/` + 通用组件 `components/` + 四分区视图 `views/`」数据驱动结构，旧 `src/example/` 与 `src/code-examples/` 已删除，不要恢复。
@@ -54,6 +54,9 @@ pnpm test:unit --run
 | Lint | `pnpm lint` | 脚本自带 `--fix` 会改文件；只读检查用 `pnpm exec eslint .` |
 | 单测 | `pnpm test:unit --run` | Vitest 5 + jsdom，配置含 `vitest.setup.ts` |
 | 单测 + Core 覆盖率门禁 | `pnpm test:coverage` | `@vitest/coverage-v8` 按 `include` 统计 `packages/core/src` 全部源文件（含未导入文件），阈值语句/行 ≥90%、分支 ≥85%、函数 ≥95%（高于 70% 底线）；`fsModuleCache: false` 防脏缓存串模块图 |
+| Playwright E2E（无 WASM） | `pnpm test:e2e:playground` | 先 `pnpm build` 再启动 `vite preview` 跑 `e2e/playground.spec.ts`：50k 滚动、自动测高不重叠、中文/Tab/emoji 列高亮对齐、`code-click`、WASM 404 降级；首次需 `pnpm exec playwright install chromium` |
+| Playwright E2E（真实 WASM） | `pnpm test:e2e:wasm` | 需要 `public/wasm/coder-mate.wasm` 与 `wasm_exec.js`（先 `pnpm sync:wasm`），跑 `e2e/wasm-highlight.spec.ts`；无产物时该用例 skip |
+| 浏览器性能基准 | `pnpm bench:browser` | 先 `pnpm build`，Playwright 驱动 1k / 10k / 50k 固定步长滚动，输出 `benchmark-results/bench-browser.{json,md}`，只记录数据不设阈值 |
 | 构建库产物 | `pnpm build:lib` | 先 Core 再 Vue 再 React；各自 `vite build` + `tsc/vue-tsc` emit d.ts（React/Vue 复制 Core 两份 CSS） |
 | 构建站点 | `pnpm build` | `type-check && vite build`，产物根 `dist/`（Pages 用，不入库）；`base` 默认 `/code-viewer-preview/`，可用 `BASE_URL=/ pnpm build` 覆盖为根路径 |
 | 本地开发服务 | `pnpm dev` | 端口 5173，`base` 为 `/code-viewer-preview/`，访问 `http://localhost:5173/code-viewer-preview/` |
@@ -64,7 +67,7 @@ pnpm test:unit --run
 
 CI 与 Pages 约定（`.github/workflows/`）：
 
-- `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`。
+- `ci.yml`（PR、`main` 推送、手动触发）：Node `22.22.2` + pnpm `12.3.4`，`verify` job 依次跑 `pnpm install --frozen-lockfile` → `pnpm type-check` → `pnpm exec eslint .`（**CI 禁跑带 `--fix` 的 `pnpm lint`**）→ `pnpm test:coverage` → `pnpm build:lib` → `pnpm build`；`e2e` job 安装 Chromium 跑 `pnpm test:e2e:playground`（不依赖 Go / WASM）；`e2e-wasm` job 仅在 `main` 推送、手动触发或 PR 带 `wasm-e2e` label 时运行，checkout `coder-mate-core` 固定提交 + Go 1.26.1 + `pnpm sync:wasm` 后跑 `pnpm test:e2e:wasm`；`benchmark` job 仅在非 PR 事件运行，构建后跑 `pnpm bench:browser`，上传 `benchmark-results/` artifact 并把 Markdown 写入 job summary（不卡阈值）。
 - `pages.yml`（`main` 推送、手动触发）：直接上传 `pnpm build` 产出的根 `dist/` 部署 Pages（权限 `pages: write` + `id-token: write`），`base` 取仓库变量 `PAGES_BASE_URL`（默认 `/code-viewer-preview/`，自定义域名设 `/`）。旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除，不要恢复，`docs/` 不入库。该工作流在 `pnpm build` 前会 checkout `belos-street/coder-mate-core`（固定提交 SHA）、通过 `actions/setup-go@v6` 安装 Go `1.26.1`（与 `wasm_exec.js` 匹配）+ 执行 `pnpm sync:wasm --core ./coder-mate-core`，把 WASM 产物随 `dist/wasm/` 一起部署，线上默认引擎即真实 WASM；`ci.yml` 不依赖 Go / WASM。升级 coder-mate-core 导出或 Go 版本时需同步更新 `pages.yml` 中固定的 SHA / Go 版本；本地缺 WASM 产物时仍自动降级本地 JS。
 - 发布边界：版本升级、`git push`、打 tag、GitHub Release 或 npm 发布均为独立动作，必须按用户明确指令逐项确认后执行。`1.0.0` 与 `1.1.0` 均已按用户确认完成 GitHub Release（`1.1.0` 同时完成 npm 三包发布）；后续版本与发布动作仍须单独确认。
 
@@ -74,7 +77,7 @@ CI 与 Pages 约定（`.github/workflows/`）：
 2. **依赖方向单向**：`core` 不依赖任何其他包 → `vue` 依赖 `core`（`vue` 为 peerDependency）、`react` 依赖 `core`（`react` / `react-dom` 为 peerDependency）→ `src/` Playground 依赖包名导入（经根 Vite alias / tsconfig paths 映射到源码）。禁止 `vue` 或 `react` 反向 import 根 `src/`，禁止 `src/` 深层相对路径 import 包内部文件；`packages/react` 运行时代码严禁 import Vue（跨框架 DOM 对照测试仅放在 `src/__tests__/cross-adapter.spec.tsx`，且 `tsconfig.build.json` 已排除 `src/**/__tests__/**`）。
 3. **子路径导出同步与声明文件避坑**：新增包导出子路径时，必须同时改：包的 `vite.config.ts` `lib.entry`、包的 `package.json` `exports`（`types` 指向实际生成的 `.d.ts` 文件名，注意源码文件名与入口 key 可能不同）、根 `vite.config.ts` alias 与根 `tsconfig.app.json` paths（若 `packages/vue` 本地类型检查引用则还要改 `packages/vue/tsconfig.json` paths，含自身包名各子路径映射到 `./src/*` 源码，严禁依赖未构建的 `dist/*.d.ts` 导致干净 clone 未跑 `build:lib` 时 `pnpm type-check` 报错），并补 `exports.spec.ts` 断言。各包 `tsconfig.build.json` 必须显式 `"paths": {}`（覆盖开发 tsconfig 指向 `../core/src` 的 paths，否则 tsc emit 会把 Core 源码拉进 `rootDir` 报 TS6059）。Core `src/plugin.ts` 必须转发 `./plugins-entry` 与 `./tokenizer-entry`，不能写 `./plugins` 或 `./tokenizer`（否则 `dist` 下同名 `plugins.js` / `tokenizer.js` 会被 TS 解析进 `.d.ts` 抢走相对路径导致丢导出类型，tgz 冒烟必炸）；`src/` 目录严禁残留编译出的 `.d.ts` 文件（门禁会检查）。
 4. **样式显式引入**：JS/TS 运行时代码不 import CSS；使用者显式引入 `style.css` 和 `plugin/style.css`。主题配色走 CSS 变量（外壳 `--code-viewer-*` 与 token `--xxx-color`），切换 `theme` 只换 `data-theme` 不重新分词。
-5. **DOM class 与数据契约稳定**：保持既有 DOM class（`code-viewer`、`code-viewer-content`、`view-scroll-placeholder`、`view-lines`、`view-line`（带 `data-line-id`）、`view-line-content`、`line-number`、`line-content`、`line-box`、`column-highlight`）与 `LineViewModel` 字段不变；`.column-highlight` 设了 `pointer-events: none`，点击交互一律走 `.line-content` 冒泡或 `code-click`。声明式行盒子统一用 `meta.boxData` + Vue `#line-box` 插槽 / React `renderBox`（入参均为 Core `LineBoxRenderProps`），自动高度走 Core `getLineHeight` 实测参数与 `engine.setMeasuredBoxHeight`（DOM 测量只在适配层）。
+5. **DOM class 与数据契约稳定**：保持既有 DOM class（`code-viewer`、`code-viewer-content`、`view-scroll-placeholder`、`view-lines`、`view-line`（带 `data-line-id`）、`view-line-content`、`line-number`、`line-content`、`line-box`、`column-highlight`）与 `LineViewModel` 字段不变；列高亮由 Core `splitLineContent` 切分文本流渲染为内联 `.column-highlight` span（不再用绝对定位 `ch` 覆盖层），`.column-highlight` 仍设 `pointer-events: none`，点击交互一律走 `.line-content` 冒泡或 `code-click`。声明式行盒子统一用 `meta.boxData` + Vue `#line-box` 插槽 / React `renderBox`（入参均为 Core `LineBoxRenderProps`），自动高度走 Core `getLineHeight` 实测参数与 `engine.setMeasuredBoxHeight`（DOM 测量只在适配层）。
 6. **Sample 隔离**：`src/samples/**` 是演示用的真实源码文本（含故意缺陷代码），已通过 `tsconfig.app.json` exclude 与 eslint `globalIgnores` 排除，只准用 `import.meta.glob(..., { query: '?raw' })` 作为文本读取，禁止当成模块 import 执行或手写逐个 import。
 
 ## Skill 列表（技能文件统一存放在 `.agents/skills/`，入口为 `SKILL.md` 或 `skill.md`，按下方表格链接读取）
@@ -158,10 +161,11 @@ CI 与 Pages 约定（`.github/workflows/`）：
    pnpm test:unit --run
    pnpm build:lib
    pnpm build   # P2 及以后涉及站点改动时必须加跑
+   pnpm test:e2e:playground   # 涉及页面 / 真实浏览器行为时
    ```
 2. 也可直接运行确定性门禁脚本（含 Core 纯净性与 exports 文件检查）：
    ```bash
    node .agents/skills/code-viewer-release-gate/scripts/verify-gate.mjs --site
    ```
-3. 涉及页面或交互改动时，用真实浏览器（Chrome DevTools MCP）验证后再删旧文件或宣告完成：桌面与 375px 移动视口无页面横向溢出（`document.documentElement.scrollWidth <= window.innerWidth`）、所有表单控件有 `<label>` 或 `aria-label`、交互结果有 DOM 证据、`list_console_messages` 无 error。注意每次只发一条浏览器工具调用（并行读写同一页会竞态），`evaluate_script` 里只写纯 JS 不写 TS `as` 断言，只用于读取检查。
+3. 涉及页面或交互改动时，优先跑 Playwright E2E（`pnpm test:e2e:playground` / 有 WASM 产物时 `pnpm test:e2e:wasm`）；需要人工核对时再用真实浏览器（Chrome DevTools MCP）验证后再删旧文件或宣告完成：桌面与 375px 移动视口无页面横向溢出（`document.documentElement.scrollWidth <= window.innerWidth`）、所有表单控件有 `<label>` 或 `aria-label`、交互结果有 DOM 证据、`list_console_messages` 无 error。注意每次只发一条浏览器工具调用（并行读写同一页会竞态），`evaluate_script` 里只写纯 JS 不写 TS `as` 断言，只用于读取检查。
 4. 完成后记录真实命令输出、测试数、耗时/基准、commit hash 与浏览器证据（写入对应文档或提交/发布说明）。

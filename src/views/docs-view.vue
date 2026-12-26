@@ -463,7 +463,12 @@ const scrollToDoc = (id: string) => {
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })), { id: 'themes', title: '9. 内置主题（18 套）' }, { id: 'migration', title: '10. v0.1 → v1.0 迁移说明' }]
+const tocItems = [
+  ...blocks.map((item) => ({ id: item.id, title: item.title })),
+  { id: 'themes', title: '9. 内置主题（18 套）' },
+  { id: 'migration', title: '10. v0.1 → v1.0 迁移说明' },
+  { id: 'performance', title: '11. 性能实测（大文件虚拟滚动）' }
+]
 </script>
 
 <template>
@@ -547,6 +552,63 @@ const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })),
           <ul class="migration-list">
             <li v-for="point in migrationPoints" :key="point">{{ point }}</li>
           </ul>
+        </section>
+
+        <section id="performance" class="doc-section cv-card">
+          <h2 class="doc-heading">11. 性能实测（大文件虚拟滚动）</h2>
+          <p class="doc-p">
+            使用 Playwright 驱动生产构建的 Playground 大文件压测场景，视口 1280×900，固定步长滚动 180 帧，通过 rAF 时间戳与 PerformanceObserver longtask 采样；仅记录数据，不设 CI 通过阈值。
+          </p>
+          <p class="doc-p">
+            本机实测（2026-12-26 · Apple M1 Max · darwin-arm64 · Chromium 161.0.8219.4 · Node v24.20.0）：
+          </p>
+          <div class="perf-table-wrap">
+            <table class="perf-table">
+              <thead>
+                <tr>
+                  <th>行数</th>
+                  <th>滚动总耗时</th>
+                  <th>rAF P50</th>
+                  <th>rAF P95</th>
+                  <th>longtask</th>
+                  <th>DOM 行数峰值</th>
+                  <th>总滚动高度</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1,000</td>
+                  <td>3000 ms</td>
+                  <td>16.7 ms</td>
+                  <td>16.8 ms</td>
+                  <td>0 次 / 0 ms</td>
+                  <td>41</td>
+                  <td>24,328 px</td>
+                </tr>
+                <tr>
+                  <td>10,000</td>
+                  <td>3000 ms</td>
+                  <td>16.7 ms</td>
+                  <td>16.7 ms</td>
+                  <td>0 次 / 0 ms</td>
+                  <td>41</td>
+                  <td>245,152 px</td>
+                </tr>
+                <tr>
+                  <td>50,000</td>
+                  <td>3000 ms</td>
+                  <td>16.7 ms</td>
+                  <td>16.7 ms</td>
+                  <td>0 次 / 0 ms</td>
+                  <td>41</td>
+                  <td>1,225,736 px</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="doc-p">
+            完整 JSON 与 Markdown 结果由 CI 基准任务（push main / 手动触发）保存为 artifact 并写入 job summary；本地可执行 pnpm build 后运行 pnpm bench:browser 复现。
+          </p>
         </section>
       </div>
     </div>
@@ -684,6 +746,33 @@ const tocItems = [...blocks.map((item) => ({ id: item.id, title: item.title })),
 
 .doc-code-frame {
   margin-top: 10px;
+}
+
+.perf-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.perf-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--cv-text-secondary);
+}
+
+.perf-table th,
+.perf-table td {
+  padding: 7px 10px;
+  border: 1px solid var(--cv-border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.perf-table th {
+  color: var(--cv-text);
+  background: var(--cv-surface-muted);
+  font-weight: 600;
 }
 
 .theme-grid {

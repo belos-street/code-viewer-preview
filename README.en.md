@@ -40,7 +40,7 @@ All three packages share the same subpath layout and support tree-shaking. The t
 
 | Subpath (Vue package) | Subpath (Core package) | Export contents |
 |---|---|---|
-| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Framework component (`CodeViewer`, absent from Core) + all public Core types and pure functions: `Plugin` / `PluginManager`, `createCodeViewerEngine`, `computeOffsets` / `getLineHeight` / virtual-scroll helpers, `searchCodeLines`, event bus (the root entry does **not** bundle built-in plugins or tokenizers) |
+| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Framework component (`CodeViewer`, absent from Core) + all public Core types and pure functions: `Plugin` / `PluginManager`, `createCodeViewerEngine`, `computeOffsets` / `getLineHeight` / virtual-scroll helpers, `searchCodeLines`, `splitLineContent`, `getCodeLinesSnapshot` / `shallowEqualArray`, event bus (the root entry does **not** bundle built-in plugins or tokenizers) |
 | `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | The 4 built-in plugins and factories: `SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin` / `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm` / scope and line-token mapping helpers, `LineNumberPlugin`, `ColumnHighlightPlugin`, `LineBgColorPlugin` |
 | `@belos-street/code-viewer/tokenizer` | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`, `registerTokenizer`, language `TokenizerFactory` classes and tokenizer types |
 | `@belos-street/code-viewer/plugin` | `@belos-street/code-viewer-core/plugin` | Backward-compatible subpath exporting both `plugins` and `tokenizer` contents |
@@ -111,11 +111,12 @@ export function Demo() {
 
 | Name | Type | Default | Description |
 |---|---|---|---|
-| `code` | `RawCodeLine[]` (`{ id, content, meta? }`) | `[]` | Controlled code lines; the engine rebuilds 1-based `index`. Replacing the array or editing line objects in place is supported |
-| `plugins` | `Plugin[]` | `[]` | Enabled plugins; adding, removing or reordering takes effect immediately with clean uninstall |
+| `code` | `RawCodeLine[]` (`{ id, content, meta? }`) | `[]` | Controlled code lines; `id` must be globally unique (missing ids get fallback `line-<index>` with an aggregated warning; duplicate ids share cache keys and emit a warning); the engine rebuilds 1-based `index`, and replacing the array or editing line objects in place is supported |
+| `plugins` | `Plugin[]` | `[]` | Enabled plugins; compared by array element reference (same semantics in Vue and React), adding/removing/reordering takes effect immediately with clean uninstall |
 | `language` | `LanguageProps` (7 local built-ins or any custom string) | `undefined` (`generic`) | Highlight language; changing it invalidates line caches and re-tokenizes. coder-mate WASM adds 10 more languages |
 | `theme` | `CodeViewerThemeValue` (18 enum values or custom string) | `CodeViewerTheme.VSCode` | Written to root `data-theme`; switching themes only swaps CSS variables and does **not** re-tokenize |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | Font size / default line height: small 12/18, medium 14/21, large 16/24 |
+| `maxCacheSize` | `number` | `4096` | Line view-model LRU cache capacity (read at initialization), preventing huge files from retaining all `Token[]` after scrolling; rarely needs tuning |
 
 ### Instance handle (template `ref` / `forwardRef`)
 
@@ -481,7 +482,7 @@ Common `meta` fields (`RawCodeLine.meta` is `Partial<PluginMeta>`):
 
 | Field | Type | Description |
 |---|---|---|
-| `columnHighlights` | `ColumnHighlight[]` | `{ startColumn, endColumn, style }` (0-based columns, `endColumn` exclusive) |
+| `columnHighlights` | `ColumnHighlight[]` | `{ startColumn, endColumn, style }` (0-based UTF-16 columns, `endColumn` exclusive); rendered as inline text-flow segments so CJK / Tab / emoji stay aligned, with overlapping ranges merging styles in array order |
 | `bgColor` | `string` | Line background color (requires `LineBgColorPlugin`) |
 | `boxData` | `unknown` | **Declarative line-box data** (e.g. defect list) passed to Vue `#line-box` or React `renderBox` — no `h()` or `createElement` needed |
 | `boxHeight` | `number \| 'auto'` | Numeric pixel height takes priority; `'auto'` (or having `boxData` without a numeric height) uses adapter `ResizeObserver` measurement to update downstream line positions |
@@ -498,7 +499,7 @@ For declarative line boxes, prefer pure `meta.boxData`:
 
 Both receive the same `LineBoxRenderProps` and measure the real height automatically when `boxHeight` is `'auto'` or omitted.
 
-`SearchOptions`: `keyword` (required; whitespace-only returns `[]`), `useRegex` (default `false`, invalid regex returns `[]` without throwing), `caseSensitive` (default `false`), `wholeWord` (default `false`), `maxResults` (default unlimited, `<= 0` returns `[]`). Returns `SearchResult[]` shaped `{ line, matches: [number, number][] }`, where `matches` are non-empty `[start, end)` offsets and multiple matches per line are all preserved.
+`SearchOptions`: `keyword` (required; whitespace-only returns `[]`), `useRegex` (default `false`, invalid regex returns `[]` without throwing or logging to the console), `caseSensitive` (default `false`), `wholeWord` (default `false`), `maxResults` (limits **result lines**, default unlimited, `<= 0` returns `[]`). Returns `SearchResult[]` shaped `{ line, matches: [number, number][] }`, where `matches` are non-empty `[start, end)` offsets and multiple matches per line are all preserved (matches per line are not capped; truncate very long / highly repetitive lines or limit result lines in the host when needed).
 
 ## Vue 3 vs React adapters
 
@@ -530,6 +531,13 @@ await engine.processVisibleLines(engine.getCodeLines())
 // Render engine.getLineViewModel(lineId) for each visible line; `content` is string | Token[]
 // On teardown: unsubscribe(); await engine.destroy()
 ```
+
+## Scope and limitations
+
+- This component is a **read-only code display and annotation viewer**, not a code editor; text input, autocomplete, undo/redo and other editing features belong to the host application.
+- The 7 local JS tokenizers are line-by-line regex fallbacks and do not preserve cross-line block comment / multi-line string state; use the coder-mate WASM engine or a custom tokenizer when full cross-line state is required.
+- Search `maxResults` limits **result lines**, not matches per line; collecting matches on extremely long or highly repetitive lines without a per-line cap can use significant memory, so truncate long lines or limit result lines in the host when needed.
+- Line view models are cached in an LRU of 4096 lines by default (`maxCacheSize`); after eviction, scrolling back re-runs visible-line plugins (upstream tokenizers still keep their own caches).
 
 ## Browser support
 

@@ -34,16 +34,17 @@ pnpm exec eslint .
 pnpm test:coverage
 pnpm build:lib
 pnpm build
+pnpm test:e2e:playground   # 需要先 pnpm exec playwright install chromium
 ```
 
-五项退出码必须全部为 0。记录 `test:coverage` 的文件数、用例数、Core 覆盖率四项数值、Duration 与 10k benchmark stdout 行；记录 `build:lib` 各入口体积。
+五项基础退出码必须全部为 0；涉及站点或组件行为变更时再跑 `pnpm test:e2e:playground`（有 `public/wasm` 产物时另跑 `pnpm test:e2e:wasm`），性能观察用 `pnpm build && pnpm bench:browser`（只产出 `benchmark-results/` 数据，不设通过阈值）。记录 `test:coverage` 的文件数、用例数、Core 覆盖率四项数值、Duration 与 10k benchmark stdout 行；记录 `build:lib` 各入口体积。
 
 ## 手动静态核验要点
 
 - **Core 纯净性**：`packages/core/package.json` 的 dependencies / devDependencies / peerDependencies 不含 `vue`、`react`、`pinia`；`packages/core/dist` 的 `.js` 和 `.d.ts` 中 grep `from 'vue'`、`from 'react'`、`from 'pinia'` 零匹配。
 - **包元数据**：Vue `package.json` 的 `peerDependencies` 含 `vue`、React 包 `peerDependencies` 含 `react` / `react-dom`，两者 `dependencies` 均只含 `@belos-street/code-viewer-core`（Vue 不含 `pinia` / `react`，React 不含 `pinia` / `vue`）；三包均无 `"private": true` 阻塞发布（版本号 bump 属 P4）。
 - **exports 与产物**：三包 `package.json` `exports` 中声明的每个 `types` 和 `import` 路径在对应 `dist/` 下真实存在（脚本 `verify-gate.mjs` 已对三包逐项检查）；用 Node ESM 实际 import 一次 `dist/index.js`、`dist/plugin.js`、`dist/plugins.js`、`dist/tokenizer.js`（多入口共享 chunk 由相对路径互相 import 属正常产物结构，包内相对导入不受 exports 限制）。
-- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/`、`coverage/` 未被 git 跟踪且不入库；`src/example` 与 `src/code-examples` 已删除不得恢复；`packages/core/src/` 无任何 `.d.ts` 编译残留（脚本 `verify-gate.mjs` 已强制检查，防止 `.d.ts` 旁路污染源码类型解析）。P4 起旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除（Pages 工作流直接上传 `pnpm build` 的根 `dist/`，`base` 由 `BASE_URL` 环境变量控制），脚本 `verify-gate.mjs` 会检查这些文件与脚本名不回流，并同时校验 `README.md` 与 `README.en.md` 无过时契约字样。CI 对齐 `.github/workflows/ci.yml`：只读 `pnpm exec eslint .`（禁跑带 `--fix` 的 `pnpm lint`）+ `pnpm test:coverage` + `pnpm build:lib` + `pnpm build`。
+- **仓库卫生**：无 `lib/` 目录与 `lib/*` 源码别名残留；`docs/`、根 `dist/`、`packages/*/dist/`、`coverage/`、`test-results/`、`playwright-report/`、`benchmark-results/` 未被 git 跟踪且不入库；`src/example` 与 `src/code-examples` 已删除不得恢复；`packages/core/src/` 无任何 `.d.ts` 编译残留（脚本 `verify-gate.mjs` 已强制检查，防止 `.d.ts` 旁路污染源码类型解析）。P4 起旧 `scripts/build-docs.mjs` 与 `build:docs` / `preview:docs` 已删除（Pages 工作流直接上传 `pnpm build` 的根 `dist/`，`base` 由 `BASE_URL` 环境变量控制），脚本 `verify-gate.mjs` 会检查这些文件与脚本名不回流，并同时校验 `README.md` 与 `README.en.md` 无过时契约字样。CI 对齐 `.github/workflows/ci.yml`：只读 `pnpm exec eslint .`（禁跑带 `--fix` 的 `pnpm lint`）+ `pnpm test:coverage` + `pnpm build:lib` + `pnpm build`；另设 `e2e`（无 WASM，Playwright 测 50k 滚动、自动测高、列高亮对齐、code-click、WASM 404 降级）、`e2e-wasm`（push main / 手动 / PR 带 `wasm-e2e` label 时编译真实 WASM 跑真实引擎用例）与 `benchmark`（非 PR，上传基准 JSON/Markdown 并写 job summary，不设阈值）。
 - **Linux CI 可移植性（大小写与未构建 dist）**：① import 路径字符串的文件名大小写必须与 git 跟踪文件名逐字一致（macOS APFS 大小写不敏感会掩盖 `./app.vue` 指向 `App.vue` 的错误，Linux CI 报 TS2307；根组件统一为 `src/app.vue`，kebab-case 文件名重命名用两步 `git mv` 确保索引大小写生效）；② 包级 `tsconfig.json` 的 `paths` 必须把本包与依赖包子路径映射到 `src` 源码（如 `packages/vue/tsconfig.json` 映射 `@belos-street/code-viewer/*` 到 `./src/*.ts`），否则测试里的包名自引用会经 `exports` 解析到尚未构建的 `dist/*.d.ts`——CI 先跑 `type-check` 后跑 `build:lib`，全新 clone 没有 `dist` 必炸。若怀疑此类环境问题，可在 macOS 用 `hdiutil create -size 2g -fs 'Case-sensitive APFS'` 挂载临时卷，`rsync`（排除 `node_modules`/`.git`/`dist`）后完整实跑 CI 六条命令再推送。
 - **为什么必须真跑 tgz 冒烟而不只查 exports 文件存在**：exports 文件存在不代表 `.d.ts` 内部相对引用解析正确。实测曾出现 `core/dist/plugin.d.ts` 写 `./plugins` 被 TS 解析到同名打包产物 `dist/plugins.js` 导致 `LineNumberPlugin` 类型全部消失，以及外部工程无全局 CSS reset 时 `.code-viewer` `content-box` 溢出父容器遮挡下方按钮——这类问题只有全新临时工程 `pnpm install` + `tsc`/`vue-tsc` + `vite build` + 浏览器真实点击才能抓到。
 
@@ -82,7 +83,8 @@ pnpm build
 
 ## 浏览器交互验收门禁（涉及 `src/` 或组件行为变更时）
 
-- 使用 Chrome DevTools MCP（优先生产构建 preview 验证性能指标；dev 服务也确认能正常渲染）。
+- 自动化回归优先运行 Playwright E2E（`pnpm test:e2e:playground`，真实 WASM 用 `pnpm test:e2e:wasm`），覆盖 jsdom 无法验证的真实排版、`caretRangeFromPoint` 点击列与自动测高不重叠。
+- 需要人工排查时使用 Chrome DevTools MCP（优先生产构建 preview 验证性能指标；dev 服务也确认能正常渲染）。
 - 严格一次只发**一个**浏览器工具调用，禁止同一消息里并行发 `navigate_page` + `take_snapshot` 或 `click` + `evaluate_script`（会竞态读到旧 DOM 或拿错 uid）；`emulate` / `HMR` / 导航后旧 uid 失效，重新 `take_snapshot` 获取 uid。
 - `evaluate_script` 的 `function` 里只写纯 JavaScript（不写 `as HTMLElement` 等 TS 语法），只读 DOM 与计算值，不用它代替真实 `click` / `fill` / `fill_form`。
 - `<select>` 用 `fill` 时传**选项文本 label**（如 `'VS Code Dark'`）而非 value（`fill_form` 同理）；勾选框用 `'true'` / `'false'`。

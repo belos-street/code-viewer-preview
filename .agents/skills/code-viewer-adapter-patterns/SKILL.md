@@ -9,8 +9,8 @@ description: 规范 Vue 薄适配层组件、hooks 渲染映射与事件暴露�
 
 ## Vue 薄壳组件结构（`packages/vue/src/code-viewer.vue`）
 
-- **引擎创建**：`createCodeViewerEngine({ code: props.code, language: props.language, theme: props.theme, size: props.size })` 创建一次（setup 内单例）；用 `shallowRef(engine.getVersion())` 存版本号，`engine.subscribe` 回调里同步新版本号驱动重渲染。
-- **props 同步**：5 个非立即 `watch`（code / language / theme / size / plugins）分别调 `engine.setXxx`。`props.code` 监听使用**标量与引用快照数组**（遍历读取 `line.id`、`line.content`、`meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`、`meta.boxContent`、`meta.columnHighlights` 等字段返回 `unknown[]`），禁止 `deep: true` 深遍历含 VNode 的 `meta.boxContent`（大文件盒子会被深度遍历拖慢）。初始插件在 `onMounted` 里 `await engine.setPlugins(props.plugins)` 完成后再 `engine.processVisibleLines(visibleLines.value)`，用 `initialPluginsReady` 标志挡住初始过程中的中间处理。
+- **引擎创建**：`createCodeViewerEngine({ code: props.code, language: props.language, theme: props.theme, size: props.size, maxCacheSize: props.maxCacheSize })` 创建一次（setup 内单例）；用 `shallowRef(engine.getVersion())` 存版本号，`engine.subscribe` 回调里同步新版本号驱动重渲染。
+- **props 同步**：5 个非立即 `watch`（code / language / theme / size / plugins）分别调 `engine.setXxx`。`props.code` 监听使用 Core 共用 `getCodeLinesSnapshot(props.code)` + `shallowEqualArray`（标量与引用快照数组，含 `line.id`、`line.content`、`meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`、`meta.boxContent`、`meta.columnHighlights` 等字段），禁止 `deep: true` 深遍历含 VNode 的 `meta.boxContent`；`props.plugins` 监听用 `() => props.plugins.slice()` + `shallowEqualArray` 只比较元素引用（与 React 对齐，不做 deep 遍历）。初始插件在 `onMounted` 里 `await engine.setPlugins(props.plugins)` 完成后再 `engine.processVisibleLines(visibleLines.value)`，用 `initialPluginsReady` 标志挡住初始过程中的中间处理。
 - **视图模型获取**：渲染时 `engine.getLineViewModel(line.id) ?? createBaseLineViewModel(line)` 传给 `renderLine`；未处理完异步插件前先用基础文本渲染，插件完成后 engine `notify` 自动触发重渲染。辅助函数里读取版本 ref 值确保渲染 effect 追踪到版本。
 - **defineExpose 固定 5 项**：`{ pluginManager: engine.pluginManager, scrollToLine, search, updateLinesMeta, refresh }`，不得删减或改名；卸载时先 `unsubscribeEngine()` 再 `void engine.destroy()`。
 
@@ -22,11 +22,12 @@ description: 规范 Vue 薄适配层组件、hooks 渲染映射与事件暴露�
 div.view-line-content (style = vm.style)
 ├── span.line-number          （仅当 vm.lineNumber !== undefined）
 └── div.line-content
-    ├── span.column-highlight × N （style: left = startColumn + 'ch', width = (endColumn - startColumn) + 'ch', ...item.style）
-    └── 行内容：string 直接文本；Token[] 映射为 span（key、class = token.className、style = token.style、data-<kebab> = token.data[k]）
+    └── 由 Core splitLineContent(vm.content, vm.columnHighlights) 生成的连续文本片段：
+        - 无高亮/无 token 属性的纯文本片段直接输出字符串
+        - 其余映射为 span（key、class = token.className + 高亮时的 column-highlight、style = token.style 与高亮 style 合并、data-<kebab> = token.data[k]）
 ```
 
-修改映射时同步检查 CSS 类名是否仍存在于 Core `styles/*.css` 与各主题选择器中。
+列高亮不再使用绝对定位 `left/width: Nch` 覆盖层（中文 / Tab / emoji 会错位），而是把 `.column-highlight` 作为文本流内联 span 包裹命中片段；`.column-highlight` 保持 `pointer-events: none`，点击仍由 `.line-content` 冒泡与 `code-click` 处理。修改映射时同步检查 CSS 类名是否仍存在于 Core `styles/*.css` 与各主题选择器中。
 
 ## DOM hooks 编写规则（`packages/vue/src/hooks/`）
 
@@ -58,7 +59,7 @@ div.view-line-content (style = vm.style)
   - `useVirtualScroll` 必须传 `getItemHeight: (line, defaultHeight) => getLineHeight(line, defaultHeight, engine.getMeasuredBoxHeight(line.id))`（内部读取 `engineVersion`），这样行 `top` / 总高 / 占位统一走前缀和。
   - 自动行 `.line-box` style 返回 `{ height: 'auto' }`（Core CSS 已给 `.line-box` `flex-shrink: 0`），代码行 `renderLine` 结果用 `cloneVNode` 追加 `{ height: lineHeight + 'px', flexShrink: 0 }` 防止首帧估算高度时挤压代码行。
   - DOM 测量封装在 `hooks/use-line-box-measure.ts`：按 lineId 缓存稳定函数 ref 防止每次渲染 unobserve/observe 抖动，`ResizeObserver` 监听尺寸、只上报 `> 0` 高度（跳过 jsdom 0 与 `display:none`），无 RO 时 `onUpdated` 兜底重测，`onBeforeUnmount` `disconnect()` 并清 Map。禁止把 `getBoundingClientRect` 写进 Core。
-  - `getCodeSnapshot` 浅快照必须包含 `meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`（引用比较），保证 `boxData` 数组替换触发 `setCode`，同时仍禁止深遍历 VNode。
+  - `getCodeLinesSnapshot`（Core 共用）浅快照必须包含 `meta.boxHeight`、`meta.boxEstimatedHeight`、`meta.boxData`（引用比较），保证 `boxData` 数组替换触发 `setCode`，同时仍禁止深遍历 VNode。
 
 ## React 薄壳实现要点（`packages/react` 已落地，改动时保持）与未来新框架契约
 
@@ -66,7 +67,7 @@ div.view-line-content (style = vm.style)
 
 - **StrictMode 生命周期**：引擎用 `useState(() => createCodeViewerEngine(...))` 每实例创建一次；挂载 `useEffect` cleanup 用 `mountCountRef` 计数 + `queueMicrotask` 延迟 `engine.destroy()`（计数 `> 0` 说明是 StrictMode 模拟卸载重挂载则取消销毁），`setPlugins` 初始 Promise 回调带 `cancelled` 守卫。绝不把裸 `engine.destroy()` 直接放在同步 cleanup 里。
 - **`processVisibleLines` 非幂等**：Core 该方法每次都会 `runProcess()`，严禁放在依赖 `version` 或无 deps 的 effect 里。只在 `visibleIdsKey`（可见行 id 拼接）变化且 `initialReadyRef.current === true` 时调用。
-- **props 同步**：用无依赖数组 effect + `prevPropsRef` 浅比较（`code` 用与 Vue 同字段的 `getCodeSnapshot` 引用/标量快照，`plugins` 按元素引用 `Object.is` 浅比较）触发 `setCode`/`setLanguage`/`setTheme`/`setSize`/`setPlugins`，更新前先把快照写回 `prevPropsRef`，天然避免循环，也不会因动态 `code.length` 变化触发 React 依赖数组长度警告。
+- **props 同步**：用无依赖数组 effect + `prevPropsRef` 浅比较（`code` 用 Core 共用 `getCodeLinesSnapshot`，`plugins` 用 Core `shallowEqualArray` 按元素引用比较）触发 `setCode`/`setLanguage`/`setTheme`/`setSize`/`setPlugins`，更新前先把快照写回 `prevPropsRef`，天然避免循环，也不会因动态 `code.length` 变化触发 React 依赖数组长度警告。
 - **其余对齐规则**（包配置 / `useSyncExternalStore` / DOM class / `renderBox` 与测高 / 5 项句柄）见下方清单。下方清单同样适用于新增 Svelte 等其他框架适配层：
 
 **包与薄壳清单**：

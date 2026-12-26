@@ -11,7 +11,7 @@ description: 约束 code-viewer Monorepo 的分层边界、包依赖方向与子
 
 | 层 | 路径 | 放什么 | 不放什么 |
 |---|---|---|---|
-| Core 纯 TS | `packages/core/src` | 类型、Engine、LineProcessor、PluginManager、前缀和虚拟滚动纯函数、分词器、内置插件、search、event-bus（mitt）、纯 CSS | Vue/React/JSX/h()、VNode、DOM API、setTimeout 节流 DOM 监听、业务 demo 数据 |
+| Core 纯 TS | `packages/core/src` | 类型、Engine、LineProcessor（LRU 行视图缓存）、PluginManager、前缀和虚拟滚动纯函数、`line-content.ts`（列高亮文本流切分）、`code-snapshot.ts`（适配层共用快照比较）、分词器、内置插件、search、event-bus（mitt）、纯 CSS | Vue/React/JSX/h()、VNode、DOM API、setTimeout 节流 DOM 监听、业务 demo 数据 |
 | Vue 薄适配 | `packages/vue/src` | `code-viewer.vue`（订阅版本与转发 props/事件）、`render-line.ts`（LineViewModel → VNode）、`click-payload.ts`（DOM Range → CodeClickPayload）、`hooks/`（DOM scroll/rAF/ResizeObserver 绑定） | 业务规则、场景数据、分词正则实现、直接改 codeLine.vNode（该字段已不存在） |
 | React 薄适配 | `packages/react/src` | `code-viewer.tsx`（`useSyncExternalStore` 订阅、`forwardRef` 5 项句柄、`renderBox`）、`render-line.tsx`（JSX 映射）、`click-payload.ts`、`hooks/`（虚拟滚动 / `ResizeObserver` 测高） | 任何 Vue import（运行时严禁）、业务规则、分词正则实现 |
 | Playground 站点 | `src/` | `samples/`（?raw 文本样例）、`scenarios/`（场景配置与纯注册表）、`fixtures/`（定位器/生成器等纯函数）、`utils/`（公共纯工具）、`components/`（无场景硬编码的通用 UI）、`views/`（四分区组装） | 把 20+ 个场景逻辑全塞进一个视图 SFC、在组件里复制粘贴工具函数 |
@@ -47,4 +47,5 @@ Core、Vue、React 三包均支持 `.`、`./plugin`（兼容聚合）、`./plugi
 
 - 两份 CSS 的职责：`style.css` = `var.css`（18 套外壳与滚动条变量：8 套通用 + 10 套 `cm-*` coder-mate 配套主题）+ `scroll.css` + `index.css`；`plugin/style.css` = `syntax-highlight.css` + `line-number.css` + `column-highlight.css`。由 Core `vite.config.ts` 的 `emitCssPlugin` 拼接复制到 Core `dist`，Vue 与 React 各自的 `copyCoreCssPlugin` 再复制到各自 `dist`（所以根脚本 `pnpm build:lib` 顺序固定为 Core → Vue → React；改了 Core CSS 必须重跑 `build:lib` 再重打 Vue/React tgz 才会带上新 CSS）。
 - 新增 token 颜色类：在 `syntax-highlight.css` 补 `.token.xxx { color: var(--xxx-color) }` 并在各主题 `.token` 块定义 `--xxx-color`；不要写死单一颜色，否则暗色主题失效。
+- 列高亮 `.column-highlight` 已从绝对定位 `ch` 覆盖层改为文本流内联 span（由 Core `splitLineContent` 生成片段，Vue/React `render-line` 统一映射），保留 `pointer-events: none`；不要在适配层重新引入 `left/width: Nch` 定位。
 - 行内卡片（如缺陷盒子）若渲染在 `.code-viewer` 内，配色应跟随 `var(--code-viewer-bg-color)` / `var(--code-viewer-text-color)` 与 `[data-theme$='-dark']`，不要只绑站点级 `.dark` 变量（代码暗色与网站浅色可独立组合）。

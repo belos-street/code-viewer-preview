@@ -40,7 +40,7 @@ Vue 包使用 `@belos-street/code-viewer/style.css` 和 `@belos-street/code-view
 
 | Vue 包子路径 | Core 包子路径 | 导出内容 |
 |---|---|---|
-| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无，React 包为 React 组件）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、事件总线（Core 根入口不含内置插件与分词器） |
+| `@belos-street/code-viewer` | `@belos-street/code-viewer-core` | Vue 组件（Core 包无，React 包为 React 组件）+ 全部 Core 类型与纯函数：`Plugin` / `PluginManager`、`createCodeViewerEngine`、`computeOffsets` / `getLineHeight` 等虚拟滚动纯函数、`searchCodeLines`、`splitLineContent`、`getCodeLinesSnapshot` / `shallowEqualArray`、事件总线（Core 根入口不含内置插件与分词器） |
 | `@belos-street/code-viewer/plugins` | `@belos-street/code-viewer-core/plugins` | 4 个内置插件与工厂：`SyntaxHighlightPlugin` / `createSyntaxHighlightPlugin` / `createWasmSyntaxHighlightPlugin` / `loadCoderMateWasm` / Scope 与行 token 映射纯函数、`LineNumberPlugin`、`ColumnHighlightPlugin`、`LineBgColorPlugin` |
 | `@belos-street/code-viewer/tokenizer` | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、各语言 `TokenizerFactory` 类与分词接口类型 |
 | `@belos-street/code-viewer/plugin` | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：同时导出上面的 `plugins` 与 `tokenizer` 内容 |
@@ -111,11 +111,12 @@ export function Demo() {
 
 | 名称 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `code` | `RawCodeLine[]`（`{ id, content, meta? }`） | `[]` | 受控代码行数组；组件内部重建 1-based `index`。支持替换数组或就地编辑行内容 |
-| `plugins` | `Plugin[]` | `[]` | 启用的插件列表，动态增删即时生效，卸载无残留 |
+| `code` | `RawCodeLine[]`（`{ id, content, meta? }`） | `[]` | 受控代码行数组；`id` 必须全局唯一（缺失时自动生成 `line-<index>` 并聚合告警，重复 id 会共享缓存并告警）；组件内部重建 1-based `index`，支持替换数组或就地编辑行内容 |
+| `plugins` | `Plugin[]` | `[]` | 启用的插件列表，按数组元素引用浅比较（Vue / React 一致），动态增删即时生效，卸载无残留 |
 | `language` | `LanguageProps`（本地内置 7 种或任意字符串） | `undefined`（generic） | 当前高亮语言，切换后失效行缓存重算；coder-mate WASM 另支持 10 种扩展语言 |
 | `theme` | `CodeViewerThemeValue`（`CodeViewerTheme` 18 套或自定义字符串） | `CodeViewerTheme.VSCode` | 写入根元素 `data-theme`；切换主题不失效分词行缓存（CSS 变量换色，不重新分词） |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 字号 / 默认行高：small 12/18、medium 14/21、large 16/24 |
+| `maxCacheSize` | `number` | `4096` | 行视图模型 LRU 缓存上限（初始化时生效），防止超大文件滚动后常驻全部 `Token[]`；一般无需调整 |
 
 ### 实例 Expose（通过模板 ref 访问）
 
@@ -492,7 +493,7 @@ const tokens: Token[] = [
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `columnHighlights` | `ColumnHighlight[]` | 列高亮 `{ startColumn, endColumn, style }`（0-based 列，`endColumn` 开区间） |
+| `columnHighlights` | `ColumnHighlight[]` | 列高亮 `{ startColumn, endColumn, style }`（0-based UTF-16 列，`endColumn` 开区间）；渲染时切分为文本流内联片段，中文 / Tab / emoji 也能对齐，重叠区间按数组顺序合并样式 |
 | `bgColor` | `string` | 行背景色（需启用 `LineBgColorPlugin`） |
 | `boxData` | `unknown` | **声明式行盒子纯数据**（如缺陷数组），透传给 Vue `#line-box` 插槽或 React `renderBox`，无需 `h()` / `createElement` |
 | `boxHeight` | `number \| 'auto'` | 固定像素高度优先；`'auto'` 或有 `boxData` 未给数字时由框架 `ResizeObserver` 自动测量真实高度并更新后续行位置 |
@@ -509,7 +510,7 @@ const tokens: Token[] = [
 
 两者入参均为 `LineBoxRenderProps`，当 `boxHeight` 为 `'auto'` 或省略时自动测量真实高度。
 
-搜索 `SearchOptions`：`keyword`（必填，空白返回 `[]`）、`useRegex`（默认 false，非法正则不抛异常返回 `[]`）、`caseSensitive`（默认 false）、`wholeWord`（默认 false）、`maxResults`（默认不限，`<= 0` 返回 `[]`）。返回 `SearchResult[]`：`{ line, matches: [number, number][] }`，`matches` 为非空匹配的 `[start, end)` 偏移数组，单行多匹配全部保留。
+搜索 `SearchOptions`：`keyword`（必填，空白返回 `[]`）、`useRegex`（默认 false，非法正则不抛异常、不输出控制台并返回 `[]`）、`caseSensitive`（默认 false）、`wholeWord`（默认 false）、`maxResults`（限制**结果行数**，默认不限，`<= 0` 返回 `[]`）。返回 `SearchResult[]`：`{ line, matches: [number, number][] }`，`matches` 为非空匹配的 `[start, end)` 偏移数组，单行多匹配全部保留（单行匹配数量不设上限，超长高重复行建议由宿主先截断行或限制行数）。
 
 ## Vue 3 与 React 适配层对照
 
@@ -539,6 +540,13 @@ await engine.processVisibleLines(engine.getCodeLines())
 // 外部框架根据 engine.getLineViewModel(lineId) 渲染 LineViewModel（content 为 string 或 Token[]）
 // 卸载时：unsubscribe(); await engine.destroy()
 ```
+
+## 适用范围与限制
+
+- 本组件是**只读代码展示与标注组件**，不是代码编辑器；文本输入、自动补全、撤销重做等编辑能力由宿主实现。
+- 内置 7 种本地 JS 分词器是逐行正则兜底，不保留跨行块注释 / 多行字符串状态；需要完整跨行状态时请接入 coder-mate WASM 引擎或自定义分词器。
+- 搜索的 `maxResults` 限制的是**结果行数**而非单行匹配次数；超长或高度重复的文本行在无上限收集匹配区间时可能占用较多内存，建议宿主按需限制行内容长度或使用 `maxResults`。
+- 行视图模型默认 LRU 缓存 4096 行；可通过 `maxCacheSize` 调整。缓存淘汰后滚回会重新执行可见行插件（上游分词器仍有自己的缓存）。
 
 ## 浏览器支持
 

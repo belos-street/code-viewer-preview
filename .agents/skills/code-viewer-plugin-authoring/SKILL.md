@@ -24,13 +24,15 @@ Core `LineProcessor` 按 `plugins` 数组顺序把每个插件的 `ProcessedItem
 | `line-number` | `content !== undefined` 时更新 `lineNumber`（Token[] 拼成纯文本） | 不要传 `lineNumber` 行号期望整数，字段是 `string` |
 | `line-content` | `content !== undefined` 时覆盖行内容；`columnHighlights` 非空时覆盖 `columnHighlights` | 后执行的插件若传了 `content` 会盖掉前面 `SyntaxHighlightPlugin` 的 `Token[]`；只想叠加列高亮时**不要传 `content`** |
 
-Token 渲染约定（`packages/vue/src/render-line.ts`）：
+Token 渲染约定（`packages/vue/src/render-line.ts` 与 React `render-line.tsx` 共用 Core `splitLineContent`）：
 - `token.text` 按文本插值输出（天然防 XSS，禁止自行拼 HTML 字符串）。
 - `token.className` 直接透传到 `class`（内置类名带前缀形如 `'token keyword'`，对应 CSS `.token.keyword`）。
 - `token.style` 透传到 span `style`；`token.data` 的每个 key 转 kebab-case 后映射为 `data-<key>` DOM 属性（例如 `data: { findingId: 'F1' }` → `data-finding-id="F1"`）。
+- `columnHighlights` 按 UTF-16 列区间切分文本流，命中片段渲染为带 `column-highlight` 类的内联 span（保留原 token class/style/data，重叠区间按数组顺序合并样式）；不再使用绝对定位 `ch` 覆盖层，因此中文 / Tab / emoji 对齐且 `.column-highlight` 保持 `pointer-events: none`。
 
 ## 缓存失效与异步正确性
 
+- `LineProcessor` 行视图模型缓存为 LRU（默认 4096 行，可由 `LineProcessorOptions.maxCacheSize` / `createCodeViewerEngine({ maxCacheSize })` / 组件 `maxCacheSize` prop 调整），命中 `getViewModel` 会刷新最近使用顺序，超出容量按最久未用淘汰；滚回被淘汰的行会重新执行可见行插件，上游分词器缓存仍可命中。
 - 全量失效触发：`setCode`、`setLanguage`、`setPlugins`（实际增删/替换或顺序变化时）、`refresh()`、外部 `pluginManager.registerPlugin/uninstallPlugin`。
 - 按行失效：`updateLinesMeta(list)` 按 `id` 在当前 `codeLines` 中动态定位行，浅合并 `meta`，只删目标行缓存并递增处理代次使在途旧批次失效；其他行 `LineViewModel` 引用不变。
 - 不失效行缓存：`setTheme`（靠 CSS 变量换色）、`setSize`（只改行高字号，行内容无需重分词）。因此插件若把 `theme` 烧进行内容颜色（例如写死 `Token.style.color`），主题切换不会自动重算——优先用 `className` + CSS 变量，非用内联色不可时明确知晓此约束。
@@ -56,7 +58,7 @@ Token 渲染约定（`packages/vue/src/render-line.ts`）：
    - `Token.className` 映射到现有类名（`token keyword`、`token string`、`token comment`、`token number`、`token function`、`token class-name`、`token identifier` 等）即可自动适配 18 套主题（8 套通用 + 10 套 coder-mate 配套主题）。记得处理 `line.meta?.disableSyntaxHighlight`（若自行写插件而非用工厂，工厂已内置处理）。
 3. **coder-mate-core WASM（跨行 FSM 状态，内置适配）**：直接用 `/plugins` 导出的 `createWasmSyntaxHighlightPlugin({ wasmUrl, wasmExecUrl, loader?, fallbackTokenize?, maxCacheSize?, timeoutMs?, onStatusChange? })`，同样替换 `SyntaxHighlightPlugin`。
    - coder-mate WASM 契约：`coderMate.codeToTokens(code, lang)` 返回 `{ tokens: rows }`（按行分组的 `{ text, scope, line, col }`，行尾保留独立 `\n` / `\r\n` token，`col` 为 UTF-8 字节偏移）或 `{ error }`；WASM 入口在 `coder-mate-core/cmd/wasm`。
-   - 该引擎有跨行状态，工厂按 `context.codeLines` 整文档拼接 `\n` 后一次分词，再按 `line.index - 1` 切片映射到 `visibleLines`；整文档缓存 key 为「语言 + 全文 hash」（有上限 LRU，默认 8 个文档），**不能**再用逐行 `createSyntaxHighlightPlugin` 包裹。
+   - 该引擎有跨行状态，工厂按 `context.codeLines` 整文档拼接 `\n` 后一次分词，再按 `line.index - 1` 切片映射到 `visibleLines`；整文档缓存 key 为「语言 + 全文 hash」（有上限 LRU，默认 8 个文档），**不能**再用逐行 `createSyntaxHighlightPlugin` 包裹。全文拼接与 docKey 按 `codeLines` 数组引用 + 语言单槽缓存，滚动触发的新可见行批次不会重复 join/hash；engine 契约是 `setCode` 替换 `codeLines` 数组引用、`updateLinesMeta` 只改 `meta` 不改 `content`。
    - `mapCoderMateTokensToLineTokens` 会剔除行尾换行 token 并校验拼接结果与 `line.content` 完全一致，不一致时回退整行纯文本 token（防止列高亮 / 点击列错位）；`mapCoderMateScopeToClassName` 映射到内置 `.token.*` 类名并附 `data-scope`，切主题不重新分词。
    - 失败降级：加载失败 / 超时 / `{ error }` / 异常自动降级本地 `tokenizeLine`，`onStatusChange` 上报 `loading | wasm | local-js` 及 `reason` / `initDurationMs` / `tokenizeDurationMs`；不要把降级当异常抛给控制台。
    - 本地验证先 `pnpm sync:wasm` 从同级 `../coder-mate-core` 生成被 gitignore 的 `public/wasm/coder-mate.wasm` 与匹配 `wasm_exec.js`（Go 1.24+ 在 `$(go env GOROOT)/lib/wasm/wasm_exec.js`）；`.wasm` 不入库，CI 不跑该脚本，`pages.yml` 会在构建前 checkout `belos-street/coder-mate-core`（固定提交）+ `actions/setup-go`（Go 1.26.1）+ `pnpm sync:wasm --core ./coder-mate-core` 随 `dist/wasm/` 部署；单测用 `loader` mock 覆盖路径。

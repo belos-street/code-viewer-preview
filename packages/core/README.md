@@ -5,9 +5,11 @@
 内置能力：
 
 - Headless 引擎 `createCodeViewerEngine`（`subscribe` / `getVersion` 版本号订阅、受控代码与插件 diff、代次防竞态、`destroy`）。
-- 行处理器 `LineProcessor` 与 `PluginManager`（行视图模型缓存与统一失效、三容器合并规则、异步插件结果兜底）。
+- 行处理器 `LineProcessor` 与 `PluginManager`（行视图模型 LRU 缓存默认 4096 行并支持 `maxCacheSize` 调整、统一失效、三容器合并规则、异步插件结果兜底）。
 - 前缀和 + 二分虚拟滚动纯函数（`computeOffsets` / `getLineHeight` / `getVisibleRange` / `getScrollTopForLine` 等，支持可变像素高盒子与自动测高参数）。
-- 代码搜索 `searchCodeLines`（关键字 / 正则 / 大小写 / 全词 / `maxResults`，零宽正则与非法正则安全处理）。
+- 列高亮文本流切分纯函数 `splitLineContent`（按 UTF-16 列区间切分 string / Token[]，保留 token 属性、合并重叠样式，适配层据此渲染内联 `.column-highlight` 片段）。
+- 适配层共用变更检测纯函数 `getCodeLinesSnapshot` / `shallowEqualArray`。
+- 代码搜索 `searchCodeLines`（关键字 / 正则 / 大小写 / 全词 / `maxResults` 限制结果行数，零宽正则与非法正则安全处理且不输出控制台）。
 - 7 种内置语言分词器 + generic 回退、行级 Token 缓存、`registerTokenizer` 自定义语言注册。
 - 4 个内置插件与语法高亮注入工厂 `createSyntaxHighlightPlugin`（支持同步或异步 WASM 分词函数）。
 - coder-mate-core WASM 专用适配工厂 `createWasmSyntaxHighlightPlugin` 与 `loadCoderMateWasm`（整文档分词保留跨行状态、Scope 映射 `.token.*`、文档级 LRU 缓存、加载/超时/`{ error }` 自动降级本地 JS 并回调状态与耗时；纯标准全局 API，无 DOM 依赖）。
@@ -17,7 +19,7 @@
 
 | 子路径 | 内容 |
 |---|---|
-| `@belos-street/code-viewer-core` | 核心类型、`createCodeViewerEngine`、`LineProcessor`、`PluginManager`、虚拟滚动纯函数、`searchCodeLines`、事件总线（不含内置插件与分词器，便于 tree-shake） |
+| `@belos-street/code-viewer-core` | 核心类型、`createCodeViewerEngine`、`LineProcessor`、`PluginManager`、虚拟滚动纯函数、`splitLineContent`、`getCodeLinesSnapshot` / `shallowEqualArray`、`searchCodeLines`、事件总线（不含内置插件与分词器，便于 tree-shake） |
 | `@belos-street/code-viewer-core/plugins` | 4 个内置插件、`createSyntaxHighlightPlugin`、`createWasmSyntaxHighlightPlugin`、`loadCoderMateWasm`、`mapCoderMateScopeToClassName`、`mapCoderMateTokensToLineTokens` 与相关类型 |
 | `@belos-street/code-viewer-core/tokenizer` | `tokenizeLine`、`registerTokenizer`、`clearTokenizeCache` 与各语言 `TokenizerFactory` |
 | `@belos-street/code-viewer-core/plugin` | 向后兼容子路径：等价合并导出 `plugins` 与 `tokenizer` 的全部内容 |
@@ -34,7 +36,9 @@ import '@belos-street/code-viewer-core/plugin/style.css'
 
 const engine = createCodeViewerEngine({
   code: [{ id: 'l1', content: 'const answer = 42' }],
-  language: 'javascript'
+  language: 'javascript',
+  // 可选：行视图模型 LRU 上限，默认 4096 行
+  maxCacheSize: 4096
 })
 
 const unsubscribe = engine.subscribe(() => {
