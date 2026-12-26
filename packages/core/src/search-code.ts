@@ -55,8 +55,7 @@ export function searchCodeLines(codeLines: readonly CodeLine[], options: SearchO
       }
       searchRegex = new RegExp(pattern, flags)
     }
-  } catch (error) {
-    console.error('Invalid search pattern:', error)
+  } catch {
     return []
   }
 

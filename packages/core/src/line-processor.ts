@@ -10,6 +10,15 @@ export type LineProcessorOptions = {
   pluginManager: PluginManager
   getCodeLines: () => readonly CodeLine[]
   getPlugins?: () => readonly Plugin[]
+  /** 行视图模型 LRU 缓存上限，默认 4096 行，防止大文件从头滚到尾常驻全部 Token[] */
+  maxCacheSize?: number
+}
+
+const DEFAULT_MAX_CACHE_SIZE = 4096
+
+const normalizeMaxCacheSize = (value: number | undefined): number => {
+  if (value === undefined || !Number.isFinite(value)) return DEFAULT_MAX_CACHE_SIZE
+  return Math.max(1, Math.floor(value))
 }
 
 export const createBaseLineViewModel = (line: CodeLine): LineViewModel => ({
@@ -29,8 +38,8 @@ export class LineProcessor {
   private pluginManager: PluginManager
   private getCodeLines: () => readonly CodeLine[]
   private getPlugins?: () => readonly Plugin[]
-  private processedLineCache = new Set<string>()
   private viewModels = new Map<string, LineViewModel>()
+  private maxCacheSize: number
   private processVersion = 0
   private destroyed = false
 
@@ -38,10 +47,16 @@ export class LineProcessor {
     this.pluginManager = options.pluginManager
     this.getCodeLines = options.getCodeLines
     this.getPlugins = options.getPlugins
+    this.maxCacheSize = normalizeMaxCacheSize(options.maxCacheSize)
   }
 
   getViewModel(id: string): LineViewModel | undefined {
-    return this.viewModels.get(id)
+    const viewModel = this.viewModels.get(id)
+    if (!viewModel) return undefined
+    // 命中时移到 Map 尾部，使按插入序淘汰等价于 LRU
+    this.viewModels.delete(id)
+    this.viewModels.set(id, viewModel)
+    return viewModel
   }
 
   getViewModels(): ReadonlyMap<string, LineViewModel> {
@@ -49,7 +64,6 @@ export class LineProcessor {
   }
 
   invalidateAll(): void {
-    this.processedLineCache.clear()
     this.viewModels.clear()
     this.processVersion += 1
   }
@@ -66,7 +80,6 @@ export class LineProcessor {
       if (position === undefined) continue
       const codeLine = codeLines[position]
       codeLine.meta = { ...codeLine.meta, ...item.meta }
-      this.processedLineCache.delete(codeLine.id)
       this.viewModels.delete(codeLine.id)
     }
     // 递增代次使进行中的旧批次结果失效，但仅清除目标行的缓存
@@ -79,7 +92,7 @@ export class LineProcessor {
     const pending: CodeLine[] = []
     const seenIds = new Set<string>()
     for (const line of visibleLines) {
-      if (this.processedLineCache.has(line.id) || seenIds.has(line.id)) continue
+      if (this.viewModels.has(line.id) || seenIds.has(line.id)) continue
       seenIds.add(line.id)
       pending.push(line)
     }
@@ -129,17 +142,25 @@ export class LineProcessor {
           }
         }
       }
-      this.viewModels.set(line.id, viewModel)
-      this.processedLineCache.add(line.id)
+      this.setViewModel(line.id, viewModel)
     }
 
     return true
   }
 
+  private setViewModel(id: string, viewModel: LineViewModel): void {
+    this.viewModels.delete(id)
+    this.viewModels.set(id, viewModel)
+    while (this.viewModels.size > this.maxCacheSize) {
+      const oldestId = this.viewModels.keys().next().value
+      if (oldestId === undefined) break
+      this.viewModels.delete(oldestId)
+    }
+  }
+
   destroy(): void {
     this.destroyed = true
     this.processVersion += 1
-    this.processedLineCache.clear()
     this.viewModels.clear()
   }
 }

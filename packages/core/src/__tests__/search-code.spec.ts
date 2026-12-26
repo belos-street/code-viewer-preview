@@ -68,14 +68,14 @@ describe('searchCodeLines', () => {
     expect(results[0].matches).toEqual([[0, 6]])
   })
 
-  it('非法正则不抛异常并返回空数组', () => {
+  it('非法正则不抛异常、不污染控制台并返回空数组', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     let results: ReturnType<typeof searchCodeLines> = []
     expect(() => {
       results = runSearch(['abc'], { keyword: '[unclosed', useRegex: true })
     }).not.toThrow()
     expect(results).toEqual([])
-    expect(errorSpy).toHaveBeenCalled()
+    expect(errorSpy).not.toHaveBeenCalled()
   })
 
   it('maxResults 按行数截断结果', () => {

@@ -272,6 +272,13 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
   let tokenizeDurationMs: number | undefined
   let lastEmittedSignature: string | null = null
   let status: WasmHighlightStatus = { phase: 'idle' }
+  // engine 只在 setCode 时替换 codeLines 数组引用，语言或数组引用不变时复用全文与 docKey
+  let cachedDocSource: {
+    codeLines: PluginContext['codeLines']
+    languageId: string
+    fullCode: string
+    docKey: string
+  } | null = null
 
   const setStatus = (next: WasmHighlightStatus): void => {
     status = next
@@ -290,6 +297,7 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
     loadFailure = null
     initDurationMs = undefined
     tokenizeDurationMs = undefined
+    cachedDocSource = null
   }
 
   const resolveLoader = (): CoderMateWasmLoader => {
@@ -391,8 +399,20 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
       return runFallback(context, startGeneration, cachedLanguageError)
     }
 
-    const fullCode = context.codeLines.map((line) => line.content).join('\n')
-    const docKey = createDocCacheKey(languageId, fullCode)
+    if (
+      !cachedDocSource ||
+      cachedDocSource.codeLines !== context.codeLines ||
+      cachedDocSource.languageId !== languageId
+    ) {
+      const fullCode = context.codeLines.map((line) => line.content).join('\n')
+      cachedDocSource = {
+        codeLines: context.codeLines,
+        languageId,
+        fullCode,
+        docKey: createDocCacheKey(languageId, fullCode)
+      }
+    }
+    const { fullCode, docKey } = cachedDocSource
     let rows = readDocCache(docKey)
 
     if (!rows) {

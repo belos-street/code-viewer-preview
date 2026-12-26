@@ -269,6 +269,31 @@ describe('createWasmSyntaxHighlightPlugin', () => {
     expect(result.l2).toBeUndefined()
   })
 
+  it('相同 codeLines 引用与语言复用全文拼接与 docKey，切换语言或数组引用才重算', async () => {
+    const { engine, calls } = createFakeEngine()
+    const plugin = createWasmSyntaxHighlightPlugin({ loader: async () => engine })
+    const lines = linesFrom('const a = 1\nconst b = 2')
+    const mapSpy = vi.spyOn(lines, 'map')
+    plugin.install(makeContext(lines))
+
+    await plugin.processedLines({ ...makeContext(lines), visibleLines: [lines[0]] })
+    expect(mapSpy).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveLength(1)
+
+    await plugin.processedLines({ ...makeContext(lines), visibleLines: [lines[1]] })
+    expect(mapSpy).toHaveBeenCalledTimes(1)
+    expect(calls).toHaveLength(1)
+
+    await plugin.processedLines({ ...makeContext(lines, 'python'), visibleLines: [lines[0]] })
+    expect(mapSpy).toHaveBeenCalledTimes(2)
+    expect(calls).toHaveLength(2)
+    expect(calls[1]).toEqual({ code: 'const a = 1\nconst b = 2', lang: 'python' })
+
+    const nextLines = linesFrom('const a = 1\nconst b = 2')
+    await plugin.processedLines({ ...makeContext(nextLines), visibleLines: [nextLines[0]] })
+    expect(calls).toHaveLength(2)
+  })
+
   it('文档内容变化或语言切换触发重新分词，language 大小写归一命中同一文档缓存', async () => {
     const { engine, calls } = createFakeEngine()
     const plugin = createWasmSyntaxHighlightPlugin({ loader: async () => engine })

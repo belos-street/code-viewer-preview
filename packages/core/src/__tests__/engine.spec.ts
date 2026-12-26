@@ -86,6 +86,47 @@ describe('CodeViewerEngine', () => {
     await engine.destroy()
   })
 
+  it('缺 id 与重复 id 各自聚合为单条告警，重复 id 不做自动改名', () => {
+    const warnSpy = vi.mocked(console.warn)
+    const engine = createCodeViewerEngine({
+      code: [
+        { id: 'dup', content: 'first' },
+        { id: 'dup', content: 'second' },
+        { content: 'missing-1' } as RawCodeLine,
+        { content: 'missing-2' } as RawCodeLine
+      ]
+    })
+    expect(engine.getCodeLines().map((line) => line.id)).toEqual(['dup', 'dup', 'line-3', 'line-4'])
+    expect(warnSpy).toHaveBeenCalledTimes(2)
+    expect(warnSpy.mock.calls[0][0]).toContain('2 line(s) have no id')
+    expect(warnSpy.mock.calls[1][0]).toContain('duplicate line id(s) detected: dup')
+    return engine.destroy()
+  })
+
+  it('setCode 替换 codeLines 数组引用，updateLinesMeta 只改 meta 不改 content', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines() })
+    const beforeLines = engine.getCodeLines()
+    const beforeLine = beforeLines[0]
+    const beforeContent = beforeLine.content
+
+    await engine.updateLinesMeta([{ id: 'l1', meta: { bgColor: '#123456' } }])
+    expect(engine.getCodeLines()).toBe(beforeLines)
+    expect(beforeLine.content).toBe(beforeContent)
+    expect(beforeLine.meta?.bgColor).toBe('#123456')
+
+    await engine.setCode(makeRawLines())
+    expect(engine.getCodeLines()).not.toBe(beforeLines)
+    await engine.destroy()
+  })
+
+  it('maxCacheSize 透传到 LineProcessor 并限制视图模型缓存上限', async () => {
+    const engine = createCodeViewerEngine({ code: makeRawLines(), maxCacheSize: 1 })
+    await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.lineProcessor.getViewModels().size).toBe(1)
+    expect(engine.getLineViewModel('l3')?.content).toBe('const gamma = 3')
+    await engine.destroy()
+  })
+
   it('setLanguage 失效行缓存并 emit LANGUAGE_CHANGED，重新调用插件', async () => {
     const languageSpy = vi.fn()
     const engine = createCodeViewerEngine({ code: makeRawLines(), language: 'javascript' })

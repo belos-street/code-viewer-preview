@@ -11,16 +11,36 @@ export type CodeViewerEngineOptions = {
   theme?: CodeViewerThemeValue
   size?: CodeItemSize
   eventBus?: Emitter<EventPayloads>
+  /** 行视图模型 LRU 缓存上限，默认 4096 行 */
+  maxCacheSize?: number
 }
 
 const buildCodeLines = (rawLines: readonly RawCodeLine[]): CodeLine[] => {
-  return rawLines.map((line, index) => {
+  const seenIds = new Set<string>()
+  const duplicateIds = new Set<string>()
+  let missingIdCount = 0
+
+  const lines = rawLines.map((line, index) => {
     const id = line.id || `line-${index + 1}`
-    if (!line.id) {
-      console.warn(`Code line at index ${index} has no id; fallback to "${id}".`)
-    }
+    if (!line.id) missingIdCount += 1
+    if (seenIds.has(id)) duplicateIds.add(id)
+    seenIds.add(id)
     return { ...line, id, index: index + 1 }
   })
+
+  if (missingIdCount > 0) {
+    console.warn(
+      `CodeViewer: ${missingIdCount} line(s) have no id; fallback ids "line-<index>" were generated.`
+    )
+  }
+  if (duplicateIds.size > 0) {
+    const preview = Array.from(duplicateIds).slice(0, 5).join(', ')
+    const more = duplicateIds.size > 5 ? ` (+${duplicateIds.size - 5} more)` : ''
+    console.warn(
+      `CodeViewer: duplicate line id(s) detected: ${preview}${more}. Line ids must be unique; duplicate lines share cache keys and may overwrite each other.`
+    )
+  }
+  return lines
 }
 
 /**
@@ -63,7 +83,8 @@ export class CodeViewerEngine {
     this.lineProcessor = new LineProcessor({
       pluginManager: this.pluginManager,
       getCodeLines: () => this.codeLines,
-      getPlugins: () => this.activePlugins
+      getPlugins: () => this.activePlugins,
+      ...(options.maxCacheSize !== undefined ? { maxCacheSize: options.maxCacheSize } : {})
     })
 
     this.eventBus.on(EventName.PLUGIN_INSTALLED, this.handleExternalPluginChange)

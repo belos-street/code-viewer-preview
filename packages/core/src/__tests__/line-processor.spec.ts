@@ -73,6 +73,44 @@ describe('LineProcessor', () => {
     expect(processor.getViewModel('b')?.lineNumber).toBe('2')
   })
 
+  it('viewModels 按 maxCacheSize 限制容量并按 LRU 淘汰，回滚后重新处理且内容正确', async () => {
+    const lines: CodeLine[] = Array.from({ length: 4 }, (_, index) => ({
+      id: `l${index + 1}`,
+      content: `line-${index + 1}`,
+      index: index + 1
+    }))
+    const eventBus = createEventBus()
+    const pluginManager = new PluginManager({ codeLines: () => lines, eventBus })
+    const processedIds: string[] = []
+    const plugin = createTestPlugin('counter', (context) => {
+      const result: ProcessedResult = {}
+      for (const line of context.visibleLines) {
+        processedIds.push(line.id)
+        result[line.id] = [{ container: 'line-number', content: String(line.index), pluginName: 'counter' }]
+      }
+      return result
+    })
+    await pluginManager.registerPlugin(plugin)
+    const processor = new LineProcessor({ pluginManager, getCodeLines: () => lines, maxCacheSize: 3 })
+
+    await processor.process(lines.slice(0, 3))
+    expect(processor.getViewModels().size).toBe(3)
+
+    // 命中 l1 使其成为最近使用，随后淘汰最久未用的 l2
+    expect(processor.getViewModel('l1')?.lineNumber).toBe('1')
+    await processor.process([lines[3]])
+    expect(processor.getViewModels().size).toBe(3)
+    expect(processor.getViewModel('l2')).toBeUndefined()
+    expect(processor.getViewModel('l1')?.lineNumber).toBe('1')
+    expect(processor.getViewModel('l3')?.lineNumber).toBe('3')
+    expect(processor.getViewModel('l4')?.lineNumber).toBe('4')
+
+    await processor.process(lines.slice(0, 4))
+    expect(processedIds.filter((id) => id === 'l2')).toHaveLength(2)
+    expect(processor.getViewModel('l2')?.lineNumber).toBe('2')
+    expect(processor.getViewModels().size).toBeLessThanOrEqual(3)
+  })
+
   it('无处理结果的行也生成基础 LineViewModel', async () => {
     const { pluginManager, processor } = createHarness()
     await pluginManager.registerPlugin(createTestPlugin('empty', () => ({})))
