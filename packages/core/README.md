@@ -5,7 +5,7 @@
 内置能力：
 
 - Headless 引擎 `createCodeViewerEngine`（`subscribe` / `getVersion` 版本号订阅、受控代码与插件 diff、代次防竞态、`destroy`）。
-- 行处理器 `LineProcessor` 与 `PluginManager`（行视图模型 LRU 缓存默认 4096 行并支持 `maxCacheSize` 调整、统一失效、三容器合并规则、异步插件结果兜底）。
+- 行处理器 `LineProcessor` 与 `PluginManager`（行视图模型 LRU 缓存默认 4096 行并支持 `maxCacheSize` 调整，当前可见行始终保留、超出容量的非可见行按最久未用淘汰、统一失效、三容器合并规则、异步插件结果兜底）。
 - 前缀和 + 二分虚拟滚动纯函数（`computeOffsets` / `getLineHeight` / `getVisibleRange` / `getScrollTopForLine` 等，支持可变像素高盒子与自动测高参数）。
 - 列高亮文本流切分纯函数 `splitLineContent`（按 UTF-16 列区间切分 string / Token[]，保留 token 属性、合并重叠样式，适配层据此渲染内联 `.column-highlight` 片段）。
 - 适配层共用变更检测纯函数 `getCodeLinesSnapshot` / `shallowEqualArray`。

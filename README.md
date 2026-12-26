@@ -116,7 +116,7 @@ export function Demo() {
 | `language` | `LanguageProps`（本地内置 7 种或任意字符串） | `undefined`（generic） | 当前高亮语言，切换后失效行缓存重算；coder-mate WASM 另支持 10 种扩展语言 |
 | `theme` | `CodeViewerThemeValue`（`CodeViewerTheme` 18 套或自定义字符串） | `CodeViewerTheme.VSCode` | 写入根元素 `data-theme`；切换主题不失效分词行缓存（CSS 变量换色，不重新分词） |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 字号 / 默认行高：small 12/18、medium 14/21、large 16/24 |
-| `maxCacheSize` | `number` | `4096` | 行视图模型 LRU 缓存上限（初始化时生效），防止超大文件滚动后常驻全部 `Token[]`；一般无需调整 |
+| `maxCacheSize` | `number` | `4096` | 行视图模型 LRU 缓存上限（初始化时生效），当前可见行始终保留，超出容量的非可见行按最久未用淘汰；一般无需调整 |
 
 ### 实例 Expose（通过模板 ref 访问）
 
@@ -546,7 +546,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 - 本组件是**只读代码展示与标注组件**，不是代码编辑器；文本输入、自动补全、撤销重做等编辑能力由宿主实现。
 - 内置 7 种本地 JS 分词器是逐行正则兜底，不保留跨行块注释 / 多行字符串状态；需要完整跨行状态时请接入 coder-mate WASM 引擎或自定义分词器。
 - 搜索的 `maxResults` 限制的是**结果行数**而非单行匹配次数；超长或高度重复的文本行在无上限收集匹配区间时可能占用较多内存，建议宿主按需限制行内容长度或使用 `maxResults`。
-- 行视图模型默认 LRU 缓存 4096 行；可通过 `maxCacheSize` 调整。缓存淘汰后滚回会重新执行可见行插件（上游分词器仍有自己的缓存）。
+- 行视图模型默认 LRU 缓存 4096 行；可通过 `maxCacheSize` 调整。当前可见行始终保留（即使单批可见行数超过容量），超出容量的非可见行按最久未用淘汰；缓存淘汰后滚回会重新执行可见行插件（上游分词器仍有自己的缓存）。
 
 ## 浏览器支持
 

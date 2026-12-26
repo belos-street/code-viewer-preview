@@ -119,10 +119,15 @@ describe('CodeViewerEngine', () => {
     await engine.destroy()
   })
 
-  it('maxCacheSize 透传到 LineProcessor 并限制视图模型缓存上限', async () => {
+  it('maxCacheSize 透传到 LineProcessor，当前可见行始终保留且缩回小批次后限制上限', async () => {
     const engine = createCodeViewerEngine({ code: makeRawLines(), maxCacheSize: 1 })
     await engine.processVisibleLines(engine.getCodeLines())
+    expect(engine.lineProcessor.getViewModels().size).toBe(3)
+    expect(engine.getLineViewModel('l1')?.content).toBe('const alpha = 1')
+
+    await engine.processVisibleLines([engine.getCodeLines()[2]])
     expect(engine.lineProcessor.getViewModels().size).toBe(1)
+    expect(engine.getLineViewModel('l1')).toBeUndefined()
     expect(engine.getLineViewModel('l3')?.content).toBe('const gamma = 3')
     await engine.destroy()
   })

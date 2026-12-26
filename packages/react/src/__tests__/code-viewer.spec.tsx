@@ -150,6 +150,27 @@ describe('CodeViewer (React adapter)', () => {
     expect(container.querySelector('.line-number')).toBeNull()
   })
 
+  it('maxCacheSize 小于可见行数时仍完整渲染所有可见行，不丢失行号/高亮', async () => {
+    const { container } = render(
+      <CodeViewer
+        code={makeCode(3)}
+        plugins={[LineNumberPlugin, SyntaxHighlightPlugin]}
+        language="javascript"
+        maxCacheSize={1}
+      />
+    )
+    await flushAsync()
+
+    expect(container.querySelectorAll('.view-line')).toHaveLength(3)
+    expect(Array.from(container.querySelectorAll('.line-number')).map((el) => el.textContent)).toEqual(['1', '2', '3'])
+    expect(container.querySelectorAll('.token.keyword').length).toBeGreaterThan(0)
+    expect(Array.from(container.querySelectorAll('.line-content')).map((el) => el.textContent)).toEqual([
+      'const value1 = 1',
+      'const value2 = 2',
+      'const value3 = 3'
+    ])
+  })
+
   it('声明式 renderBox 直接消费纯数据 meta.boxData，boxData 引用替换后自动刷新', async () => {
     const makeLines = (tags: string[]): RawCodeLine[] => [
       { id: 'l1', content: 'line one', meta: { boxData: tags } },

@@ -91,12 +91,17 @@ export class LineProcessor {
 
     const pending: CodeLine[] = []
     const seenIds = new Set<string>()
+    const protectedIds = new Set<string>()
     for (const line of visibleLines) {
+      protectedIds.add(line.id)
       if (this.viewModels.has(line.id) || seenIds.has(line.id)) continue
       seenIds.add(line.id)
       pending.push(line)
     }
-    if (pending.length === 0) return false
+    if (pending.length === 0) {
+      this.trimCache(protectedIds)
+      return false
+    }
 
     const version = this.processVersion
     const plugins = this.getPlugins ? [...this.getPlugins()] : this.pluginManager.getPlugins()
@@ -144,6 +149,7 @@ export class LineProcessor {
       }
       this.setViewModel(line.id, viewModel)
     }
+    this.trimCache(protectedIds)
 
     return true
   }
@@ -151,10 +157,18 @@ export class LineProcessor {
   private setViewModel(id: string, viewModel: LineViewModel): void {
     this.viewModels.delete(id)
     this.viewModels.set(id, viewModel)
-    while (this.viewModels.size > this.maxCacheSize) {
-      const oldestId = this.viewModels.keys().next().value
-      if (oldestId === undefined) break
-      this.viewModels.delete(oldestId)
+  }
+
+  /**
+   * 超出容量时按最久未使用顺序淘汰非可见行；当前可见行始终保留，
+   * 即使单批可见行数超过 maxCacheSize 也不会被同批淘汰。
+   */
+  private trimCache(protectedIds: ReadonlySet<string>): void {
+    if (this.viewModels.size <= this.maxCacheSize) return
+    for (const id of Array.from(this.viewModels.keys())) {
+      if (this.viewModels.size <= this.maxCacheSize) break
+      if (protectedIds.has(id)) continue
+      this.viewModels.delete(id)
     }
   }
 

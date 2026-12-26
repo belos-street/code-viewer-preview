@@ -108,7 +108,50 @@ describe('LineProcessor', () => {
     await processor.process(lines.slice(0, 4))
     expect(processedIds.filter((id) => id === 'l2')).toHaveLength(2)
     expect(processor.getViewModel('l2')?.lineNumber).toBe('2')
+    // 4 条可见行全部受保护，允许临时超过容量，避免同批淘汰可见行
+    expect(processor.getViewModels().size).toBe(4)
+    expect(['l1', 'l2', 'l3', 'l4'].map((id) => processor.getViewModel(id)?.lineNumber)).toEqual([
+      '1',
+      '2',
+      '3',
+      '4'
+    ])
+
+    // 可见集合缩回 1 条后，再按容量淘汰非可见行
+    await processor.process([lines[0]])
     expect(processor.getViewModels().size).toBeLessThanOrEqual(3)
+    expect(processor.getViewModel('l1')?.lineNumber).toBe('1')
+  })
+
+  it('单批可见行数超过 maxCacheSize 时保留全部可见行，缩回小批次后再淘汰非可见行', async () => {
+    const lines: CodeLine[] = Array.from({ length: 4 }, (_, index) => ({
+      id: `l${index + 1}`,
+      content: `line-${index + 1}`,
+      index: index + 1
+    }))
+    const eventBus = createEventBus()
+    const pluginManager = new PluginManager({ codeLines: () => lines, eventBus })
+    await pluginManager.registerPlugin(
+      createTestPlugin('counter', (context) => {
+        const result: ProcessedResult = {}
+        for (const line of context.visibleLines) {
+          result[line.id] = [{ container: 'line-number', content: String(line.index), pluginName: 'counter' }]
+        }
+        return result
+      })
+    )
+    const processor = new LineProcessor({ pluginManager, getCodeLines: () => lines, maxCacheSize: 2 })
+
+    await processor.process(lines.slice(0, 3))
+    expect(processor.getViewModels().size).toBe(3)
+    expect(['l1', 'l2', 'l3'].map((id) => processor.getViewModel(id)?.lineNumber)).toEqual(['1', '2', '3'])
+
+    await processor.process([lines[3]])
+    expect(processor.getViewModels().size).toBe(2)
+    expect(processor.getViewModel('l1')).toBeUndefined()
+    expect(processor.getViewModel('l2')).toBeUndefined()
+    expect(processor.getViewModel('l3')?.lineNumber).toBe('3')
+    expect(processor.getViewModel('l4')?.lineNumber).toBe('4')
   })
 
   it('无处理结果的行也生成基础 LineViewModel', async () => {

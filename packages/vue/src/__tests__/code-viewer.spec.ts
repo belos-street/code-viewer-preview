@@ -202,6 +202,27 @@ describe('CodeViewer (Vue adapter)', () => {
     expect(wrapper.find('.line-content').text()).toBe('const a = 1')
   })
 
+  it('maxCacheSize 小于可见行数时仍完整渲染所有可见行，不丢失行号/高亮且不循环处理', async () => {
+    const wrapper = mount(CodeViewer, {
+      props: {
+        code: makeCode(3),
+        plugins: [LineNumberPlugin, SyntaxHighlightPlugin],
+        language: 'javascript',
+        maxCacheSize: 1
+      }
+    })
+    await flushAsync()
+
+    expect(wrapper.findAll('.view-line')).toHaveLength(3)
+    expect(wrapper.findAll('.line-number').map((el) => el.text())).toEqual(['1', '2', '3'])
+    expect(wrapper.findAll('.token.keyword').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('.line-content').map((el) => el.text())).toEqual([
+      'const value1 = 1',
+      'const value2 = 2',
+      'const value3 = 3'
+    ])
+  })
+
   it('外部 pluginManager.registerPlugin / uninstallPlugin 自动刷新视图', async () => {
     const wrapper = mount(CodeViewer, {
       props: { code: makeCode(2, 'value') }

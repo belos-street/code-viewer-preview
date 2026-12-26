@@ -32,7 +32,7 @@ Token 渲染约定（`packages/vue/src/render-line.ts` 与 React `render-line.ts
 
 ## 缓存失效与异步正确性
 
-- `LineProcessor` 行视图模型缓存为 LRU（默认 4096 行，可由 `LineProcessorOptions.maxCacheSize` / `createCodeViewerEngine({ maxCacheSize })` / 组件 `maxCacheSize` prop 调整），命中 `getViewModel` 会刷新最近使用顺序，超出容量按最久未用淘汰；滚回被淘汰的行会重新执行可见行插件，上游分词器缓存仍可命中。
+- `LineProcessor` 行视图模型缓存为 LRU（默认 4096 行，可由 `LineProcessorOptions.maxCacheSize` / `createCodeViewerEngine({ maxCacheSize })` / 组件 `maxCacheSize` prop 调整），命中 `getViewModel` 会刷新最近使用顺序；当前可见行始终保留（即使单批可见行数超过容量），超出容量的非可见行按最久未用淘汰；滚回被淘汰的行会重新执行可见行插件，上游分词器缓存仍可命中。
 - 全量失效触发：`setCode`、`setLanguage`、`setPlugins`（实际增删/替换或顺序变化时）、`refresh()`、外部 `pluginManager.registerPlugin/uninstallPlugin`。
 - 按行失效：`updateLinesMeta(list)` 按 `id` 在当前 `codeLines` 中动态定位行，浅合并 `meta`，只删目标行缓存并递增处理代次使在途旧批次失效；其他行 `LineViewModel` 引用不变。
 - 不失效行缓存：`setTheme`（靠 CSS 变量换色）、`setSize`（只改行高字号，行内容无需重分词）。因此插件若把 `theme` 烧进行内容颜色（例如写死 `Token.style.color`），主题切换不会自动重算——优先用 `className` + CSS 变量，非用内联色不可时明确知晓此约束。

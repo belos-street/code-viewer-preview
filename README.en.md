@@ -116,7 +116,7 @@ export function Demo() {
 | `language` | `LanguageProps` (7 local built-ins or any custom string) | `undefined` (`generic`) | Highlight language; changing it invalidates line caches and re-tokenizes. coder-mate WASM adds 10 more languages |
 | `theme` | `CodeViewerThemeValue` (18 enum values or custom string) | `CodeViewerTheme.VSCode` | Written to root `data-theme`; switching themes only swaps CSS variables and does **not** re-tokenize |
 | `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | Font size / default line height: small 12/18, medium 14/21, large 16/24 |
-| `maxCacheSize` | `number` | `4096` | Line view-model LRU cache capacity (read at initialization), preventing huge files from retaining all `Token[]` after scrolling; rarely needs tuning |
+| `maxCacheSize` | `number` | `4096` | Line view-model LRU cache capacity (read at initialization); currently visible lines are always retained while non-visible entries are evicted LRU; rarely needs tuning |
 
 ### Instance handle (template `ref` / `forwardRef`)
 
@@ -537,7 +537,7 @@ await engine.processVisibleLines(engine.getCodeLines())
 - This component is a **read-only code display and annotation viewer**, not a code editor; text input, autocomplete, undo/redo and other editing features belong to the host application.
 - The 7 local JS tokenizers are line-by-line regex fallbacks and do not preserve cross-line block comment / multi-line string state; use the coder-mate WASM engine or a custom tokenizer when full cross-line state is required.
 - Search `maxResults` limits **result lines**, not matches per line; collecting matches on extremely long or highly repetitive lines without a per-line cap can use significant memory, so truncate long lines or limit result lines in the host when needed.
-- Line view models are cached in an LRU of 4096 lines by default (`maxCacheSize`); after eviction, scrolling back re-runs visible-line plugins (upstream tokenizers still keep their own caches).
+- Line view models are cached in an LRU of 4096 lines by default (`maxCacheSize`). Currently visible lines are always retained (even if a single visible batch exceeds the capacity), while non-visible entries are evicted LRU; after eviction, scrolling back re-runs visible-line plugins (upstream tokenizers still keep their own caches).
 
 ## Browser support
 
