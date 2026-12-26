@@ -314,6 +314,7 @@ describe('createWasmSyntaxHighlightPlugin', () => {
     expect(fallbackTokenize).toHaveBeenCalledTimes(1)
     expect(statuses[statuses.length - 1].phase).toBe('local-js')
     expect(statuses[statuses.length - 1].reason).toContain('maxDocumentLength')
+    expect(statuses[statuses.length - 1].reason).not.toContain('已降级本地 JS')
 
     const smallLines = linesFrom('a')
     const smallResult = await plugin.processedLines(makeContext(smallLines))

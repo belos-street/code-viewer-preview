@@ -411,7 +411,7 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
       return runFallback(
         context,
         startGeneration,
-        `文档字符数 ${fullCode.length} 超过 maxDocumentLength=${maxDocumentLength}，已降级本地 JS`
+        `文档字符数 ${fullCode.length} 超过 maxDocumentLength=${maxDocumentLength}`
       )
     }
 
