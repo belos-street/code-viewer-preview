@@ -65,6 +65,8 @@ export interface CreateWasmSyntaxHighlightPluginOptions {
   fallbackTokenize?: SyntaxHighlightTokenizeFn
   /** 文档级 LRU 缓存上限（按「语言 + 全文 hash」缓存整文档分词结果），默认 8 */
   maxCacheSize?: number
+  /** 文档总字符数超过该值时跳过 WASM 整文档分词并降级本地 JS；默认不限制 */
+  maxDocumentLength?: number
   /** 引擎状态变化回调（加载中 / WASM 生效 / 降级本地 JS 与耗时） */
   onStatusChange?: (status: WasmHighlightStatus) => void
 }
@@ -95,6 +97,11 @@ const normalizeTimeoutMs = (value: number | undefined): number => {
   if (value === undefined) return DEFAULT_LOAD_TIMEOUT_MS
   if (!Number.isFinite(value) || value <= 0) return DEFAULT_LOAD_TIMEOUT_MS
   return value
+}
+
+const normalizeMaxDocumentLength = (value: number | undefined): number | undefined => {
+  if (value === undefined || !Number.isFinite(value) || value <= 0) return undefined
+  return Math.floor(value)
 }
 
 const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> =>
@@ -259,6 +266,7 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
   const rawMaxSize = options.maxCacheSize ?? DEFAULT_MAX_CACHE_SIZE
   const maxCacheSize = Number.isFinite(rawMaxSize) ? Math.max(1, Math.floor(rawMaxSize)) : DEFAULT_MAX_CACHE_SIZE
   const timeoutMs = normalizeTimeoutMs(options.timeoutMs)
+  const maxDocumentLength = normalizeMaxDocumentLength(options.maxDocumentLength)
   const fallbackTokenize: SyntaxHighlightTokenizeFn = options.fallbackTokenize ?? tokenizeLine
 
   const docCache = new Map<string, CoderMateWasmTokenRow[]>()
@@ -385,20 +393,6 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
       return runFallback(context, startGeneration, '未指定语言，无法使用 coder-mate WASM')
     }
 
-    const loadedOutcome = loadedEngine
-      ? { ok: true as const, engine: loadedEngine }
-      : await ensureLoaded()
-    if (startGeneration !== generation) return {}
-    if (!loadedOutcome.ok) {
-      return runFallback(context, startGeneration, loadedOutcome.error)
-    }
-    const engine = loadedOutcome.engine
-
-    const cachedLanguageError = failedLanguages.get(languageId)
-    if (cachedLanguageError !== undefined) {
-      return runFallback(context, startGeneration, cachedLanguageError)
-    }
-
     if (
       !cachedDocSource ||
       cachedDocSource.codeLines !== context.codeLines ||
@@ -413,6 +407,28 @@ export function createWasmSyntaxHighlightPlugin(options: CreateWasmSyntaxHighlig
       }
     }
     const { fullCode, docKey } = cachedDocSource
+    if (maxDocumentLength !== undefined && fullCode.length > maxDocumentLength) {
+      return runFallback(
+        context,
+        startGeneration,
+        `文档字符数 ${fullCode.length} 超过 maxDocumentLength=${maxDocumentLength}，已降级本地 JS`
+      )
+    }
+
+    const loadedOutcome = loadedEngine
+      ? { ok: true as const, engine: loadedEngine }
+      : await ensureLoaded()
+    if (startGeneration !== generation) return {}
+    if (!loadedOutcome.ok) {
+      return runFallback(context, startGeneration, loadedOutcome.error)
+    }
+    const engine = loadedOutcome.engine
+
+    const cachedLanguageError = failedLanguages.get(languageId)
+    if (cachedLanguageError !== undefined) {
+      return runFallback(context, startGeneration, cachedLanguageError)
+    }
+
     let rows = readDocCache(docKey)
 
     if (!rows) {

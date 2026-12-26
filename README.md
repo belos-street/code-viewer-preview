@@ -368,7 +368,7 @@ const plugins = [LineNumberPlugin, wasmHighlightPlugin]
 
 - **跨行状态**：按 `context.codeLines` 以 `\n` 拼接整文档一次调用 `codeToTokens`，再按 `line.index - 1` 切片映射到 `visibleLines`，多行注释 / 跨行模板字符串等 FSM 跨行状态正确；整文档结果按「语言 + 全文 hash」做有上限 LRU 缓存（`maxCacheSize` 默认 8 个文档），只对未缓存行生成 `ProcessedResult`。`install` 不会阻塞等待加载，`uninstall` 清空文档缓存并失效在途异步结果。
 - **行对齐与 Scope 映射**：每行剔除末尾独立换行 token（`\n` / `\r\n`）并校验 token 拼接与 `line.content` 完全一致，不一致（如空行缺失数据、CRLF 边界差异）安全回退整行纯文本 token，避免列高亮与点击列错位；`scope` 映射到内置 `.token.*` 类名并附 `data: { scope }`，不写内联色，18 套主题切换零重分词。`Token.col` 是 1 起始双端闭合的 **UTF-8 字节偏移**，渲染只按顺序拼接 `text`，不使用列号换算。
-- **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。
+- **降级**：加载失败、超时（`timeoutMs` 默认 15000）、WASM 返回 `{ error }`、`codeToTokens` 抛出异常或未返回合法 `tokens` 时自动降级本地 `tokenizeLine`（可用 `fallbackTokenize` 覆盖），`onStatusChange` 可观测到 `local-js` 与原因；加载失败与单语言错误按插件实例/语言记忆，卸载重装后可重试，不向控制台输出 error。可选 `maxDocumentLength`（文档总字符数）用于超大文档保护：全文超过阈值时跳过整文档 WASM 分词直接降级本地 JS 并在原因中说明（Playground 对 10k / 50k 压测启用该保护，避免长时间阻塞主线程）。
 - **语言支持**：coder-mate 支持 17 种语言（javascript / typescript / python / java / go / c / cpp / bash / csharp / css / html / json / markdown / php / rust / sql / yaml），本地 JS 内置其中 7 种；coder-mate 不支持或未指定语言时自动降级本地 JS / `generic`。
 - **自定义加载**：`loader` 可注入自定义 `CoderMateWasmEngine`（测试、非浏览器环境或自定义封装）；也可单独使用 `loadCoderMateWasm({ wasmUrl, wasmExecUrl, loadWasmExec, fetchImpl, timeoutMs })`，其内部按 URL 做模块级单例 Promise 缓存，初始化时优先 `WebAssembly.instantiateStreaming`（非 `application/wasm` MIME 或流式失败回退 `arrayBuffer` + `WebAssembly.instantiate`），失败后移除缓存允许下次重试。
 

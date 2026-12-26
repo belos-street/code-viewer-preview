@@ -63,9 +63,12 @@ const size = ref<CodeItemSize>(props.initialState.size)
 const enabledPlugins = ref<BuiltInPluginName[]>([...props.initialState.plugins])
 const engineMode = ref<HighlightEngine>(props.initialState.engine)
 const wasmStatus = ref<WasmHighlightStatus>({ phase: 'idle' })
+// 10k / 50k 压测代码超过该字符数时降级本地 JS，避免整文档 WASM 分词长时间阻塞主线程
+const WASM_MAX_DOCUMENT_LENGTH = 200_000
 const wasmPlugin = createWasmSyntaxHighlightPlugin({
   wasmUrl: `${import.meta.env.BASE_URL}wasm/coder-mate.wasm`,
   wasmExecUrl: `${import.meta.env.BASE_URL}wasm/wasm_exec.js`,
+  maxDocumentLength: WASM_MAX_DOCUMENT_LENGTH,
   onStatusChange: (status) => {
     wasmStatus.value = status
   }
@@ -555,7 +558,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="stressLines" class="stress-banner" role="status" data-testid="stress-banner">
-      <span>压测模式：右侧渲染完整 {{ stressCount.toLocaleString() }} 行（每 25 行含像素高诊断盒子），左侧仅展示前 30 行预览。</span>
+      <span>压测模式：右侧渲染完整 {{ stressCount.toLocaleString() }} 行（每 25 行含像素高诊断盒子），左侧仅展示前 30 行预览；超大文档自动使用本地 JS 分词避免整文档 WASM 阻塞。</span>
       <button type="button" class="cv-btn" @click="exitStressMode">退出压测</button>
     </div>
 

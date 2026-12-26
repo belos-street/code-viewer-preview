@@ -21,3 +21,18 @@ test('真实 coder-mate.wasm 生效并输出带 data-scope 的 token', async ({ 
     'ADMIN_TOKEN'
   )
 })
+
+test('50k 压测大文档自动降级本地 JS，不触发整文档 WASM 分词阻塞', async ({ page }) => {
+  test.skip(!WASM_AVAILABLE, '缺少 public/wasm 产物，跳过真实 WASM 用例（请先执行 pnpm sync:wasm）')
+  await page.goto(PLAYGROUND_WASM)
+  await expect(page.locator('.engine-badge')).toHaveAttribute('data-engine-phase', 'wasm', { timeout: 15000 })
+
+  await page.locator('[data-stress="50000"]').click()
+  await expect(page.locator('[data-testid="stress-banner"]')).toBeVisible({ timeout: 5000 })
+  await expect(page.locator('.engine-badge')).toHaveAttribute('data-engine-phase', 'local-js')
+  await expect(page.locator('[data-testid="engine-status"]')).toContainText('maxDocumentLength')
+  await expect(page.locator('.workbench-preview .code-viewer .view-line').first()).toBeVisible()
+  await expect(page.locator('.workbench-preview .view-line[data-line-id="line-1"] .line-content')).toContainText(
+    'export function'
+  )
+})

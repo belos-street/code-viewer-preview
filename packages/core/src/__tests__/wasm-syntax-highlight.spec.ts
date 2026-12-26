@@ -294,6 +294,43 @@ describe('createWasmSyntaxHighlightPlugin', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('文档字符数超过 maxDocumentLength 时跳过 WASM 分词并降级本地 JS，缩小后恢复 WASM', async () => {
+    const { engine, calls } = createFakeEngine()
+    const statuses: WasmHighlightStatus[] = []
+    const fallbackTokenize = vi.fn((content: string): Token[] => [
+      { text: content, className: 'token local' }
+    ])
+    const plugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => engine,
+      fallbackTokenize,
+      maxDocumentLength: 10,
+      onStatusChange: (status) => statuses.push(status)
+    })
+    const bigLines = linesFrom('const long line content')
+    plugin.install(makeContext(bigLines))
+    const bigResult = await plugin.processedLines(makeContext(bigLines))
+    expect(calls).toHaveLength(0)
+    expect((bigResult.l1[0].content as Token[])[0].className).toBe('token local')
+    expect(fallbackTokenize).toHaveBeenCalledTimes(1)
+    expect(statuses[statuses.length - 1].phase).toBe('local-js')
+    expect(statuses[statuses.length - 1].reason).toContain('maxDocumentLength')
+
+    const smallLines = linesFrom('a')
+    const smallResult = await plugin.processedLines(makeContext(smallLines))
+    expect(calls).toHaveLength(1)
+    expect((smallResult.l1[0].content as Token[])[0].className).toBe('token identifier')
+    expect(statuses[statuses.length - 1].phase).toBe('wasm')
+
+    const { engine: nanEngine, calls: nanCalls } = createFakeEngine()
+    const nanPlugin = createWasmSyntaxHighlightPlugin({
+      loader: async () => nanEngine,
+      maxDocumentLength: Number.NaN
+    })
+    nanPlugin.install(makeContext(bigLines))
+    await nanPlugin.processedLines(makeContext(bigLines))
+    expect(nanCalls).toHaveLength(1)
+  })
+
   it('文档内容变化或语言切换触发重新分词，language 大小写归一命中同一文档缓存', async () => {
     const { engine, calls } = createFakeEngine()
     const plugin = createWasmSyntaxHighlightPlugin({ loader: async () => engine })
